@@ -10,7 +10,7 @@
 
 - **Upstream Project:** [LiteLLM AI Gateway](https://github.com/BerriAI/litellm)
 - **Source Repository:** [github.com/BerriAI/litellm](https://github.com/BerriAI/litellm)
-- **Container Image:** `postgres:16`
+- **Container Image:** `ghcr.io/berriai/litellm`
 
 ---
 

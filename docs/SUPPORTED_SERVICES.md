@@ -165,6 +165,7 @@ This document is automatically generated from the project metadata. It lists the
 | Paperless-ngx | A document management system that transforms your physical documents into a searchable online archive so you can keep, well, less paper. It automatically imports, tags, and archives your scanned documents. | N/A |
 | Particify | Open-source audience response system (ARSnova) and privacy-friendly Mentimeter / Slido alternative for live polls, Q&A, quizzes, and interactive presentations. | [Link](https://particify.de) |
 | SilverBullet | Extensible, open-source personal knowledge management system written in clean TypeScript. | [Link](https://silverbullet.md/) |
+| SnapOtter | Privacy-first, open-source self-hosted file and media toolkit with 200+ tools for PDFs, images, video, audio, and local AI (OCR, background removal, upscaling, transcription). Supports both Embedded Mode (single container with built-in loopback PostgreSQL 17 & Redis 8 for quick homelab/Raspberry Pi setups) and Production Stack (3 containers with dedicated PostgreSQL 17 & Redis 8 for VPS/cloud hosting, teams, and automated backups). | [Link](https://snapotter.com) |
 | Stirling PDF | A powerful, open-source PDF editing platform for editing, signing, redacting, converting, and automating PDFs. | [Link](https://stirlingpdf.com/) |
 | Trilium Next | Hierarchical note taking application with focus on building large personal knowledge bases. | N/A |
 | Vikunja | The to-do app to organize your life with Kanban boards, Gantt charts, lists and table views. | N/A |

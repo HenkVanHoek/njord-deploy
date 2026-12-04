@@ -10,7 +10,7 @@
 
 - **Upstream Project:** [DockFlare](https://github.com/ChrispyBacon-dev/DockFlare)
 - **Source Repository:** [github.com/ChrispyBacon-dev/DockFlare](https://github.com/ChrispyBacon-dev/DockFlare)
-- **Container Image:** `tecnativa/docker-socket-proxy:v0.4.1`
+- **Container Image:** `alplat/dockflare`
 
 ---
 

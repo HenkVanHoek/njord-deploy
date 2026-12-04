@@ -10,7 +10,7 @@
 
 - **Upstream Project:** [Docmost](https://docmost.com/)
 - **Source Repository:** [github.com/docmost/docmost](https://github.com/docmost/docmost)
-- **Container Image:** `postgres:16-alpine`
+- **Container Image:** `docmost/docmost`
 
 ---
 

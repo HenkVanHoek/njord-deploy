@@ -1,0 +1,96 @@
+{
+    "variables": [
+        {
+            "default": "embedded",
+            "description": "Select the architecture best suited for your environment. 'embedded' (recommended for homelabs, Raspberry Pi, and personal use) runs a single container with built-in loopback PostgreSQL 17 and Redis 8 for zero-hassle setup. 'production' (recommended for VPS/cloud hosting, teams, heavy workloads, and automated database backups) deploys a decoupled 3-container stack with dedicated PostgreSQL 17 and Redis 8 containers using least-privilege database roles.",
+            "id": "SNAPOTTER_DEPLOYMENT_MODE",
+            "label": "Deployment Mode",
+            "options": [
+                "embedded",
+                "production"
+            ],
+            "required": "always",
+            "type": "select"
+        },
+        {
+            "default": "1349",
+            "description": "The host port for accessing the SnapOtter web UI and REST API.",
+            "id": "SNAPOTTER_WEB_PORT",
+            "label": "Web UI Port",
+            "required": "always",
+            "type": "port"
+        },
+        {
+            "default": "admin",
+            "description": "Initial administrator username seeded on first boot.",
+            "id": "SNAPOTTER_ADMIN_USERNAME",
+            "label": "Admin Username",
+            "required": "always",
+            "type": "text"
+        },
+        {
+            "default": "ChangeMe_SnapOtter_Admin_2026",
+            "description": "Initial administrator password seeded on first boot. Replace the default with a strong password before deploying to any network-accessible or cloud host.",
+            "id": "SNAPOTTER_ADMIN_PASSWORD",
+            "label": "Admin Password",
+            "required": "always",
+            "type": "password"
+        },
+        {
+            "default": "2",
+            "description": "Maximum number of parallel processing jobs (0 = auto/unlimited). Set to 1 on low-RAM devices such as Raspberry Pi (2-4 GB RAM), or 2-4 on a VPS or server.",
+            "id": "SNAPOTTER_CONCURRENT_JOBS",
+            "label": "Concurrent Jobs",
+            "type": "text"
+        },
+        {
+            "default": "2",
+            "description": "Maximum worker threads per job (0 = auto). Keep at 2 on Raspberry Pi or small VPS instances to prevent out-of-memory errors.",
+            "id": "SNAPOTTER_MAX_WORKER_THREADS",
+            "label": "Max Worker Threads",
+            "type": "text"
+        },
+        {
+            "default": "600",
+            "description": "Idle timeout in seconds before the local AI sidecar unloads to free ~2 GB RAM (0 = keep loaded permanently).",
+            "id": "SNAPOTTER_AI_IDLE_TIMEOUT",
+            "label": "AI Sidecar Idle Timeout (seconds)",
+            "type": "text"
+        },
+        {
+            "default": "",
+            "description": "Optional URL subpath when hosting SnapOtter under a subfolder behind a reverse proxy (e.g., /snapotter). Leave empty for root or subdomain hosting.",
+            "id": "SNAPOTTER_BASE_PATH",
+            "label": "Reverse Proxy Base Path",
+            "type": "text"
+        },
+        {
+            "default": "ChangeMe_SnapOtter_PgOwner_2026",
+            "description": "Only used when Deployment Mode is 'production'. Owner password for the dedicated PostgreSQL 17 database (used for schema migrations). Use URL-safe alphanumeric characters, underscores, or hyphens.",
+            "id": "SNAPOTTER_DB_PASSWORD",
+            "label": "PostgreSQL Owner Password (Production mode only)",
+            "type": "password"
+        },
+        {
+            "default": "ChangeMe_SnapOtter_PgApp_2026",
+            "description": "Only used when Deployment Mode is 'production'. Password for the least-privilege snapotter_app runtime database role. Use URL-safe alphanumeric characters, underscores, or hyphens.",
+            "id": "SNAPOTTER_DB_APP_PASSWORD",
+            "label": "PostgreSQL App Password (Production mode only)",
+            "type": "password"
+        },
+        {
+            "default": "ChangeMe_SnapOtter_Redis_2026",
+            "description": "Only used when Deployment Mode is 'production'. Authentication password for the dedicated Redis 8 container. Use URL-safe alphanumeric characters, underscores, or hyphens.",
+            "id": "SNAPOTTER_REDIS_PASSWORD",
+            "label": "Redis Password (Production mode only)",
+            "type": "password"
+        },
+        {
+            "default": "Etc/UTC",
+            "description": "Timezone for the SnapOtter container (e.g., Europe/Amsterdam, Europe/Berlin, America/New_York).",
+            "id": "TZ",
+            "label": "Timezone",
+            "type": "text"
+        }
+    ]
+}

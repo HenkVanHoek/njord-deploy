@@ -47,6 +47,20 @@ def test_extract_image_name(tmp_path: Path) -> None:
     missing_file = tmp_path / "missing.yml"
     assert extract_image_name(missing_file, fallback="fallback/img") == "fallback/img"
 
+    # Primary templated image should use metadata fallback instead of sidecar image
+    multi_file = tmp_path / "multi.yml"
+    multi_file.write_text(
+        "services:\n"
+        "  app:\n"
+        '    image: "{{ image_name }}:{{ component_version }}"\n'
+        "  db:\n"
+        "    image: postgres:17-alpine\n",
+        encoding="utf-8",
+    )
+    assert extract_image_name(multi_file, fallback="snapotter/snapotter") == (
+        "snapotter/snapotter"
+    )
+
 
 def test_render_standalone_compose(tmp_path: Path) -> None:
     comp_dir = tmp_path / "my-service"

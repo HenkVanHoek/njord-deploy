@@ -10,7 +10,7 @@
 
 - **Upstream Project:** [Karakeep](https://github.com/karakeep-app/karakeep)
 - **Source Repository:** [github.com/karakeep-app/karakeep](https://github.com/karakeep-app/karakeep)
-- **Container Image:** `ghcr.io/karakeep-app/karakeep-chrome:release`
+- **Container Image:** `ghcr.io/karakeep-app/karakeep`
 
 ---
 

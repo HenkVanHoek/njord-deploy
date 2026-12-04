@@ -10,7 +10,7 @@
 
 - **Upstream Project:** [Miniflux](https://miniflux.app/)
 - **Source Repository:** [github.com/miniflux/v2](https://github.com/miniflux/v2)
-- **Container Image:** `postgres:16-alpine`
+- **Container Image:** `miniflux/miniflux`
 
 ---
 

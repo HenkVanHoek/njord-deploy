@@ -9,7 +9,7 @@
 > Customer engagement suite, omnichannel support and live chat platform.
 
 - **Upstream Project:** [Chatwoot](https://www.chatwoot.com)
-- **Container Image:** `pgvector/pgvector:pg16`
+- **Container Image:** `N/A`
 
 ---
 

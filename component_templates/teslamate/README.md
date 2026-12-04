@@ -10,7 +10,7 @@
 
 - **Upstream Project:** [TeslaMate](https://docs.teslamate.org/)
 - **Source Repository:** [github.com/teslamate-org/teslamate](https://github.com/teslamate-org/teslamate)
-- **Container Image:** `postgres:16-alpine`
+- **Container Image:** `teslamate/teslamate`
 
 ---
 

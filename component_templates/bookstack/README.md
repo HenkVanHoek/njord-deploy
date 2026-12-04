@@ -9,7 +9,7 @@
 > Simple, self-hosted, easy-to-use platform for organizing and storing documentation and wikis in book format.
 
 - **Upstream Project:** [BookStack](https://www.bookstackapp.com/)
-- **Container Image:** `linuxserver/mariadb:latest`
+- **Container Image:** `lscr.io/linuxserver/bookstack`
 
 ---
 

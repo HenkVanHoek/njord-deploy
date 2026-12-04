@@ -9,7 +9,7 @@
 > A web-based retro ROMs manager and player for managing your game library.
 
 - **Source Repository:** [github.com/rommapp/romm](https://github.com/rommapp/romm)
-- **Container Image:** `mariadb:11`
+- **Container Image:** `ghcr.io/zurdi15/romm`
 
 ---
 

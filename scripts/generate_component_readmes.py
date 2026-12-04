@@ -115,7 +115,9 @@ def extract_image_name(compose_path: Path, fallback: str) -> str:
             _ = next(parts_iter, None)
             raw_img = next(parts_iter, "")
             clean_img = raw_img.strip().strip('"').strip("'")
-            if clean_img and "{{" not in clean_img:
+            if clean_img:
+                if "{{" in clean_img:
+                    return fallback
                 return clean_img
 
     return fallback

@@ -10,7 +10,7 @@
 
 - **Upstream Project:** [Prometheus Stack](https://prometheus.io/)
 - **Source Repository:** [github.com/prometheus/prometheus](https://github.com/prometheus/prometheus)
-- **Container Image:** `prom/node-exporter:v1.8.2`
+- **Container Image:** `prom/prometheus`
 
 ---
 

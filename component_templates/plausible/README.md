@@ -10,7 +10,7 @@
 
 - **Upstream Project:** [Plausible Analytics](https://plausible.io/)
 - **Source Repository:** [github.com/plausible/community-edition](https://github.com/plausible/community-edition)
-- **Container Image:** `postgres:16-alpine`
+- **Container Image:** `ghcr.io/plausible/community-edition`
 
 ---
 

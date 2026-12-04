@@ -7276,6 +7276,87 @@
         "rss_feed": "https://github.com/silverbulletmd/silverbullet/releases.atom"
       }
     },
+    "snapotter": {
+      "component_version": "2.4.0",
+      "conflicts_with": [],
+      "depends_on": [],
+      "description": "Privacy-first, open-source self-hosted file and media toolkit with 200+ tools for PDFs, images, video, audio, and local AI (OCR, background removal, upscaling, transcription). Supports both Embedded Mode (single container with built-in loopback PostgreSQL 17 & Redis 8 for quick homelab/Raspberry Pi setups) and Production Stack (3 containers with dedicated PostgreSQL 17 & Redis 8 for VPS/cloud hosting, teams, and automated backups).",
+      "docker_service_name": "snapotter",
+      "first_run_info": {
+        "auth_type": "credentials",
+        "default_username": "admin",
+        "doc_url": "https://docs.snapotter.com",
+        "log_token_regex": null,
+        "onboarding_guide": "Open the SnapOtter web UI and sign in with the configured SNAPOTTER_ADMIN_USERNAME (default: admin) and SNAPOTTER_ADMIN_PASSWORD. If you kept the default password, SnapOtter will require a password change on first login. Choose Embedded Mode for a quick single-container homelab install or Production Mode for a 3-container PostgreSQL + Redis stack.",
+        "token_label": null
+      },
+      "group": "Productivity",
+      "has_configuration": true,
+      "has_traefik_support": true,
+      "has_ui": true,
+      "image_name": "snapotter/snapotter",
+      "last_tested": "2026-12-04T11:43:02.107532+00:00",
+      "last_tested_version": "2.4.0",
+      "last_updated": "2026-12-04T11:43:02.107539+00:00",
+      "name": "SnapOtter",
+      "project_url": "https://snapotter.com",
+      "protocol": "http",
+      "release_track": {
+        "lts_identifier": null,
+        "otap_role": "production",
+        "track": "standard"
+      },
+      "resource_profile": {
+        "cpu": "1000m",
+        "ram": "2048MB",
+        "recommended_cores": 2,
+        "recommended_ram_mb": 4096,
+        "recommended_storage_gb": 10,
+        "storage_type": "ssd"
+      },
+      "staging": {
+        "candidate_version": null,
+        "entered_staging_at": null,
+        "grace_days": 14,
+        "status": "idle",
+        "test_result": "Passed Proxmox LXC DOCKER test (2.4.0)"
+      },
+      "supported_matrix": {
+        "engines": [
+          "docker",
+          "podman"
+        ],
+        "modes": [
+          "lxc",
+          "vm"
+        ],
+        "notes": "Multi-arch (AMD64 & ARM64 / Raspberry Pi 4-5). Embedded mode runs as a single container (loopback PostgreSQL 17 + Redis 8); production mode adds dedicated PostgreSQL 17 and Redis 8 containers. Recommend 4 GB+ RAM when using local AI tools (use CONCURRENT_JOBS=1 on 2-4 GB devices)."
+      },
+      "tags": [
+        "files",
+        "pdf",
+        "images",
+        "video",
+        "audio",
+        "converter",
+        "ai",
+        "ocr",
+        "productivity",
+        "utilities"
+      ],
+      "test_status": "tested",
+      "traefik_internal_port": 1349,
+      "ui_port_variable": "SNAPOTTER_WEB_PORT",
+      "upstream": {
+        "deprecation_note": null,
+        "github_repo": "snapotter-hq/SnapOtter",
+        "is_deprecated": false,
+        "last_upstream_check": null,
+        "latest_upstream_version": "2.4.0",
+        "registry_type": "dockerhub",
+        "rss_feed": "https://github.com/snapotter-hq/SnapOtter/releases.atom"
+      }
+    },
     "sonarr": {
       "component_version": "latest",
       "conflicts_with": [],

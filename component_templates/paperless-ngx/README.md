@@ -9,7 +9,7 @@
 > A document management system that transforms your physical documents into a searchable online archive so you can keep, well, less paper. It automatically imports, tags, and archives your scanned documents.
 
 - **Source Repository:** [github.com/paperless-ngx/paperless-ngx](https://github.com/paperless-ngx/paperless-ngx)
-- **Container Image:** `redis:7-alpine`
+- **Container Image:** `ghcr.io/paperless-ngx/paperless-ngx`
 
 ---
 

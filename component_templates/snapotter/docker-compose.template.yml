@@ -1,0 +1,104 @@
+# status: "tested"
+# last_tested_version: "2.4.0"
+# platform_notes: "Tested on Proxmox LXC: docker (2.4.0, 2026-12-04)."
+# breaking_changes: "None"
+services:
+  snapotter:
+    image: "{{ image_name }}:{{ component_version }}"
+    container_name: njorddeploy-snapotter
+    restart: unless-stopped
+    ports:
+      - "{{ SNAPOTTER_WEB_PORT | default('1349', true) }}:1349"
+    volumes:
+      - "{{ DATA_ROOT }}/snapotter/data:/data"
+      - "{{ DATA_ROOT }}/snapotter/workspace:/tmp/workspace"
+    environment:
+      AUTH_ENABLED: "true"
+      DEFAULT_USERNAME: "{{ SNAPOTTER_ADMIN_USERNAME | default('admin', true) }}"
+      DEFAULT_PASSWORD: "{{ SNAPOTTER_ADMIN_PASSWORD }}"
+      BASE_PATH: "{{ SNAPOTTER_BASE_PATH | default('', true) }}"
+      TRUST_PROXY: "loopback,linklocal,uniquelocal"
+      CONCURRENT_JOBS: "{{ SNAPOTTER_CONCURRENT_JOBS | default('2', true) }}"
+      MAX_WORKER_THREADS: "{{ SNAPOTTER_MAX_WORKER_THREADS | default('2', true) }}"
+      AI_SIDECAR_IDLE_TIMEOUT: "{{ SNAPOTTER_AI_IDLE_TIMEOUT | default('600', true) }}"
+      TZ: "{{ TZ | default('Etc/UTC', true) }}"
+{% if SNAPOTTER_DEPLOYMENT_MODE == 'production' %}
+      DATABASE_URL: "postgres://snapotter_app:{{ SNAPOTTER_DB_APP_PASSWORD }}@snapotter-postgres:5432/snapotter"
+      DATABASE_MIGRATION_URL: "postgres://snapotter:{{ SNAPOTTER_DB_PASSWORD }}@snapotter-postgres:5432/snapotter"
+      REDIS_URL: "redis://:{{ SNAPOTTER_REDIS_PASSWORD }}@snapotter-redis:6379"
+{% endif %}
+{% if SNAPOTTER_DEPLOYMENT_MODE == 'production' %}
+    depends_on:
+      snapotter-postgres:
+        condition: service_healthy
+      snapotter-redis:
+        condition: service_healthy
+{% endif %}
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "--max-time", "5", "http://localhost:1349/api/v1/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    networks:
+      - njorddeploy_net
+{% if SNAPOTTER_DEPLOYMENT_MODE == 'production' %}
+      - snapotter_internal
+{% endif %}
+
+{% if SNAPOTTER_DEPLOYMENT_MODE == 'production' %}
+  snapotter-postgres:
+    image: postgres:17-alpine
+    container_name: njorddeploy-snapotter-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: "snapotter"
+      POSTGRES_PASSWORD: "{{ SNAPOTTER_DB_PASSWORD }}"
+      POSTGRES_DB: "snapotter"
+    volumes:
+      - "{{ DATA_ROOT }}/snapotter/pgdata:/var/lib/postgresql/data"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U snapotter -d snapotter"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    networks:
+      - snapotter_internal
+
+  snapotter-redis:
+    image: redis:8-alpine
+    container_name: njorddeploy-snapotter-redis
+    restart: unless-stopped
+    environment:
+      REDISCLI_AUTH: "{{ SNAPOTTER_REDIS_PASSWORD }}"
+    command:
+      - "redis-server"
+      - "--maxmemory-policy"
+      - "noeviction"
+      - "--maxmemory"
+      - "512mb"
+      - "--appendonly"
+      - "yes"
+      - "--requirepass"
+      - "{{ SNAPOTTER_REDIS_PASSWORD }}"
+    volumes:
+      - "{{ DATA_ROOT }}/snapotter/redisdata:/data"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - snapotter_internal
+{% endif %}
+
+networks:
+  njorddeploy_net:
+    external: true
+{% if SNAPOTTER_DEPLOYMENT_MODE == 'production' %}
+  snapotter_internal:
+    driver: bridge
+    internal: true
+{% endif %}

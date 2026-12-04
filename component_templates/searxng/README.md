@@ -9,7 +9,7 @@
 > Privacy-respecting metasearch engine.
 
 - **Source Repository:** [github.com/searxng/searxng](https://github.com/searxng/searxng)
-- **Container Image:** `redis:7-alpine`
+- **Container Image:** `searxng/searxng`
 
 ---
 

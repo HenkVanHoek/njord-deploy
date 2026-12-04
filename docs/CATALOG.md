@@ -190,6 +190,7 @@ architecture details, default ports, volume specifications, and quick start guid
 | `paperless-ngx` | A document management system that transforms your physical documents into a searchable online archive so yo... | Paperless-ngx | [View README](component_templates/paperless-ngx/README.md) |
 | `particify` | Open-source audience response system (ARSnova) and privacy-friendly Mentimeter / Slido alternative for live... | [Particify](https://particify.de) | [View README](component_templates/particify/README.md) |
 | `silverbullet` | Extensible, open-source personal knowledge management system written in clean TypeScript. | [SilverBullet](https://silverbullet.md/) | [View README](component_templates/silverbullet/README.md) |
+| `snapotter` | Privacy-first, open-source self-hosted file and media toolkit with 200+ tools for PDFs, images, video, audi... | [SnapOtter](https://snapotter.com) | [View README](component_templates/snapotter/README.md) |
 | `stirling-pdf` | A powerful, open-source PDF editing platform for editing, signing, redacting, converting, and automating PDFs. | [Stirling PDF](https://stirlingpdf.com/) | [View README](component_templates/stirling-pdf/README.md) |
 | `trilium` | Hierarchical note taking application with focus on building large personal knowledge bases. | Trilium Next | [View README](component_templates/trilium/README.md) |
 | `vikunja` | The to-do app to organize your life with Kanban boards, Gantt charts, lists and table views. | Vikunja | [View README](component_templates/vikunja/README.md) |

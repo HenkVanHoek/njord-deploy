@@ -10,7 +10,7 @@
 
 - **Upstream Project:** [Umami Analytics](https://umami.is/)
 - **Source Repository:** [github.com/umami-software/umami](https://github.com/umami-software/umami)
-- **Container Image:** `postgres:15-alpine`
+- **Container Image:** `ghcr.io/umami-software/umami`
 
 ---
 
