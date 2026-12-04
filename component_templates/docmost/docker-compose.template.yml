@@ -1,6 +1,6 @@
 # status: "tested"
-# last_tested_version: "0.97.0"
-# platform_notes: "Tested on Proxmox LXC: docker (0.97.0, 2026-10-26), podman (16.15, 2026-09-14); Proxmox VM: docker (16.15, 2026-09-14), podman (1.19, 2026-09-14)."
+# last_tested_version: "0.98.1"
+# platform_notes: "Tested on Proxmox LXC: docker (0.98.1, 2026-12-03), podman (16.15, 2026-09-14); Proxmox VM: docker (16.15, 2026-09-14), podman (1.19, 2026-09-14)."
 # breaking_changes: none
 services:
   docmost:

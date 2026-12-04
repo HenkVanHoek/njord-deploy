@@ -1,6 +1,6 @@
 # status: "tested"
-# last_tested_version: "2.12.1"
-# platform_notes: "Tested on Proxmox LXC: docker (2.12.1, 2026-10-13), podman (2.10.0-runtime-api, 2026-09-14); Proxmox VM: docker (2.10.0-runtime-api, 2026-09-14), podman (2.10.0-runtime-api, 2026-09-14)."
+# last_tested_version: "3.0.1"
+# platform_notes: "Tested on Proxmox LXC: docker (3.0.1, 2026-11-27), podman (2.10.0-runtime-api, 2026-09-14); Proxmox VM: docker (2.10.0-runtime-api, 2026-09-14), podman (2.10.0-runtime-api, 2026-09-14)."
 # breaking_changes: none
 services:
   silverbullet:

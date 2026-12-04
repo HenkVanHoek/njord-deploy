@@ -1,6 +1,6 @@
 # status: "tested"
-# last_tested_version: "3.14.20261123"
-# platform_notes: "Tested on Proxmox LXC: docker (3.14.20261123, 2026-11-25)."
+# last_tested_version: "3.14.20261123-2"
+# platform_notes: "Tested on Proxmox LXC: docker (3.14.20261123-2, 2026-11-27)."
 # breaking_changes: "None"
 services:
   particify:

@@ -17,7 +17,6 @@ graph TD
     SS["sovereign-stack<br/>(Production Blueprint & Reference)"]
     PSW["NjordDeploy.wiki<br/>(Documentation & Guides)"]
     INV["inventory<br/>(Scanned Host State)"]
-    GHP["growatt-ha-proxy<br/>(Home Assistant Integration)"]
 
     %% Relationships
     PSDS -->|Styling & CSS| PS
@@ -26,7 +25,6 @@ graph TD
     PS -->|Deploys Ansible & Docker Compose to| PSVM
     PS -->|Deploys Ansible & Docker Compose to| SS
     PS -->|Stores Scanned IPs in| INV
-    GHP -.->|Connects Growatt Inverter to| PS
     PS -->|Documented in| PSW
     SS -->|Documented in| PSW
 
@@ -77,11 +75,6 @@ graph TD
 ### 6. [inventory](file:///home/hvhoek/PycharmProjects/inventory) (Deployment State)
 * **Role:** Temporary storage for scanned hosts (`hosts.json`).
 * **Function:** Keeps track of IP addresses discovered on the network or selected for installation by the configurator.
-
-### 7. [growatt-ha-proxy](file:///home/hvhoek/PycharmProjects/growatt-ha-proxy) (Integration Proxy)
-* **Role:** Standalone proxy forwarding Growatt solar inverter data to Home Assistant.
-* **Relationship to the ecosystem:**
-  * While independent, Home Assistant is a core component installable via [NjordDeploy](file:///home/hvhoek/PycharmProjects/NjordDeploy) and [sovereign-stack](file:///home/hvhoek/PycharmProjects/sovereign-stack). This proxy integrates directly with that Home Assistant instance.
 
 ---
 
