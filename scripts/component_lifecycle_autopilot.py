@@ -14,8 +14,8 @@ Architecture:
    from template 912), performs health and HTTP probes, then destroys CT 107.
 4. Promote or Escalate:
    - Green (Success): Updates template header, updates metadata, syncs
-     njord-deploy-components and njord-deploy-site, rsyncs to Netcup VPS edge
-     (37.120.176.26), commits to Git, and sends a concise Signal success report.
+     njord-deploy-components and njord-deploy-site, rsyncs to Hetzner Master Edge
+     VPS (78.47.162.133), commits to Git, and sends a concise Signal success report.
    - Red (Failure): Halts promotion, parks candidate in Wachtkamer with status
      'needs_review', logs diagnostics, and dispatches a high-priority Signal
      escalation alert to Henk (+31651107603) requesting guidance.
@@ -46,9 +46,9 @@ SIGNAL_API_URL = os.environ.get("SIGNAL_API_URL", "http://192.168.178.118:8090/v
 SIGNAL_SENDER = os.environ.get("SIGNAL_SENDER", "+31651107603")
 SIGNAL_RECIPIENT = os.environ.get("SIGNAL_RECIPIENT", "+31651107603")
 
-VPS_HOST = "37.120.176.26"
+VPS_HOST = "78.47.162.133"
 VPS_USER = "hvhoek"
-VPS_PATH = "/home/hvhoek/sites/njorddeploy-site/"
+VPS_PATH = "/var/www/njorddeploy-site/"
 
 STANDBY_HOST = "192.168.178.118"
 STANDBY_USER = "hvhoek"
@@ -320,7 +320,7 @@ def deploy_static_site_to_live_vps() -> bool:
         logger.warning("Site static directory not found: %s", site_static)
         return False
 
-    logger.info("Deploying static site to Netcup VPS (%s)...", VPS_HOST)
+    logger.info("Deploying static site to Hetzner Master Edge VPS (%s)...", VPS_HOST)
     rsync_cmd = [
         "rsync",
         "-avz",

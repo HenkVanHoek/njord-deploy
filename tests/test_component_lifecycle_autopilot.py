@@ -276,3 +276,13 @@ def test_main_exception_flow(mock_alert, mock_mark, mock_test, mock_load):
         assert ret == 1
         assert mock_mark.called
         assert mock_alert.called
+
+
+def test_vps_edge_targets_point_to_hetzner() -> None:
+    """Both publisher and autopilot deploy static assets to Hetzner Master Edge."""
+    from scripts import component_lifecycle_autopilot, publish_catalog_to_website
+
+    assert component_lifecycle_autopilot.VPS_HOST == "78.47.162.133"
+    assert component_lifecycle_autopilot.VPS_PATH == "/var/www/njorddeploy-site/"
+    assert publish_catalog_to_website.VPS_HOST == "78.47.162.133"
+    assert publish_catalog_to_website.VPS_PATH == "/var/www/njorddeploy-site/"

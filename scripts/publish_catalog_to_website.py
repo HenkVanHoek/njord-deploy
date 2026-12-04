@@ -11,7 +11,8 @@ Idempotent end-to-end publisher for NjordDeploy verified components:
    - Regenerates all 258 component landing pages (EN & NL) + sitemap.xml
    - Regenerates all stack landing pages (EN & NL)
    - Commits and pushes changes
-5. Rsyncs static files to Live VPS edge (37.120.176.26) and standby (192.168.178.118).
+5. Rsyncs static files to Live Hetzner Master Edge VPS (78.47.162.133)
+   and standby (192.168.178.118).
 6. Syncs metadata to Sysops Cockpit (192.168.178.70).
 7. Dispatches Signal notification confirmation.
 """
@@ -34,9 +35,9 @@ SIGNAL_API_URL = os.environ.get("SIGNAL_API_URL", "http://192.168.178.118:8090/v
 SIGNAL_SENDER = os.environ.get("SIGNAL_SENDER", "+31651107603")
 SIGNAL_RECIPIENT = os.environ.get("SIGNAL_RECIPIENT", "+31651107603")
 
-VPS_HOST = "37.120.176.26"
+VPS_HOST = "78.47.162.133"
 VPS_USER = "hvhoek"
-VPS_PATH = "/home/hvhoek/sites/njorddeploy-site/"
+VPS_PATH = "/var/www/njorddeploy-site/"
 
 STANDBY_HOST = "192.168.178.118"
 STANDBY_USER = "hvhoek"
@@ -166,7 +167,10 @@ def deploy_static_site_to_vps() -> bool:
         logger.error("Site static directory niet gevonden: %s", site_static)
         return False
 
-    logger.info("Publiceren van statische site naar Netcup VPS edge (%s)...", VPS_HOST)
+    logger.info(
+        "Publiceren van statische site naar Hetzner Master Edge VPS (%s)...",
+        VPS_HOST,
+    )
     rsync_cmd = [
         "rsync",
         "-avz",
@@ -275,7 +279,8 @@ def main() -> int:
             "🌐 **[NjordDeploy Website] Publicatie Succesvol Voltooid**\n\n"
             "• **Status:** Live & Operationeel\n"
             "• **Website:** https://njorddeploy.com\n"
-            "• **Edges:** Netcup VPS (`37.120.176.26`) & Standby Mirror (`.118`)\n"
+            f"• **Edges:** Hetzner Master Edge VPS (`{VPS_HOST}`) & "
+            "Standby Mirror (`.118`)\n"
             "• **Componenten & Stacks:** Alle 258 SEO-pagina's (NL & EN) actueel.\n"
             "• **Cockpit Wachtkamer:** Gesynchroniseerd."
         )
