@@ -74,7 +74,7 @@ PROTECTED_PRODUCTION_IPS = {
     "192.168.178.50",  # Nextcloud & OnlyOffice (VM 150)
     "192.168.178.51",  # Proxmox VE Hypervisor Host
     "192.168.178.55",  # Loes.ai Studio (LXC 102)
-    "192.168.178.61",  # Development Workstation (dev-i9)
+    "192.168.178.72",  # Development Workstation (dev-i9 / PC-HENK-2024-01 dual-boot)
     "192.168.178.70",  # Sysops Cockpit / NjordWatch (LXC 135)
     "192.168.178.71",  # AdGuard Failover DNS (LXC 138)
     "192.168.178.76",  # SysOps Runner (LXC 137)
