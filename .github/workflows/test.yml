@@ -44,13 +44,24 @@ jobs:
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e .[dev,test] ruff
+          pip install -e .[dev,test] ruff pip-audit
 
-      # Step 5: Ruff Security SAST Gate (Sprint 3)
+      # Step 5: Dependency CVE Audit (pip-audit)
+      - name: Run Dependency CVE Audit (pip-audit)
+        run: |
+          pip-audit --progress-spinner off
+
+      # Step 6: Secret & Strategy Leak Gate
+      - name: Run Secret & Key Hygiene Gate
+        run: |
+          python3 scripts/check_secrets.py $(git ls-files)
+
+      # Step 7: Ruff Security SAST Gate
       - name: Run Ruff Security SAST Gate
         run: |
+          ruff check --select S102,S103,S105,S106,S301,S307,S501,S506,S602,S605,S608,S701,F823 src/
           ruff check --select S102,S301,S307,S506,S602,S608,S701 . --exclude tests,scripts_oud,docker
 
-      # Step 6: Run the Pytest test suite.
+      # Step 8: Run the Pytest test suite.
       - name: Run Pytest tests
         run: pytest
