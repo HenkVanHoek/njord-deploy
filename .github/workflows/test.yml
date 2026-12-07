@@ -40,10 +40,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends nmap sshpass
 
-      # Step 4: Install Python packages from pyproject.toml.
+      # Step 4: Install Python packages from pyproject.toml (ensure patched setuptools).
       - name: Install Python dependencies
         run: |
-          python -m pip install --upgrade pip
+          python -m pip install --upgrade pip "setuptools>=84.1.0"
           pip install -e .[dev,test] ruff pip-audit
 
       # Step 5: Dependency CVE Audit (pip-audit)
