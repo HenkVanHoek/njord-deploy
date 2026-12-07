@@ -10,9 +10,11 @@ import logging
 import os
 import queue
 import re
+import shutil
 import signal
 import subprocess  # nosec B404
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -86,6 +88,8 @@ class TestRunnerManager:
         self.current_first_run_token: Optional[str] = None
         self.current_report_file: Optional[str] = None
         self.last_failed_key: Optional[str] = None
+        self.seen_terminal_keys: set[str] = set()
+        self.event_history: List[Dict[str, Any]] = []
         self.lock = threading.Lock()
         self.results_history: List[Dict[str, Any]] = []
         self.subscribers: List[queue.Queue] = []
@@ -95,6 +99,12 @@ class TestRunnerManager:
         """Registers a new SSE client subscriber queue."""
         q: queue.Queue = queue.Queue(maxsize=1000)
         with self.subscribers_lock:
+            if self.is_running and self.event_history:
+                for hist_item in list(self.event_history):
+                    try:
+                        q.put_nowait(hist_item)
+                    except queue.Full:
+                        break
             self.subscribers.append(q)
         return q
 
@@ -112,6 +122,9 @@ class TestRunnerManager:
         except Exception:  # nosec B110
             pass
         with self.subscribers_lock:
+            self.event_history.append(item)
+            if len(self.event_history) > 400:
+                self.event_history = self.event_history[-400:]
             for q in list(self.subscribers):
                 try:
                     q.put_nowait(item)
@@ -147,6 +160,9 @@ class TestRunnerManager:
             self.current_first_run_token = None
             self.current_report_file = None
             self.last_failed_key = None
+            self.seen_terminal_keys.clear()
+            with self.subscribers_lock:
+                self.event_history.clear()
             self.current_engine = (
                 "DOCKER" if engine in ("both", "all") else engine.upper()
             )
@@ -211,6 +227,23 @@ class TestRunnerManager:
                 cmd.extend(["--packages", ",".join(packages)])
             if skip_passed:
                 cmd.append("--skip-passed")
+        elif engine == "nixos":
+            std_tpls = ("902", "911", "912", "913", "914")
+            nix_tpl = (
+                eff_template
+                if eff_template and eff_template not in std_tpls
+                else os.getenv("PROXMOX_NIXOS_TEMPLATE_ID", "915").strip() or "915"
+            )
+            runner_script = project_root / "scripts" / "proxmox_nixos_test_runner.py"
+            cmd = [
+                python_bin,
+                "-u",
+                str(runner_script),
+                "--template-id",
+                nix_tpl,
+            ]
+            if components:
+                cmd.extend(["--components", ",".join(components)])
         else:
             runner_script = project_root / "scripts" / "proxmox_test_runner.py"
             cmd = [
@@ -334,6 +367,15 @@ class TestRunnerManager:
 
         now_ts = time.strftime("%Y-%m-%d %H:%M:%S")
 
+        if "obtained IP " in line:
+            # noinspection PyBroadException
+            try:
+                _, after_ip = line.split("obtained IP ", 1)
+                raw_ip = next(iter(after_ip.strip().split()), "")
+                self.current_ip = raw_ip.rstrip(";") or None
+            except Exception:  # nosec B110
+                pass
+
         # Extract IP and VMID from environment setup lines
         if "online at" in line:
             clean_str = line.rstrip(".")
@@ -431,6 +473,52 @@ class TestRunnerManager:
             except Exception:  # nosec B110
                 pass
 
+        elif ("[PASS] " in line or "[FAIL] " in line) and "(" in line and "): " in line:
+            is_pass = "[PASS] " in line
+            # noinspection PyBroadException
+            try:
+                comps_segment = line.split("(", 1)[1].split("):", 1)[0]
+                err_detail = line.split("):", 1)[1].strip() if "):" in line else ""
+                emitted_any = False
+                for raw_cid in comps_segment.split(","):
+                    cid = raw_cid.strip()
+                    if not cid:
+                        continue
+                    summary_key = f"{cid}_VM_NIXOS"
+                    if summary_key in self.seen_terminal_keys:
+                        continue
+                    emitted_any = True
+                    self.emit_event(
+                        {
+                            "type": "record",
+                            "record": {
+                                "timestamp": now_ts,
+                                "component_id": cid,
+                                "mode": "VM",
+                                "engine": "NIXOS",
+                                "vmid": self.current_vmid,
+                                "ip": self.current_ip,
+                                "status": "success" if is_pass else "failed",
+                                "deployment": "success" if is_pass else "failed",
+                                "running": is_pass,
+                                "http_ok": None,
+                                "http_url": None,
+                                "error_message": (
+                                    "" if is_pass else redact_credentials(err_detail)
+                                ),
+                                "report_file": None,
+                                "is_package": False,
+                            },
+                        }
+                    )
+                if emitted_any:
+                    if is_pass:
+                        self.current_run_passed += 1
+                    else:
+                        self.current_run_failures += 1
+            except Exception:  # nosec B110
+                pass
+
         # Detect package start: "Testing package: <id> (<name>)"
         if "Testing package:" in line:
             _, pkg_part = line.split("Testing package:", 1)
@@ -441,6 +529,9 @@ class TestRunnerManager:
             self.current_http_url = None
             self.current_first_run_token = None
             self.last_failed_key = None
+            self.seen_terminal_keys.clear()
+            with self.subscribers_lock:
+                self.event_history.clear()
 
             current_engine = self.current_engine
             current_mode = self.current_mode
@@ -489,6 +580,9 @@ class TestRunnerManager:
             self.current_http_url = None
             self.current_first_run_token = None
             self.last_failed_key = None
+            self.seen_terminal_keys.clear()
+            with self.subscribers_lock:
+                self.event_history.clear()
 
             current_engine = self.current_engine
             current_mode = self.current_mode
@@ -580,6 +674,9 @@ class TestRunnerManager:
             _, comp_part = line.split("Component", 1)
             comp_words = comp_part.strip().split()
             comp_id = next(iter(comp_words), "unknown")
+            self.seen_terminal_keys.add(
+                f"{comp_id}_{self.current_mode}_{self.current_engine}"
+            )
             self.emit_event(
                 {
                     "type": "record",
@@ -620,7 +717,11 @@ class TestRunnerManager:
                         m_tok, e_tok = bracket_content.split("/", 1)
                         clean_m = m_tok.strip().upper()
                         clean_e = e_tok.strip().upper()
-                        if clean_m in ("LXC", "VM") and clean_e in ("DOCKER", "PODMAN"):
+                        if clean_m in ("LXC", "VM") and clean_e in (
+                            "DOCKER",
+                            "PODMAN",
+                            "NIXOS",
+                        ):
                             mode_val = clean_m
                             engine_val = clean_e
                 except Exception:  # nosec B110
@@ -629,6 +730,7 @@ class TestRunnerManager:
             self.current_engine = engine_val
 
             fail_key = f"{comp_id}_{mode_val}_{engine_val}"
+            self.seen_terminal_keys.add(fail_key)
             if self.last_failed_key != fail_key:
                 self.last_failed_key = fail_key
                 self.current_run_failures += 1
@@ -805,16 +907,22 @@ def _resolve_report_path(
 ) -> Optional[Path]:
     """Resolves target markdown report path based on query parameters."""
     docs_resolved = docs_dir.resolve()
-    valid_reports = {
-        f.name: f
-        for f in docs_resolved.iterdir()
-        if f.is_file() and f.name.endswith(".md")
-    }
+    valid_reports = (
+        {
+            f.name: f
+            for f in docs_resolved.iterdir()
+            if f.is_file() and f.name.endswith(".md")
+        }
+        if docs_resolved.is_dir()
+        else {}
+    )
 
     if target_file:
         clean_name = os.path.basename(target_file)
         if clean_name in valid_reports:
             return valid_reports[clean_name]
+        if clean_name.startswith("PROXMOX_NIXOS_"):
+            return None
 
     if comp_id:
         clean_comp_id = re.sub(r"[^a-zA-Z0-9_-]", "", comp_id)
@@ -863,12 +971,81 @@ def _resolve_report_path(
     return None
 
 
+def _render_html_to_pdf_bytes(full_html: str) -> Optional[bytes]:
+    """Renders HTML string to A4 PDF bytes via Playwright or headless Chromium."""
+    try:
+        from playwright.sync_api import sync_playwright  # type: ignore
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page()
+            page.set_content(full_html, wait_until="load")
+            pdf_bytes = page.pdf(
+                format="A4",
+                margin={
+                    "top": "15mm",
+                    "bottom": "15mm",
+                    "left": "15mm",
+                    "right": "15mm",
+                },
+                print_background=True,
+                display_header_footer=True,
+                header_template="<div></div>",
+                footer_template=(
+                    '<div style="font-size: 9px; color: #94a3b8; '
+                    "font-family: sans-serif; width: 100%; text-align: right; "
+                    'padding-right: 15mm;">'
+                    'Page <span class="pageNumber"></span> of '
+                    '<span class="totalPages"></span> | NjordDeploy Test Report</div>'
+                ),
+            )
+            browser.close()
+            return pdf_bytes
+    except ImportError:
+        pass
+
+    browser_bin = (
+        shutil.which("google-chrome")
+        or shutil.which("chromium")
+        or shutil.which("chromium-browser")
+    )
+    if not browser_bin:
+        logger.error("PDF export failed: neither playwright nor chromium/chrome found.")
+        return None
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        html_path = Path(tmp_dir) / "report.html"
+        pdf_path = Path(tmp_dir) / "report.pdf"
+        html_path.write_text(full_html, encoding="utf-8")
+        proc = subprocess.run(  # nosec B603
+            [
+                browser_bin,
+                "--headless=new",
+                "--disable-gpu",
+                "--no-pdf-header-footer",
+                f"--print-to-pdf={pdf_path}",
+                html_path.as_uri(),
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        if proc.returncode == 0 and pdf_path.is_file():
+            data = pdf_path.read_bytes()
+            return data if data else None
+        logger.error(
+            f"Headless browser PDF generation failed (rc={proc.returncode}): "
+            f"{proc.stderr[:250]}"
+        )
+        return None
+
+
 def render_markdown_to_pdf(markdown_text: str, docs_dir: Path) -> Optional[bytes]:
-    """Renders markdown text into an A4 PDF with embedded images using Playwright."""
+    """Renders markdown text into an A4 PDF with embedded images."""
     # noinspection PyBroadException
     try:
         import mistune  # type: ignore
-        from playwright.sync_api import sync_playwright  # type: ignore
     except ImportError as err:
         logger.error(f"Required PDF export package missing: {err}")
         return None
@@ -955,34 +1132,60 @@ def render_markdown_to_pdf(markdown_text: str, docs_dir: Path) -> Optional[bytes
             "</body>\n</html>"
         )
 
-        with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
-            page = browser.new_page()
-            page.set_content(full_html, wait_until="load")
-            pdf_bytes = page.pdf(
-                format="A4",
-                margin={
-                    "top": "15mm",
-                    "bottom": "15mm",
-                    "left": "15mm",
-                    "right": "15mm",
-                },
-                print_background=True,
-                display_header_footer=True,
-                header_template="<div></div>",
-                footer_template=(
-                    '<div style="font-size: 9px; color: #94a3b8; '
-                    "font-family: sans-serif; width: 100%; text-align: right; "
-                    'padding-right: 15mm;">'
-                    'Page <span class="pageNumber"></span> of '
-                    '<span class="totalPages"></span> | NjordDeploy Test Report</div>'
-                ),
-            )
-            browser.close()
-            return pdf_bytes
+        return _render_html_to_pdf_bytes(full_html)
     except Exception as err:
         logger.error(f"Failed to generate PDF from markdown: {err}")
         return None
+
+
+def _build_nixos_fallback_report(
+    target_file: str, comp_id: str
+) -> Optional[Tuple[str, str]]:
+    """Synthesizes Markdown report content from proxmox_nixos_results.json."""
+    nix_file = project_root / "tests" / "proxmox_nixos_results.json"
+    if not nix_file.exists():
+        return None
+    # noinspection PyBroadException
+    try:
+        data = json.loads(nix_file.read_text(encoding="utf-8"))
+    except Exception:  # nosec B110
+        return None
+    if not isinstance(data, dict):
+        return None
+
+    lookup_cid = comp_id.strip()
+    if not lookup_cid and target_file.startswith("PROXMOX_NIXOS_"):
+        stem = Path(target_file).stem
+        lookup_cid = stem[len("PROXMOX_NIXOS_") :].strip()
+    rec = data.get(lookup_cid)
+    if not isinstance(rec, dict):
+        return None
+
+    status_label = "PASS" if rec.get("status") == "tested" else "FAIL"
+    details = redact_credentials(str(rec.get("details") or ""))
+    md = "\n".join(
+        [
+            f"# NixOS Proxmox Test Report: `{lookup_cid}`",
+            "",
+            "| Field | Value |",
+            "| --- | --- |",
+            f"| Component | `{lookup_cid}` |",
+            "| Target Mode | `VM` |",
+            "| Engine | `NIXOS` |",
+            f"| Status | **{status_label}** |",
+            f"| Scenario | `{rec.get('scenario', lookup_cid)}` |",
+            f"| VMID | `{rec.get('vmid', '—')}` |",
+            f"| IP Address | `{rec.get('ip', '—')}` |",
+            f"| Last Tested | `{rec.get('last_tested', '—')}` |",
+            "",
+            "## Verification Details",
+            "",
+            f"```\n{details}\n```",
+            "",
+        ]
+    )
+    out_name = os.path.basename(target_file) or f"PROXMOX_NIXOS_{lookup_cid}.md"
+    return out_name, md
 
 
 def create_app() -> Flask:
@@ -1040,6 +1243,9 @@ def create_app() -> Flask:
                     "docker_lxc": 912,
                     "podman_vm": 913,
                     "podman_lxc": 914,
+                    "nixos_vm": int(
+                        os.getenv("PROXMOX_NIXOS_TEMPLATE_ID", "915") or "915"
+                    ),
                 },
                 "engine": default_engine,
                 "mode": "lxc",
@@ -1105,6 +1311,20 @@ def create_app() -> Flask:
             metadata_file_path=str(metadata_path),
             templates_path=str(templates_path),
         )
+        from drivers import NixConfigRenderer
+
+        nix_renderer = NixConfigRenderer(comp_mgr.reader)
+        nix_results_file = project_root / "tests" / "proxmox_nixos_results.json"
+        nix_results_map: Dict[str, Any] = {}
+        if nix_results_file.exists():
+            # noinspection PyBroadException
+            try:
+                loaded_nix = json.loads(nix_results_file.read_text(encoding="utf-8"))
+                if isinstance(loaded_nix, dict):
+                    nix_results_map = loaded_nix
+            except Exception as nix_read_ex:
+                logger.warning(f"Could not read NixOS results: {nix_read_ex}")
+
         components = comp_mgr.get_all_components()
 
         enriched = []
@@ -1116,6 +1336,21 @@ def create_app() -> Flask:
             status = get_template_status(templates_path, cid)
             is_untestable = cid in untestable_map
             untestable_reason = untestable_map.get(cid, {}).get("reason", "")
+            if nix_renderer.has_native_mapping(cid):
+                nixos_support = "native"
+            elif (
+                comp.get("config_templates")
+                or not (templates_path / cid / "docker-compose.template.yml").exists()
+            ):
+                nixos_support = "complex"
+            else:
+                nixos_support = "oci"
+            nix_entry = nix_results_map.get(cid, {})
+            nixos_status = (
+                str(nix_entry.get("status", "untested"))
+                if isinstance(nix_entry, dict)
+                else "untested"
+            )
             enriched.append(
                 {
                     "id": cid,
@@ -1127,12 +1362,60 @@ def create_app() -> Flask:
                     "version": comp.get("component_version", "latest"),
                     "is_untestable": is_untestable,
                     "untestable_reason": untestable_reason,
+                    "nixos_support": nixos_support,
+                    "nixos_status": nixos_status,
                 }
             )
 
         # Sort alphabetically by name
         enriched.sort(key=lambda x: x["name"].lower())
         return jsonify(enriched)
+
+    @app.route("/api/nixos/catalog", methods=["GET"])
+    def get_nixos_catalog() -> Response:
+        """Returns searchable, paginated NixOS options.json service modules."""
+        from drivers import NixOSCatalog
+
+        query = request.args.get("q", "").strip()
+        category = request.args.get("category", "all").strip()
+        include_system = request.args.get("include_system", "false").lower() == "true"
+        try:
+            page = int(request.args.get("page", "1"))
+        except ValueError:
+            page = 1
+        try:
+            page_size = int(request.args.get("page_size", "24"))
+        except ValueError:
+            page_size = 24
+
+        nix_results_file = project_root / "tests" / "proxmox_nixos_results.json"
+        nix_results_map: Dict[str, Any] = {}
+        if nix_results_file.exists():
+            # noinspection PyBroadException
+            try:
+                loaded_nix = json.loads(nix_results_file.read_text(encoding="utf-8"))
+                if isinstance(loaded_nix, dict):
+                    nix_results_map = loaded_nix
+            except Exception:  # nosec B110
+                nix_results_map = {}
+
+        catalog = NixOSCatalog()
+        payload = catalog.search(
+            query=query,
+            category=category,
+            include_system=include_system,
+            page=page,
+            page_size=page_size,
+        )
+        for item in payload.get("items", []):
+            svc_id = item.get("service_id", "")
+            entry = nix_results_map.get(svc_id, {})
+            item["nixos_status"] = (
+                str(entry.get("status", "untested"))
+                if isinstance(entry, dict)
+                else "untested"
+            )
+        return jsonify(payload)
 
     @app.route("/api/packages", methods=["GET"])
     def get_packages() -> Response:
@@ -1217,8 +1500,10 @@ def create_app() -> Flask:
         template_id = data.get("template_id", "902")
         skip_passed = bool(data.get("skip_passed", False))
 
-        if engine not in ["docker", "podman", "both", "all"]:
+        if engine not in ["docker", "podman", "both", "all", "nixos"]:
             engine = "docker"
+        if engine == "nixos":
+            mode = "vm"
         if mode not in ["lxc", "vm", "both", "all"]:
             mode = "lxc"
 
@@ -1304,6 +1589,10 @@ def create_app() -> Flask:
             return jsonify(
                 {"report": content, "filename": target_path.name, "success": True}
             )
+        nix_fallback = _build_nixos_fallback_report(target_file, comp_id)
+        if nix_fallback:
+            fname, md_content = nix_fallback
+            return jsonify({"report": md_content, "filename": fname, "success": True})
         return jsonify({"report": "", "filename": "", "success": False})
 
     @app.route("/api/report/pdf", methods=["GET"])
@@ -1321,15 +1610,25 @@ def create_app() -> Flask:
             comp_id=comp_id,
         )
 
-        if not target_path or not target_path.is_file():
+        content = ""
+        pdf_stem = ""
+        if target_path and target_path.is_file():
+            content = target_path.read_text(encoding="utf-8")
+            pdf_stem = target_path.stem
+        else:
+            nix_fallback = _build_nixos_fallback_report(target_file, comp_id)
+            if nix_fallback:
+                fname, content = nix_fallback
+                pdf_stem = Path(fname).stem
+
+        if not content:
             return jsonify({"error": "Report file not found"}), 404
 
-        content = target_path.read_text(encoding="utf-8")
         pdf_bytes = render_markdown_to_pdf(content, docs_dir)
         if not pdf_bytes:
             return jsonify({"error": "Failed to generate PDF"}), 500
 
-        pdf_filename = f"{target_path.stem}.pdf"
+        pdf_filename = f"{pdf_stem}.pdf"
         response = Response(pdf_bytes, mimetype="application/pdf")
         response.headers["Content-Disposition"] = (
             f'attachment; filename="{pdf_filename}"'
@@ -1436,6 +1735,46 @@ def create_app() -> Flask:
             except Exception as exc:
                 logger.warning(f"Failed to read package results file: {exc}")
 
+        nix_results_file = project_root / "tests" / "proxmox_nixos_results.json"
+        if nix_results_file.exists():
+            # noinspection PyBroadException
+            try:
+                nix_data = json.loads(nix_results_file.read_text(encoding="utf-8"))
+                if isinstance(nix_data, dict):
+                    for cid, nrec in nix_data.items():
+                        if not isinstance(nrec, dict):
+                            continue
+                        raw_ts = str(nrec.get("last_tested") or "")
+                        ts_clean = raw_ts.replace("T", " ").split(".", 1)[0]
+                        nix_status = str(nrec.get("status") or "failed").lower()
+                        is_ok = nix_status == "tested"
+                        raw_details = str(nrec.get("details") or "")
+                        masked_err = "" if is_ok else redact_credentials(raw_details)
+                        if len(masked_err) > 200:
+                            masked_err = masked_err[:200] + "... (truncated)"
+                        combined.append(
+                            {
+                                "timestamp": ts_clean or raw_ts,
+                                "component_id": str(cid),
+                                "mode": "VM",
+                                "engine": "NIXOS",
+                                "vmid": nrec.get("vmid") or "—",
+                                "ip": nrec.get("ip") or "—",
+                                "deployment": "success" if is_ok else "failed",
+                                "running": is_ok,
+                                "http_ok": None,
+                                "http_url": None,
+                                "status": "success" if is_ok else "failed",
+                                "error_message": masked_err,
+                                "report_file": str(
+                                    nrec.get("report_file") or f"PROXMOX_NIXOS_{cid}.md"
+                                ),
+                                "is_package": False,
+                            }
+                        )
+            except Exception as exc:
+                logger.warning(f"Failed to read NixOS results file: {exc}")
+
         return jsonify(combined)
 
     @app.route("/api/results/clear", methods=["POST"])
@@ -1443,6 +1782,7 @@ def create_app() -> Flask:
         """Clears test results history for both components and packages."""
         results_file = project_root / "tests" / "proxmox_results.json"
         pkg_results_file = project_root / "tests" / "proxmox_package_results.json"
+        nix_results_file = project_root / "tests" / "proxmox_nixos_results.json"
         # noinspection PyBroadException
         try:
             with open(results_file, "w", encoding="utf-8") as f:
@@ -1451,6 +1791,10 @@ def create_app() -> Flask:
             if pkg_results_file.exists():
                 with open(pkg_results_file, "w", encoding="utf-8") as f:
                     json.dump([], f)
+                    f.write("\n")
+            if nix_results_file.exists():
+                with open(nix_results_file, "w", encoding="utf-8") as f:
+                    json.dump({}, f)
                     f.write("\n")
             runner_mgr.results_history = []
             return jsonify({"success": True})

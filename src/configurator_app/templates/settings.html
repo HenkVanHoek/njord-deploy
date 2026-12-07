@@ -271,6 +271,7 @@
                                                 <option value="podman" {% if env_vars.get('CONTAINER_ENGINE') == 'podman' %}selected{% endif %}>Podman (Rootless / Daemonless)</option>
                                             </select>
                                             <div class="form-text small mt-1">Podman uses rootless user sessions, automatic linger, and kernel unprivileged ports (&ge; 53).</div>
+                                            <div class="form-text small mt-1 text-info"><i class="fa-solid fa-snowflake me-1"></i> NixOS targets (Declarative SSH/SFTP via <code>/etc/nixos/njordnix-apps.nix</code>) can be selected per device in Step 2 of the Deployment Wizard.</div>
                                         </div>
                                     </div>
                                 </div>

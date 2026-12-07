@@ -8,7 +8,7 @@
 
   // Application State
   const state = {
-    targetType: "components", // 'components' | 'packages'
+    targetType: "components", // 'components' | 'packages' | 'nixos-catalog'
     components: [],
     selectedIds: new Set(),
     activeFilter: "all", // 'all' | 'testable' | 'untested' | 'tested' | 'ui' | 'untestable'
@@ -17,6 +17,14 @@
     selectedPackageIds: new Set(),
     activePackageFilter: "all", // 'all' | 'msp' | 'media-ai' | 'security' | 'productivity'
     packageSearchQuery: "",
+    nixosCatalogItems: [],
+    nixosCatalogTotal: 0,
+    nixosCatalogPage: 1,
+    nixosCatalogTotalPages: 1,
+    nixosCatalogQuery: "",
+    nixosCatalogCategory: "all",
+    nixosIncludeSystem: false,
+    selectedNixosCatalogIds: new Set(),
     mode: "lxc", // 'lxc' | 'vm' | 'both'
     engine: "docker", // 'docker' | 'podman' | 'both'
     isRunning: false,
@@ -40,18 +48,17 @@
     // Target Switcher Tabs & Views
     tabServicesBtn: document.getElementById("tab-services-btn"),
     tabPackagesBtn: document.getElementById("tab-packages-btn"),
+    tabNixosCatalogBtn: document.getElementById("tab-nixos-catalog-btn"),
     servicesView: document.getElementById("services-view"),
     packagesView: document.getElementById("packages-view"),
+    nixosCatalogView: document.getElementById("nixos-catalog-view"),
     servicesCountBadge: document.getElementById("services-count-badge"),
     packagesCountBadge: document.getElementById("packages-count-badge"),
+    nixosCatalogCountBadge: document.getElementById("nixos-catalog-count-badge"),
 
     // Config elements
-    modeLxcBtn: document.getElementById("mode-lxc-btn"),
-    modeVmBtn: document.getElementById("mode-vm-btn"),
-    modeBothBtn: document.getElementById("mode-both-btn"),
-    engineDockerBtn: document.getElementById("engine-docker-btn"),
-    enginePodmanBtn: document.getElementById("engine-podman-btn"),
-    engineBothBtn: document.getElementById("engine-both-btn"),
+    modeSelect: document.getElementById("mode-select"),
+    engineSelect: document.getElementById("engine-select"),
     nodeInput: document.getElementById("node-input"),
     templateIdInput: document.getElementById("template-id-input"),
     templateIdWrapper: document.getElementById("template-id-wrapper"),
@@ -84,6 +91,19 @@
     packageSelectionCountBadge: document.getElementById("package-selection-count-badge"),
     selectAllPackagesBtn: document.getElementById("select-all-packages-btn"),
     clearPackagesSelectionBtn: document.getElementById("clear-packages-selection-btn"),
+
+    // NixOS Catalog elements
+    nixosCatalogSearch: document.getElementById("nixos-catalog-search"),
+    nixosSearchClearBtn: document.getElementById("nixos-search-clear-btn"),
+    nixosCategorySelect: document.getElementById("nixos-category-select"),
+    nixosIncludeSystemToggle: document.getElementById("nixos-include-system-toggle"),
+    nixosCatalogSummary: document.getElementById("nixos-catalog-summary"),
+    nixosSelectionCountBadge: document.getElementById("nixos-selection-count-badge"),
+    nixosPrevPageBtn: document.getElementById("nixos-prev-page"),
+    nixosNextPageBtn: document.getElementById("nixos-next-page"),
+    nixosPageInfo: document.getElementById("nixos-page-info"),
+    nixosClearSelectionBtn: document.getElementById("nixos-clear-selection-btn"),
+    nixosCatalogGrid: document.getElementById("nixos-catalog-grid"),
 
     // Runner controls
     startRunBtn: document.getElementById("start-run-btn"),
@@ -165,10 +185,18 @@
     return new RegExp(escaped, "i");
   }
 
+  function getEffectiveStatus(comp) {
+    if (state.engine === "nixos") {
+      return comp.nixos_status || "untested";
+    }
+    return comp.status || "untested";
+  }
+
   /**
    * Evaluates whether a component matches the wildcard pattern and active filter
    */
   function matchesFilter(comp) {
+    const effStatus = getEffectiveStatus(comp);
     // 1. Check active category/status filter
     if (state.activeFilter === "testable" && comp.is_untestable) {
       return false;
@@ -176,13 +204,26 @@
     if (state.activeFilter === "untestable" && !comp.is_untestable) {
       return false;
     }
-    if (state.activeFilter === "untested" && comp.status === "tested") {
+    if (state.activeFilter === "untested" && effStatus === "tested") {
       return false;
     }
-    if (state.activeFilter === "tested" && comp.status !== "tested") {
+    if (state.activeFilter === "tested" && effStatus !== "tested") {
       return false;
     }
     if (state.activeFilter === "ui" && !comp.has_ui) {
+      return false;
+    }
+    if (
+      state.activeFilter === "nixos-ready" &&
+      comp.nixos_support !== "native" &&
+      comp.nixos_support !== "oci"
+    ) {
+      return false;
+    }
+    if (
+      state.activeFilter === "nixos-native" &&
+      comp.nixos_support !== "native"
+    ) {
       return false;
     }
 
@@ -207,7 +248,21 @@
    * Get list of currently visible components based on filter & search
    */
   function getFilteredComponents() {
-    return state.components.filter(matchesFilter);
+    const filtered = state.components.filter(matchesFilter);
+    if (
+      state.engine === "nixos" ||
+      state.activeFilter === "nixos-ready" ||
+      state.activeFilter === "nixos-native"
+    ) {
+      const rank = { native: 0, oci: 1, complex: 2 };
+      filtered.sort((a, b) => {
+        const ra = rank[a.nixos_support] ?? 2;
+        const rb = rank[b.nixos_support] ?? 2;
+        if (ra !== rb) return ra - rb;
+        return String(a.name || a.id).localeCompare(String(b.name || b.id));
+      });
+    }
+    return filtered;
   }
 
   /**
@@ -293,46 +348,56 @@
     if (!elements.templatesDisplay) return;
 
     const mode = state.mode; // 'lxc' | 'vm' | 'both'
-    const engine = state.engine; // 'docker' | 'podman' | 'both'
+    const engine = state.engine; // 'docker' | 'podman' | 'nixos' | 'both'
 
     const activeTemplates = [];
 
-    const isLxc = mode === "lxc" || mode === "both";
-    const isVm = mode === "vm" || mode === "both";
-    const isDocker = engine === "docker" || engine === "both";
-    const isPodman = engine === "podman" || engine === "both";
+    if (engine === "nixos") {
+      const nixosTplId = (state.templates && state.templates.nixos_vm) || 915;
+      activeTemplates.push({
+        id: nixosTplId,
+        mode: "VM",
+        engine: "NixOS",
+        cls: "tpl-vm-nixos",
+      });
+    } else {
+      const isLxc = mode === "lxc" || mode === "both";
+      const isVm = mode === "vm" || mode === "both";
+      const isDocker = engine === "docker" || engine === "both";
+      const isPodman = engine === "podman" || engine === "both";
 
-    if (isLxc && isDocker) {
-      activeTemplates.push({
-        id: 912,
-        mode: "LXC",
-        engine: "Docker",
-        cls: "tpl-lxc-docker",
-      });
-    }
-    if (isLxc && isPodman) {
-      activeTemplates.push({
-        id: 914,
-        mode: "LXC",
-        engine: "Podman",
-        cls: "tpl-lxc-podman",
-      });
-    }
-    if (isVm && isDocker) {
-      activeTemplates.push({
-        id: 911,
-        mode: "VM",
-        engine: "Docker",
-        cls: "tpl-vm-docker",
-      });
-    }
-    if (isVm && isPodman) {
-      activeTemplates.push({
-        id: 913,
-        mode: "VM",
-        engine: "Podman",
-        cls: "tpl-vm-podman",
-      });
+      if (isLxc && isDocker) {
+        activeTemplates.push({
+          id: 912,
+          mode: "LXC",
+          engine: "Docker",
+          cls: "tpl-lxc-docker",
+        });
+      }
+      if (isLxc && isPodman) {
+        activeTemplates.push({
+          id: 914,
+          mode: "LXC",
+          engine: "Podman",
+          cls: "tpl-lxc-podman",
+        });
+      }
+      if (isVm && isDocker) {
+        activeTemplates.push({
+          id: 911,
+          mode: "VM",
+          engine: "Docker",
+          cls: "tpl-vm-docker",
+        });
+      }
+      if (isVm && isPodman) {
+        activeTemplates.push({
+          id: 913,
+          mode: "VM",
+          engine: "Podman",
+          cls: "tpl-vm-podman",
+        });
+      }
     }
 
     elements.templatesDisplay.innerHTML = "";
@@ -372,6 +437,14 @@
       elements.packagesCountBadge.textContent = String(totalPkgs);
     }
 
+    const nixCount = state.selectedNixosCatalogIds.size;
+    if (elements.nixosSelectionCountBadge) {
+      elements.nixosSelectionCountBadge.textContent = `${nixCount} selected`;
+    }
+    if (elements.nixosCatalogCountBadge) {
+      elements.nixosCatalogCountBadge.textContent = String(state.nixosCatalogTotal);
+    }
+
     if (state.targetType === "packages") {
       if (pkgCount > 0) {
         elements.startRunText.textContent = `Start Stack Test Run (${pkgCount} ${
@@ -380,6 +453,16 @@
         elements.startRunBtn.disabled = state.isRunning;
       } else {
         elements.startRunText.textContent = "Start Stack Test Run (Select stacks)";
+        elements.startRunBtn.disabled = true;
+      }
+    } else if (state.targetType === "nixos-catalog") {
+      if (nixCount > 0) {
+        elements.startRunText.textContent = `Start NixOS Test Run (${nixCount} ${
+          nixCount === 1 ? "module" : "modules"
+        })`;
+        elements.startRunBtn.disabled = state.isRunning;
+      } else {
+        elements.startRunText.textContent = "Start NixOS Test Run (Select modules)";
         elements.startRunBtn.disabled = true;
       }
     } else {
@@ -414,9 +497,20 @@
       .map((comp) => {
         const isSelected = state.selectedIds.has(comp.id);
         const isUntestable = Boolean(comp.is_untestable);
-        const isTested = comp.status === "tested";
-        const statusClass = isTested ? "tag-tested" : "tag-untested";
-        const statusText = isTested ? "Tested" : "Untested";
+        const effStatus = getEffectiveStatus(comp);
+        const isTested = effStatus === "tested";
+        const isFailed = effStatus === "failed";
+        const statusClass = isTested
+          ? "tag-tested"
+          : isFailed
+          ? "tag-untestable"
+          : "tag-untested";
+        const statusPrefix = state.engine === "nixos" ? "NixOS: " : "";
+        const statusText = isTested
+          ? `${statusPrefix}Tested`
+          : isFailed
+          ? `${statusPrefix}Failed`
+          : `${statusPrefix}Untested`;
 
         let tagsHtml = `<span class="tag ${statusClass}">${statusText}</span>`;
 
@@ -429,6 +523,20 @@
 
         if (comp.has_ui) {
           tagsHtml += '<span class="tag tag-ui">🌐 UI</span>';
+        }
+
+        if (
+          state.engine === "nixos" ||
+          state.activeFilter === "nixos-ready" ||
+          state.activeFilter === "nixos-native"
+        ) {
+          if (comp.nixos_support === "native") {
+            tagsHtml += '<span class="tag tag-nixos-native">❄️ Native NixOS</span>';
+          } else if (comp.nixos_support === "oci") {
+            tagsHtml += '<span class="tag tag-nixos-oci">📦 OCI Fallback</span>';
+          } else {
+            tagsHtml += '<span class="tag tag-nixos-complex" title="Vereist extra config-bestanden of handmatige Nix-mapping">⚠️ Complex</span>';
+          }
         }
 
         if (comp.category) {
@@ -538,22 +646,156 @@
   }
 
   /**
-   * Switches active target selection view (Services vs Packages)
+   * Switches active target selection view (Services vs Packages vs NixOS Catalog)
    */
   function switchTargetType(type) {
     state.targetType = type;
-    if (type === "packages") {
-      if (elements.tabPackagesBtn) elements.tabPackagesBtn.classList.add("active");
-      if (elements.tabServicesBtn) elements.tabServicesBtn.classList.remove("active");
-      if (elements.packagesView) elements.packagesView.style.display = "block";
-      if (elements.servicesView) elements.servicesView.style.display = "none";
-    } else {
-      if (elements.tabServicesBtn) elements.tabServicesBtn.classList.add("active");
-      if (elements.tabPackagesBtn) elements.tabPackagesBtn.classList.remove("active");
-      if (elements.servicesView) elements.servicesView.style.display = "block";
-      if (elements.packagesView) elements.packagesView.style.display = "none";
+    if (elements.tabServicesBtn) {
+      elements.tabServicesBtn.classList.toggle("active", type === "components");
+    }
+    if (elements.tabPackagesBtn) {
+      elements.tabPackagesBtn.classList.toggle("active", type === "packages");
+    }
+    if (elements.tabNixosCatalogBtn) {
+      elements.tabNixosCatalogBtn.classList.toggle("active", type === "nixos-catalog");
+    }
+    if (elements.servicesView) {
+      elements.servicesView.style.display = type === "components" ? "block" : "none";
+    }
+    if (elements.packagesView) {
+      elements.packagesView.style.display = type === "packages" ? "block" : "none";
+    }
+    if (elements.nixosCatalogView) {
+      elements.nixosCatalogView.style.display =
+        type === "nixos-catalog" ? "block" : "none";
+    }
+    if (type === "nixos-catalog") {
+      state.engine = "nixos";
+      state.mode = "vm";
+      if (elements.engineSelect) elements.engineSelect.value = "nixos";
+      if (elements.modeSelect) {
+        elements.modeSelect.value = "vm";
+        elements.modeSelect.disabled = true;
+      }
+      updateTemplatesUI();
+      fetchNixosCatalog();
     }
     updateSelectionUI();
+  }
+
+  /**
+   * Fetches searchable, paginated NixOS options.json service modules
+   */
+  async function fetchNixosCatalog() {
+    if (!elements.nixosCatalogGrid) return;
+    try {
+      const params = new URLSearchParams({
+        q: state.nixosCatalogQuery,
+        category: state.nixosCatalogCategory,
+        include_system: state.nixosIncludeSystem ? "true" : "false",
+        page: String(state.nixosCatalogPage),
+        page_size: "24",
+      });
+      const res = await fetch(`/api/nixos/catalog?${params.toString()}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      state.nixosCatalogItems = Array.isArray(data.items) ? data.items : [];
+      state.nixosCatalogTotal = data.total || 0;
+      state.nixosCatalogPage = data.page || 1;
+      state.nixosCatalogTotalPages = data.total_pages || 1;
+
+      if (elements.nixosCategorySelect && data.categories) {
+        const prev = state.nixosCatalogCategory;
+        const cats = Object.entries(data.categories);
+        const optionsHtml = ['<option value="all">All Categories</option>'];
+        cats.forEach(([catName, count]) => {
+          optionsHtml.push(
+            `<option value="${escapeHtml(catName)}">${escapeHtml(catName)} (${count})</option>`
+          );
+        });
+        elements.nixosCategorySelect.innerHTML = optionsHtml.join("");
+        elements.nixosCategorySelect.value =
+          prev === "all" || data.categories[prev] ? prev : "all";
+        state.nixosCatalogCategory = elements.nixosCategorySelect.value;
+      }
+      if (elements.nixosCatalogSummary) {
+        elements.nixosCatalogSummary.textContent =
+          `${state.nixosCatalogTotal} NixOS modules (${escapeHtml(data.source || "options.json")})`;
+      }
+      if (elements.nixosPageInfo) {
+        elements.nixosPageInfo.textContent =
+          `Page ${state.nixosCatalogPage} / ${state.nixosCatalogTotalPages}`;
+      }
+      if (elements.nixosPrevPageBtn) {
+        elements.nixosPrevPageBtn.disabled = state.nixosCatalogPage <= 1;
+      }
+      if (elements.nixosNextPageBtn) {
+        elements.nixosNextPageBtn.disabled =
+          state.nixosCatalogPage >= state.nixosCatalogTotalPages;
+      }
+      renderNixosCatalog();
+      updateSelectionUI();
+    } catch (err) {
+      console.error("Failed to fetch NixOS catalog:", err);
+    }
+  }
+
+  /**
+   * Renders NixOS Catalog option module cards
+   */
+  function renderNixosCatalog() {
+    if (!elements.nixosCatalogGrid) return;
+    if (state.nixosCatalogItems.length === 0) {
+      elements.nixosCatalogGrid.innerHTML = `
+        <div style="grid-column: 1 / -1; padding: 2rem; text-align: center; color: var(--text-muted);">
+          No NixOS modules match your search or category filter.
+        </div>
+      `;
+      return;
+    }
+
+    elements.nixosCatalogGrid.innerHTML = state.nixosCatalogItems
+      .map((mod) => {
+        const svcId = mod.service_id || "";
+        const isSelected = state.selectedNixosCatalogIds.has(svcId);
+        const effStatus = mod.nixos_status || "untested";
+        const statusCls =
+          effStatus === "tested"
+            ? "tag-tested"
+            : effStatus === "failed"
+            ? "tag-untestable"
+            : "tag-untested";
+        const statusLabel =
+          effStatus === "tested"
+            ? "NixOS: Tested"
+            : effStatus === "failed"
+            ? "NixOS: Failed"
+            : "NixOS: Untested";
+        const secCount = Array.isArray(mod.secret_options)
+          ? mod.secret_options.length
+          : 0;
+        const secBadge =
+          secCount > 0
+            ? `<span class="tag tag-nixos-oci" title="Routed via 0600 root:root SFTP secrets">🔐 ${secCount} secret opt(s)</span>`
+            : "";
+
+        return `
+          <div class="component-card nixos-catalog-card ${isSelected ? "selected" : ""}" data-nixos-service-id="${escapeHtml(svcId)}">
+            <input type="checkbox" class="component-checkbox nixos-catalog-checkbox" ${isSelected ? "checked" : ""} />
+            <div class="component-info">
+              <div class="component-name">${escapeHtml(mod.option_prefix || svcId)}</div>
+              <div class="nixos-catalog-desc">${escapeHtml(mod.description || "NixOS module")}</div>
+              <div class="component-tags">
+                <span class="tag ${statusCls}">${statusLabel}</span>
+                <span class="tag tag-nixos-native">${escapeHtml(mod.category || "Other")}</span>
+                <span class="tag tag-category">${mod.option_count || 0} options</span>
+                ${secBadge}
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
   }
 
   /**
@@ -634,6 +876,13 @@
       requestAnimationFrame(() => {
         terminalFlushPending = false;
         if (!elements.terminalBody || terminalBuffer.length === 0) return;
+
+        const placeholderEl = elements.terminalBody.querySelector(
+          ".terminal-placeholder"
+        );
+        if (placeholderEl) {
+          placeholderEl.remove();
+        }
 
         const fragment = document.createDocumentFragment();
         while (terminalBuffer.length > 0) {
@@ -1648,6 +1897,7 @@
         // Refresh component cards and package cards to show updated tested status tags
         fetchComponents();
         fetchPackages();
+        fetchNixosCatalog();
         // Reload complete persisted history from server
         loadTestHistory();
       }
@@ -1760,6 +2010,9 @@
       const prevHistory = state.results.filter((r) => r.is_history);
       state.results = [...newPendingRows, ...prevHistory];
       renderResultsTable();
+      renderProgressBar();
+
+      connectStream();
 
       try {
         const payload = {
@@ -1788,8 +2041,6 @@
           elements.stopRunBtn.style.display = "none";
           return;
         }
-
-        connectStream();
       } catch (err) {
         appendLog(`[ERROR] Network error starting package tests: ${err.message}`);
         setStatus("failed", "Error");
@@ -1798,7 +2049,16 @@
         elements.stopRunBtn.style.display = "none";
       }
     } else {
-      if (state.selectedIds.size === 0) return;
+      const targetSet =
+        state.targetType === "nixos-catalog"
+          ? state.selectedNixosCatalogIds
+          : state.selectedIds;
+      if (targetSet.size === 0) return;
+
+      const activeEngineVal =
+        state.targetType === "nixos-catalog" ? "nixos" : state.engine;
+      const activeModeVal =
+        state.targetType === "nixos-catalog" ? "vm" : state.mode;
 
       state.isRunning = true;
       elements.startRunBtn.disabled = true;
@@ -1807,24 +2067,24 @@
 
       const ts = getTimestamp();
       const numModes =
-        state.mode === "both" || state.mode === "all" ? 2 : 1;
+        activeModeVal === "both" || activeModeVal === "all" ? 2 : 1;
       const numEngines =
-        state.engine === "both" || state.engine === "all" ? 2 : 1;
-      const totalRuns = state.selectedIds.size * numModes * numEngines;
+        activeEngineVal === "both" || activeEngineVal === "all" ? 2 : 1;
+      const totalRuns = targetSet.size * numModes * numEngines;
       const modeLabel =
-        state.mode === "both" || state.mode === "all"
+        activeModeVal === "both" || activeModeVal === "all"
           ? "LXC + VM (Matrix)"
-          : state.mode.toUpperCase();
+          : activeModeVal.toUpperCase();
       const engineLabel =
-        state.engine === "both" || state.engine === "all"
+        activeEngineVal === "both" || activeEngineVal === "all"
           ? "DOCKER + PODMAN (Matrix)"
-          : state.engine.toUpperCase();
+          : activeEngineVal.toUpperCase();
 
       appendLog(
         `\n======================================================================`
       );
       appendLog(
-        `[${ts}] [GUI] EXECUTING TEST RUN(S): ${state.selectedIds.size} SERVICES (${totalRuns} TOTAL EXECUTIONS)`
+        `[${ts}] [GUI] EXECUTING TEST RUN(S): ${targetSet.size} SERVICES (${totalRuns} TOTAL EXECUTIONS)`
       );
       appendLog(`[${ts}] [GUI] Target: ${modeLabel} | Engine: ${engineLabel}`);
       appendLog(
@@ -1832,19 +2092,19 @@
       );
 
       const activeModes =
-        state.mode === "both" || state.mode === "all"
+        activeModeVal === "both" || activeModeVal === "all"
           ? ["LXC", "VM"]
-          : [state.mode.toUpperCase()];
+          : [activeModeVal.toUpperCase()];
       const activeEngines =
-        state.engine === "both" || state.engine === "all"
+        activeEngineVal === "both" || activeEngineVal === "all"
           ? ["DOCKER", "PODMAN"]
-          : [state.engine.toUpperCase()];
+          : [activeEngineVal.toUpperCase()];
 
       // Pre-populate results table with pending rows for every matrix combination
       const newPendingRows = [];
       activeModes.forEach((m) => {
         activeEngines.forEach((e) => {
-          state.selectedIds.forEach((cid) => {
+          targetSet.forEach((cid) => {
             newPendingRows.push({
               timestamp: ts,
               component_id: cid,
@@ -1868,13 +2128,16 @@
       const prevHistory = state.results.filter((r) => r.is_history);
       state.results = [...newPendingRows, ...prevHistory];
       renderResultsTable();
+      renderProgressBar();
+
+      connectStream();
 
       try {
         const payload = {
           target_type: "components",
-          components: Array.from(state.selectedIds),
-          engine: state.engine,
-          mode: state.mode,
+          components: Array.from(targetSet),
+          engine: activeEngineVal,
+          mode: activeModeVal,
           node: elements.nodeInput.value.trim() || "pve",
           template_id: elements.templateIdInput.value.trim() || "902",
         };
@@ -1896,8 +2159,6 @@
           elements.stopRunBtn.style.display = "none";
           return;
         }
-
-        connectStream();
       } catch (err) {
         appendLog(`[ERROR] Network error starting tests: ${err.message}`);
         setStatus("failed", "Error");
@@ -2318,25 +2579,20 @@
           const configRes = await fetch("/api/config");
           if (configRes.ok) {
             const config = await configRes.json();
+            if (config.templates) state.templates = config.templates;
             if (config.node) elements.nodeInput.value = config.node;
             if (config.template_id) elements.templateIdInput.value = config.template_id;
             if (config.engine) {
               state.engine = config.engine.toLowerCase();
-              if (state.engine === "podman") {
-                elements.enginePodmanBtn.classList.add("active", "engine-podman");
-                elements.engineDockerBtn.classList.remove("active");
+              if (elements.engineSelect) {
+                elements.engineSelect.value = state.engine;
               }
             }
             if (config.mode) {
               state.mode = config.mode.toLowerCase();
-              if (state.mode === "vm") {
-                elements.modeVmBtn.classList.add("active");
-                elements.modeLxcBtn.classList.remove("active");
-              } else if (state.mode === "both") {
-                if (elements.modeBothBtn) {
-                  elements.modeBothBtn.classList.add("active", "mode-both");
-                }
-                elements.modeLxcBtn.classList.remove("active");
+              if (elements.modeSelect) {
+                elements.modeSelect.value = state.mode;
+                elements.modeSelect.disabled = state.engine === "nixos";
               }
             }
             updateNetworkUI(config);
@@ -2346,8 +2602,8 @@
         initAiProviderSelector(),
       ]);
 
-      // 2. Fetch components and packages in parallel
-      await Promise.all([fetchComponents(), fetchPackages()]);
+      // 2. Fetch components, packages, and NixOS catalog in parallel
+      await Promise.all([fetchComponents(), fetchPackages(), fetchNixosCatalog()]);
 
       // 3. Fetch cumulative test history in requestAnimationFrame to preserve smooth UI
       requestAnimationFrame(() => {
@@ -2422,12 +2678,101 @@
       });
     }
 
-    // Target View switch buttons (Services vs Packages)
+    // Target View switch buttons (Services vs Packages vs NixOS Catalog)
     if (elements.tabServicesBtn) {
       elements.tabServicesBtn.addEventListener("click", () => switchTargetType("components"));
     }
     if (elements.tabPackagesBtn) {
       elements.tabPackagesBtn.addEventListener("click", () => switchTargetType("packages"));
+    }
+    if (elements.tabNixosCatalogBtn) {
+      elements.tabNixosCatalogBtn.addEventListener("click", () =>
+        switchTargetType("nixos-catalog")
+      );
+    }
+
+    // NixOS Catalog event delegation & search/filter/pagination
+    if (elements.nixosCatalogGrid) {
+      elements.nixosCatalogGrid.addEventListener("click", (e) => {
+        const card = e.target.closest(".nixos-catalog-card");
+        if (!card) return;
+        const svcId = card.dataset.nixosServiceId;
+        if (!svcId) return;
+        const checkbox = card.querySelector(".nixos-catalog-checkbox");
+        if (e.target !== checkbox && checkbox) {
+          checkbox.checked = !checkbox.checked;
+        }
+        if (checkbox && checkbox.checked) {
+          state.selectedNixosCatalogIds.add(svcId);
+          card.classList.add("selected");
+        } else {
+          state.selectedNixosCatalogIds.delete(svcId);
+          card.classList.remove("selected");
+        }
+        updateSelectionUI();
+      });
+    }
+
+    let nixSearchTimer = null;
+    if (elements.nixosCatalogSearch) {
+      elements.nixosCatalogSearch.addEventListener("input", (e) => {
+        state.nixosCatalogQuery = e.target.value;
+        state.nixosCatalogPage = 1;
+        if (elements.nixosSearchClearBtn) {
+          elements.nixosSearchClearBtn.style.display = state.nixosCatalogQuery
+            ? "block"
+            : "none";
+        }
+        clearTimeout(nixSearchTimer);
+        nixSearchTimer = setTimeout(fetchNixosCatalog, 150);
+      });
+    }
+    if (elements.nixosSearchClearBtn) {
+      elements.nixosSearchClearBtn.addEventListener("click", () => {
+        clearTimeout(nixSearchTimer);
+        if (elements.nixosCatalogSearch) elements.nixosCatalogSearch.value = "";
+        state.nixosCatalogQuery = "";
+        state.nixosCatalogPage = 1;
+        elements.nixosSearchClearBtn.style.display = "none";
+        fetchNixosCatalog();
+      });
+    }
+    if (elements.nixosCategorySelect) {
+      elements.nixosCategorySelect.addEventListener("change", () => {
+        state.nixosCatalogCategory = elements.nixosCategorySelect.value;
+        state.nixosCatalogPage = 1;
+        fetchNixosCatalog();
+      });
+    }
+    if (elements.nixosIncludeSystemToggle) {
+      elements.nixosIncludeSystemToggle.addEventListener("change", () => {
+        state.nixosIncludeSystem = elements.nixosIncludeSystemToggle.checked;
+        state.nixosCatalogPage = 1;
+        fetchNixosCatalog();
+      });
+    }
+    if (elements.nixosPrevPageBtn) {
+      elements.nixosPrevPageBtn.addEventListener("click", () => {
+        if (state.nixosCatalogPage > 1) {
+          state.nixosCatalogPage -= 1;
+          fetchNixosCatalog();
+        }
+      });
+    }
+    if (elements.nixosNextPageBtn) {
+      elements.nixosNextPageBtn.addEventListener("click", () => {
+        if (state.nixosCatalogPage < state.nixosCatalogTotalPages) {
+          state.nixosCatalogPage += 1;
+          fetchNixosCatalog();
+        }
+      });
+    }
+    if (elements.nixosClearSelectionBtn) {
+      elements.nixosClearSelectionBtn.addEventListener("click", () => {
+        state.selectedNixosCatalogIds.clear();
+        renderNixosCatalog();
+        updateSelectionUI();
+      });
     }
 
     // Search bar with live wildcard matching (Services, debounced)
@@ -2496,56 +2841,46 @@
       });
     });
 
-    // Mode toggles
-    elements.modeLxcBtn.addEventListener("click", () => {
-      state.mode = "lxc";
-      elements.modeLxcBtn.classList.add("active");
-      elements.modeVmBtn.classList.remove("active");
-      if (elements.modeBothBtn) elements.modeBothBtn.classList.remove("active", "mode-both");
-      updateTemplatesUI();
-    });
+    function setActiveServiceFilter(filterName) {
+      state.activeFilter = filterName;
+      elements.filterPills.forEach((p) => {
+        p.classList.toggle("active", p.dataset.filter === filterName);
+      });
+      renderComponents();
+    }
 
-    elements.modeVmBtn.addEventListener("click", () => {
-      state.mode = "vm";
-      elements.modeVmBtn.classList.add("active");
-      elements.modeLxcBtn.classList.remove("active");
-      if (elements.modeBothBtn) elements.modeBothBtn.classList.remove("active", "mode-both");
-      updateTemplatesUI();
-    });
-
-    if (elements.modeBothBtn) {
-      elements.modeBothBtn.addEventListener("click", () => {
-        state.mode = "both";
-        elements.modeBothBtn.classList.add("active", "mode-both");
-        elements.modeLxcBtn.classList.remove("active");
-        elements.modeVmBtn.classList.remove("active");
+    // Mode select
+    if (elements.modeSelect) {
+      elements.modeSelect.addEventListener("change", () => {
+        state.mode = elements.modeSelect.value;
         updateTemplatesUI();
       });
     }
 
-    // Engine toggles
-    elements.engineDockerBtn.addEventListener("click", () => {
-      state.engine = "docker";
-      elements.engineDockerBtn.classList.add("active");
-      elements.enginePodmanBtn.classList.remove("active", "engine-podman");
-      if (elements.engineBothBtn) elements.engineBothBtn.classList.remove("active", "engine-both");
-      updateTemplatesUI();
-    });
-
-    elements.enginePodmanBtn.addEventListener("click", () => {
-      state.engine = "podman";
-      elements.enginePodmanBtn.classList.add("active", "engine-podman");
-      elements.engineDockerBtn.classList.remove("active");
-      if (elements.engineBothBtn) elements.engineBothBtn.classList.remove("active", "engine-both");
-      updateTemplatesUI();
-    });
-
-    if (elements.engineBothBtn) {
-      elements.engineBothBtn.addEventListener("click", () => {
-        state.engine = "both";
-        elements.engineBothBtn.classList.add("active", "engine-both");
-        elements.engineDockerBtn.classList.remove("active");
-        elements.enginePodmanBtn.classList.remove("active", "engine-podman");
+    // Engine / Platform select
+    if (elements.engineSelect) {
+      elements.engineSelect.addEventListener("change", () => {
+        state.engine = elements.engineSelect.value;
+        if (state.engine === "nixos") {
+          state.mode = "vm";
+          if (elements.modeSelect) {
+            elements.modeSelect.value = "vm";
+            elements.modeSelect.disabled = true;
+          }
+          setActiveServiceFilter("nixos-ready");
+        } else {
+          if (elements.modeSelect) {
+            elements.modeSelect.disabled = false;
+          }
+          if (
+            state.activeFilter === "nixos-ready" ||
+            state.activeFilter === "nixos-native"
+          ) {
+            setActiveServiceFilter("all");
+          } else {
+            renderComponents();
+          }
+        }
         updateTemplatesUI();
       });
     }

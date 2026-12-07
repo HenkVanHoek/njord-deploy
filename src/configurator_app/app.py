@@ -1223,6 +1223,75 @@ def create_app(test_config=None):
                 500,
             )
 
+    @flask_app.route("/api/nixos/preview", methods=["POST"])
+    def preview_nixos_config():
+        """Renders and schema-validates NixOS config preview without deploying."""
+        data = request.get_json(force=True) or {}
+        selected_components = data.get("selected_components", [])
+        global_vars = data.get("global_vars", {})
+
+        if not isinstance(selected_components, list) or not selected_components:
+            return (
+                jsonify({"error": "selected_components must be a non-empty list"}),
+                400,
+            )
+        if not isinstance(global_vars, dict):
+            global_vars = {}
+
+        try:
+            from drivers import NixConfigRenderer
+
+            renderer = NixConfigRenderer(component_reader=component_manager.reader)
+            result = renderer.render_components(
+                [str(c) for c in selected_components],
+                global_vars,
+            )
+            return (
+                jsonify(
+                    {
+                        "nix_content": result.nix_content,
+                        "rendered_components": result.rendered_components,
+                        "secret_paths": [s.remote_path for s in result.secret_files],
+                        "firewall_tcp_ports": result.firewall_tcp_ports,
+                        "firewall_udp_ports": result.firewall_udp_ports,
+                    }
+                ),
+                200,
+            )
+        except Exception as exc:
+            return jsonify({"error": str(exc)}), 400
+
+    @flask_app.route("/api/nixos/catalog", methods=["GET"])
+    def get_nixos_catalog():
+        """Returns searchable, paginated NixOS options.json service modules."""
+        from drivers import NixOSCatalog
+
+        query = request.args.get("q", "").strip()
+        category = request.args.get("category", "all").strip()
+        include_system = request.args.get("include_system", "false").lower() == "true"
+        try:
+            page = int(request.args.get("page", "1"))
+        except ValueError:
+            page = 1
+        try:
+            page_size = int(request.args.get("page_size", "24"))
+        except ValueError:
+            page_size = 24
+
+        catalog = NixOSCatalog()
+        return (
+            jsonify(
+                catalog.search(
+                    query=query,
+                    category=category,
+                    include_system=include_system,
+                    page=page,
+                    page_size=page_size,
+                )
+            ),
+            200,
+        )
+
     @flask_app.route("/api/validate-repo", methods=["POST"])
     def validate_repository():
         """Validates connectivity to a candidate components repository URL."""

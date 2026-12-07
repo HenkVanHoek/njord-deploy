@@ -60,7 +60,7 @@ body {
 }
 
 .header-container {
-  max-width: 1400px;
+  max-width: 100%;
   margin: 0 auto;
   display: flex;
   justify-content: space-between;
@@ -223,9 +223,9 @@ body {
 
 /* Layout Container */
 .main-container {
-  max-width: 1400px;
+  max-width: 100%;
   margin: 1.5rem auto;
-  padding: 0 1.5rem;
+  padding: 0 1.75rem;
   width: 100%;
   flex: 1;
   display: flex;
@@ -311,6 +311,11 @@ body {
   color: #000000;
 }
 
+.segmented-btn.active.engine-nixos {
+  background-color: #0284c7;
+  color: #ffffff;
+}
+
 .segmented-btn.active.engine-both,
 .segmented-btn.active.mode-both {
   background-color: #8b5cf6;
@@ -337,6 +342,11 @@ body {
 .text-input:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.config-select {
+  cursor: pointer;
+  min-height: 38px;
 }
 
 /* Component & Stack Selector Panel */
@@ -803,6 +813,13 @@ body {
   color: #e879f9;
 }
 
+.template-badge.tpl-vm-nixos {
+  border-color: rgba(56, 189, 248, 0.55);
+}
+.template-badge.tpl-vm-nixos strong {
+  color: #38bdf8;
+}
+
 .network-badge-display {
   display: flex;
   align-items: center;
@@ -953,6 +970,60 @@ body {
   background-color: rgba(148, 163, 184, 0.15);
   color: #94a3b8;
   border: 1px solid rgba(148, 163, 184, 0.3);
+}
+
+.tag-nixos-native {
+  background-color: rgba(56, 189, 248, 0.2);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+}
+
+.tag-nixos-oci {
+  background-color: rgba(45, 212, 191, 0.15);
+  color: #2dd4bf;
+  border: 1px solid rgba(45, 212, 191, 0.35);
+}
+
+.tag-nixos-complex {
+  background-color: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.nixos-catalog-facets {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.nixos-catalog-facets .config-select {
+  width: auto;
+  min-width: 190px;
+}
+
+.nixos-system-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.nixos-pagination {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.nixos-catalog-desc {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  margin: 0.25rem 0 0.4rem 0;
+  line-height: 1.35;
 }
 
 .component-card.untestable {

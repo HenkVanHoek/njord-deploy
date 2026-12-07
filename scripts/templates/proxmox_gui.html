@@ -48,34 +48,23 @@
 
         <!-- Mode Selection -->
         <div class="config-item">
-          <label>Target Mode</label>
-          <div class="segmented-control">
-            <button type="button" id="mode-lxc-btn" class="segmented-btn active">
-              ⚡ LXC
-            </button>
-            <button type="button" id="mode-vm-btn" class="segmented-btn">
-              🖥️ VM
-            </button>
-            <button type="button" id="mode-both-btn" class="segmented-btn">
-              🔄 Beide (Matrix)
-            </button>
-          </div>
+          <label for="mode-select">Target Mode</label>
+          <select id="mode-select" class="text-input config-select">
+            <option value="lxc" selected>⚡ LXC Container</option>
+            <option value="vm">🖥️ QEMU VM</option>
+            <option value="both">🔄 LXC + VM (Matrix)</option>
+          </select>
         </div>
 
-        <!-- Container Engine Selection -->
+        <!-- Container Engine / Platform Selection -->
         <div class="config-item">
-          <label>Container Engine</label>
-          <div class="segmented-control">
-            <button type="button" id="engine-docker-btn" class="segmented-btn active">
-              🐳 Docker
-            </button>
-            <button type="button" id="engine-podman-btn" class="segmented-btn">
-              🦭 Podman
-            </button>
-            <button type="button" id="engine-both-btn" class="segmented-btn">
-              🔄 Beide (Matrix)
-            </button>
-          </div>
+          <label for="engine-select">Platform / Engine</label>
+          <select id="engine-select" class="text-input config-select">
+            <option value="docker" selected>🐳 Docker</option>
+            <option value="podman">🦭 Podman</option>
+            <option value="nixos">❄️ NixOS (VM 915)</option>
+            <option value="both">🔄 Docker + Podman (Matrix)</option>
+          </select>
         </div>
 
         <!-- Proxmox Node -->
@@ -124,6 +113,10 @@
               <span>📚</span> 1-Click Stacks & Bundles
               <span id="packages-count-badge" class="count-pill">0</span>
             </button>
+            <button type="button" id="tab-nixos-catalog-btn" class="segmented-btn">
+              <span>❄️</span> NixOS Catalog (options.json)
+              <span id="nixos-catalog-count-badge" class="count-pill">0</span>
+            </button>
           </div>
         </div>
       </div>
@@ -150,6 +143,8 @@
             <button type="button" class="filter-pill" data-filter="untested">Untested Only</button>
             <button type="button" class="filter-pill" data-filter="tested">Tested Only</button>
             <button type="button" class="filter-pill" data-filter="ui">🌐 Web UI Only</button>
+            <button type="button" class="filter-pill" data-filter="nixos-ready">❄️ NixOS Ready</button>
+            <button type="button" class="filter-pill" data-filter="nixos-native">❄️ NixOS Native</button>
             <button type="button" class="filter-pill" data-filter="untestable">⚠️ Untestable</button>
           </div>
         </div>
@@ -218,6 +213,49 @@
         </div>
       </div>
 
+      <!-- NixOS Catalog (search.nixos.org/options style) View Content -->
+      <div id="nixos-catalog-view" class="selector-view-content" style="display: none;">
+        <div class="search-toolbar">
+          <div class="search-box-wrapper">
+            <span class="search-icon">🔍</span>
+            <input
+              type="text"
+              id="nixos-catalog-search"
+              class="search-input"
+              placeholder="Search NixOS services.* (e.g. caddy, immich, postgres, forgejo)..."
+              autocomplete="off"
+            />
+            <button type="button" id="nixos-search-clear-btn" class="search-clear-btn" title="Clear search">✕</button>
+          </div>
+          <div class="nixos-catalog-facets">
+            <select id="nixos-category-select" class="text-input config-select" aria-label="NixOS Category">
+              <option value="all">All Categories</option>
+            </select>
+            <label class="nixos-system-toggle">
+              <input type="checkbox" id="nixos-include-system-toggle" />
+              <span>Include system services</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="action-bar">
+          <div class="selection-info">
+            <span id="nixos-catalog-summary">0 NixOS modules</span>
+            <span id="nixos-selection-count-badge" class="selection-count-badge">0 selected</span>
+          </div>
+          <div class="nixos-pagination">
+            <button type="button" id="nixos-prev-page" class="btn-secondary">◀ Prev</button>
+            <span id="nixos-page-info" class="small">Page 1 / 1</span>
+            <button type="button" id="nixos-next-page" class="btn-secondary">Next ▶</button>
+            <button type="button" id="nixos-clear-selection-btn" class="btn-secondary">Clear Selection</button>
+          </div>
+        </div>
+
+        <div id="nixos-catalog-grid" class="components-grid">
+          <!-- Rendered dynamically by proxmox_gui.js -->
+        </div>
+      </div>
+
       <!-- Execution Panel -->
       <div class="run-panel">
         <button type="button" id="start-run-btn" class="btn-primary" disabled>
@@ -261,7 +299,7 @@
           <button type="button" id="copy-terminal-btn" class="terminal-btn">Copy Logs</button>
         </div>
       </div>
-      <div id="terminal-body" class="terminal-body">Ready to start test run. Select components and click 'Start Test Run'.</div>
+      <div id="terminal-body" class="terminal-body"><div class="terminal-line terminal-placeholder">Ready to start test run. Select components and click 'Start Test Run'.</div></div>
     </section>
 
     <!-- Visual Matrix Execution Progress Bar -->

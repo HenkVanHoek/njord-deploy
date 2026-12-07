@@ -1,0 +1,344 @@
+{
+  "networking.firewall.allowedTCPPorts": {
+    "type": "list of 16 bit unsigned integer; between 0 and 65535 (both inclusive)",
+    "description": "List of TCP ports on which incoming connections are accepted."
+  },
+  "networking.firewall.allowedUDPPorts": {
+    "type": "list of 16 bit unsigned integer; between 0 and 65535 (both inclusive)",
+    "description": "List of UDP ports on which incoming connections are accepted."
+  },
+  "services.adguardhome.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable AdGuard Home network-wide DNS ad blocker.",
+    "declarations": ["nixos/modules/services/networking/adguardhome.nix"]
+  },
+  "services.adguardhome.port": {
+    "type": "16 bit unsigned integer",
+    "default": 3000,
+    "description": "Port for the AdGuard Home web dashboard."
+  },
+  "services.adguardhome.openFirewall": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to automatically open firewall ports for AdGuard Home."
+  },
+  "services.adguardhome.settings": {
+    "type": "YAML/JSON attribute set",
+    "default": {},
+    "description": "Declarative AdGuardHome.yaml configuration settings."
+  },
+  "services.caddy.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable Caddy web server and automatic HTTPS reverse proxy.",
+    "declarations": ["nixos/modules/services/web-servers/caddy/default.nix"]
+  },
+  "services.caddy.email": {
+    "type": "string",
+    "default": "",
+    "description": "Email address used for ACME certificate registration."
+  },
+  "services.caddy.environmentFile": {
+    "type": "null or path",
+    "default": null,
+    "description": "Path to systemd EnvironmentFile for Caddy secrets."
+  },
+  "services.caddy.extraConfig": {
+    "type": "strings concatenated with \"\\n\"",
+    "default": "",
+    "description": "Additional Caddyfile global or raw configuration lines."
+  },
+  "services.caddy.virtualHosts.<name>.extraConfig": {
+    "type": "strings concatenated with \"\\n\"",
+    "description": "Additional Caddyfile directives for this virtual host."
+  },
+  "services.forgejo.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable Forgejo self-hosted Git forge and CI platform.",
+    "declarations": ["nixos/modules/services/misc/forgejo.nix"]
+  },
+  "services.forgejo.settings": {
+    "type": "attribute set",
+    "default": {},
+    "description": "Declarative app.ini sections for Forgejo."
+  },
+  "services.forgejo.database.type": {
+    "type": "one of \"sqlite3\", \"postgres\", \"mysql\"",
+    "default": "sqlite3",
+    "description": "Database backend used by Forgejo."
+  },
+  "services.forgejo.database.passwordFile": {
+    "type": "null or path",
+    "default": null,
+    "description": "File containing database password for Forgejo."
+  },
+  "services.gitea.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable Gitea lightweight self-hosted Git service.",
+    "declarations": ["nixos/modules/services/misc/gitea.nix"]
+  },
+  "services.gitea.settings": {
+    "type": "attribute set",
+    "default": {},
+    "description": "Gitea app.ini configuration overrides."
+  },
+  "services.gitea.database.passwordFile": {
+    "type": "null or path",
+    "default": null,
+    "description": "Path to file containing Gitea database password."
+  },
+  "services.grafana.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable Grafana observability dashboards and metrics viewer.",
+    "declarations": ["nixos/modules/services/monitoring/grafana.nix"]
+  },
+  "services.grafana.settings": {
+    "type": "attribute set",
+    "default": {},
+    "description": "Grafana server and security configuration settings."
+  },
+  "services.grafana.settings.server.http_port": {
+    "type": "16 bit unsigned integer",
+    "default": 3000,
+    "description": "HTTP listening port for Grafana."
+  },
+  "services.home-assistant.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable Home Assistant smart home automation platform.",
+    "declarations": ["nixos/modules/services/home-automation/home-assistant.nix"]
+  },
+  "services.home-assistant.config": {
+    "type": "attribute set",
+    "default": {},
+    "description": "Declarative configuration.yaml options for Home Assistant."
+  },
+  "services.immich.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable Immich self-hosted photo and video management.",
+    "declarations": ["nixos/modules/services/misc/immich.nix"]
+  },
+  "services.immich.port": {
+    "type": "16 bit unsigned integer",
+    "default": 2283,
+    "description": "HTTP port for Immich server."
+  },
+  "services.immich.openFirewall": {
+    "type": "boolean",
+    "default": false,
+    "description": "Open firewall port for Immich."
+  },
+  "services.jellyfin.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable Jellyfin free software media server.",
+    "declarations": ["nixos/modules/services/multimedia/jellyfin.nix"]
+  },
+  "services.jellyfin.openFirewall": {
+    "type": "boolean",
+    "default": false,
+    "description": "Open firewall ports for Jellyfin HTTP/HTTPS and discovery."
+  },
+  "services.mosquitto.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable Eclipse Mosquitto MQTT broker for IoT devices.",
+    "declarations": ["nixos/modules/services/networking/mosquitto.nix"]
+  },
+  "services.navidrome.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable Navidrome modern music server compatible with Subsonic.",
+    "declarations": ["nixos/modules/services/multimedia/navidrome.nix"]
+  },
+  "services.navidrome.settings": {
+    "type": "attribute set",
+    "default": {},
+    "description": "Navidrome configuration options (Port, MusicFolder, etc.)."
+  },
+  "services.nextcloud.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable Nextcloud self-hosted cloud storage and collaboration suite.",
+    "declarations": ["nixos/modules/services/web-apps/nextcloud.nix"]
+  },
+  "services.nextcloud.hostName": {
+    "type": "string",
+    "default": "localhost",
+    "description": "FQDN hostname for the Nextcloud virtual host."
+  },
+  "services.nextcloud.config.adminpassFile": {
+    "type": "path",
+    "description": "Path to file containing initial Nextcloud admin password."
+  },
+  "services.nginx.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable Nginx web server and reverse proxy.",
+    "declarations": ["nixos/modules/services/web-servers/nginx/default.nix"]
+  },
+  "services.paperless.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable Paperless-ngx document management and OCR system.",
+    "declarations": ["nixos/modules/services/misc/paperless.nix"]
+  },
+  "services.paperless.passwordFile": {
+    "type": "null or path",
+    "default": null,
+    "description": "Path to file containing Paperless admin password."
+  },
+  "services.paperless.port": {
+    "type": "16 bit unsigned integer",
+    "default": 28981,
+    "description": "Port on which Paperless listens."
+  },
+  "services.postgresql.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable PostgreSQL relational database server.",
+    "declarations": ["nixos/modules/services/databases/postgresql.nix"]
+  },
+  "services.printing.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable CUPS daemon for local desktop printer spooling.",
+    "declarations": ["nixos/modules/services/printing/cupsd.nix"]
+  },
+  "services.prometheus.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable Prometheus time-series monitoring and alerting.",
+    "declarations": ["nixos/modules/services/monitoring/prometheus/default.nix"]
+  },
+  "services.prometheus.port": {
+    "type": "16 bit unsigned integer",
+    "default": 9090,
+    "description": "HTTP port for Prometheus web UI and API."
+  },
+  "services.syncthing.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable Syncthing continuous peer-to-peer file synchronization.",
+    "declarations": ["nixos/modules/services/networking/syncthing.nix"]
+  },
+  "services.syncthing.openDefaultPorts": {
+    "type": "boolean",
+    "default": false,
+    "description": "Open Syncthing sync and discovery firewall ports."
+  },
+  "services.traefik.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable Traefik cloud-native edge router and reverse proxy.",
+    "declarations": ["nixos/modules/services/web-servers/traefik.nix"]
+  },
+  "services.traefik.environmentFiles": {
+    "type": "list of path",
+    "default": [],
+    "description": "Environment files with provider API tokens for Traefik ACME DNS challenges."
+  },
+  "services.uptime-kuma.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable Uptime Kuma monitoring service.",
+    "declarations": ["nixos/modules/services/monitoring/uptime-kuma.nix"]
+  },
+  "services.uptime-kuma.appriseSupport": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable Apprise notification support."
+  },
+  "services.uptime-kuma.settings": {
+    "type": "attribute set of string",
+    "default": {},
+    "description": "Environment variables for Uptime Kuma (e.g. UPTIME_KUMA_PORT)."
+  },
+  "services.uptime-kuma.settings.<name>": {
+    "type": "string",
+    "description": "Individual setting entry for Uptime Kuma."
+  },
+  "services.vaultwarden.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable Vaultwarden Bitwarden-compatible password manager.",
+    "declarations": ["nixos/modules/services/security/vaultwarden/default.nix"]
+  },
+  "services.vaultwarden.environmentFile": {
+    "type": "null or path",
+    "default": null,
+    "description": "Path to systemd EnvironmentFile containing secrets such as ADMIN_TOKEN."
+  },
+  "services.vaultwarden.config": {
+    "type": "attribute set",
+    "default": {},
+    "description": "Non-secret configuration options for Vaultwarden."
+  },
+  "services.vaultwarden.config.<name>": {
+    "type": "string or boolean or integer",
+    "description": "Individual configuration key for Vaultwarden."
+  },
+  "services.xserver.enable": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to enable the X11 desktop display server.",
+    "declarations": ["nixos/modules/services/x11/xserver.nix"]
+  },
+  "systemd.tmpfiles.rules": {
+    "type": "list of string",
+    "description": "Rules for systemd-tmpfiles to declaratively create persistent host directories."
+  },
+  "virtualisation.oci-containers.backend": {
+    "type": "one of \"podman\", \"docker\"",
+    "description": "The container runtime backend to use for OCI containers."
+  },
+  "virtualisation.oci-containers.containers.<name>.autoStart": {
+    "type": "boolean",
+    "description": "Whether to start the container automatically at boot."
+  },
+  "virtualisation.oci-containers.containers.<name>.cmd": {
+    "type": "list of string",
+    "description": "Commandline arguments passed to the container entrypoint."
+  },
+  "virtualisation.oci-containers.containers.<name>.environment": {
+    "type": "attribute set of string",
+    "description": "Non-secret environment variables passed to the container."
+  },
+  "virtualisation.oci-containers.containers.<name>.environment.<name>": {
+    "type": "string",
+    "description": "Individual non-secret environment variable."
+  },
+  "virtualisation.oci-containers.containers.<name>.environmentFiles": {
+    "type": "list of path",
+    "description": "List of EnvironmentFile paths containing sensitive runtime variables."
+  },
+  "virtualisation.oci-containers.containers.<name>.extraOptions": {
+    "type": "list of string",
+    "description": "Extra CLI flags passed to podman/docker run."
+  },
+  "virtualisation.oci-containers.containers.<name>.image": {
+    "type": "string",
+    "description": "OCI container image reference."
+  },
+  "virtualisation.oci-containers.containers.<name>.ports": {
+    "type": "list of string",
+    "description": "Port mappings in host:container format."
+  },
+  "virtualisation.oci-containers.containers.<name>.user": {
+    "type": "null or string",
+    "description": "User override inside the container."
+  },
+  "virtualisation.oci-containers.containers.<name>.volumes": {
+    "type": "list of string",
+    "description": "Volume bind mounts in host:container format."
+  },
+  "virtualisation.oci-containers.containers.<name>.workdir": {
+    "type": "null or string",
+    "description": "Working directory inside the container."
+  }
+}

@@ -1,0 +1,433 @@
+# tests/drivers/test_nixos_renderer.py
+"""Unit tests for NixConfigRenderer (native + OCI fallback + secrets)."""
+
+import json
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
+
+from drivers.nixos_renderer import (
+    NixConfigRenderer,
+    NixSecretFile,
+    _sanitize_identifier,
+)
+from drivers.nixos_schema import NixSchemaValidationError, NixSchemaValidator
+from examples.nixos_poc_examples import build_poc_examples
+from managers.component_reader import ComponentReader
+
+
+def _make_reader(tmp_path: Path, metadata: dict, templates: dict) -> ComponentReader:
+    meta_file = tmp_path / "components_metadata.json"
+    meta_file.write_text(json.dumps(metadata), encoding="utf-8")
+    tpl_root = tmp_path / "component_templates"
+    tpl_root.mkdir(parents=True, exist_ok=True)
+    for comp_id, files in templates.items():
+        comp_dir = tpl_root / comp_id
+        cfg_dir = comp_dir / "template-config"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        for rel_name, content in files.items():
+            target = comp_dir / rel_name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
+    return ComponentReader(metadata_path=meta_file, templates_path=tpl_root)
+
+
+def test_render_native_caddy_and_uptime_kuma(tmp_path: Path):
+    reader = _make_reader(
+        tmp_path,
+        metadata={
+            "components": {
+                "caddy": {"component_version": "2.11.9"},
+                "uptime-kuma": {"component_version": "1.23.16"},
+            }
+        },
+        templates={
+            "caddy": {
+                "template-config/variables.json": json.dumps(
+                    {
+                        "variables": [
+                            {"id": "CADDY_HTTP_PORT", "default": "8080"},
+                            {"id": "CADDY_HTTPS_PORT", "default": "8443"},
+                            {
+                                "id": "CADDY_API_TOKEN",
+                                "type": "password",
+                                "default": "{{ DOTENV.CADDY_API_TOKEN }}",
+                            },
+                            "ignore-non-dict",
+                        ]
+                    }
+                )
+            },
+            "uptime-kuma": {
+                "template-config/variables.json": json.dumps(
+                    {
+                        "variables": [
+                            {"id": "UPTIME_KUMA_WEB_PORT", "default": "3001"},
+                        ]
+                    }
+                )
+            },
+        },
+    )
+    renderer = NixConfigRenderer(component_reader=reader)
+    assert renderer.has_native_mapping("caddy") is True
+    assert renderer.has_native_mapping("unknown") is False
+
+    res = renderer.render_components(
+        ["caddy", "uptime-kuma"],
+        global_vars={
+            "CADDY_EMAIL": "admin@example.org",
+            "DOTENV": {"CADDY_API_TOKEN": "super-secret-caddy-tok"},
+        },
+    )
+    assert res.rendered_components == {"caddy": "native", "uptime-kuma": "native"}
+    assert "services.caddy = {" in res.nix_content
+    assert "services.uptime-kuma = {" in res.nix_content
+    assert (
+        'environmentFile = "/etc/njordnix/secrets/caddy_api_token";' in res.nix_content
+    )
+    assert "super-secret-caddy-tok" not in res.nix_content
+    assert len(res.secret_files) == 1
+    assert res.secret_files[0].remote_path == "/etc/njordnix/secrets/caddy_api_token"
+    assert res.secret_files[0].content == "CADDY_API_TOKEN=super-secret-caddy-tok\n"
+    assert res.firewall_tcp_ports == [3001, 8080, 8443]
+    assert res.firewall_udp_ports == [8443]
+
+
+def test_render_oci_fallback_with_secrets_and_ports(tmp_path: Path):
+    compose_tpl = """
+services:
+  my_app:
+    image: ghcr.io/example/app:{{ component_version }}
+    ports:
+      - "{{ APP_PORT }}:8080"
+      - "5353:5353/udp"
+      - "9000:9000/tcp"
+      - "invalidport:80"
+      - "99999:80"
+    volumes:
+      - "{{ DATA_ROOT }}/app:/data"
+      - "{{ DATA_ROOT }}/app/config.yml:/app/config.yml:ro"
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    environment:
+      - PUBLIC_MODE=production
+      - JUST_A_PASSTHROUGH_VAR
+      - ADMIN_PASSWORD={{ APP_PASSWORD }}
+      - API_SECRET_KEY={{ INLINE_SECRET }}
+      - EMPTY_TOKEN={{ EMPTY_TOKEN }}
+  ignored_non_dict: "invalid"
+"""
+    reader = _make_reader(
+        tmp_path,
+        metadata={"components": {"myapp": {"component_version": "1.2.3"}}},
+        templates={
+            "myapp": {
+                "docker-compose.template.yml": compose_tpl,
+                "template-config/variables.json": json.dumps(
+                    {
+                        "variables": [
+                            {"id": "APP_PORT", "default": "8080"},
+                            {
+                                "id": "APP_PASSWORD",
+                                "type": "password",
+                                "default": "{{ DOTENV.APP_PASSWORD }}",
+                            },
+                            {
+                                "id": "EMPTY_TOKEN",
+                                "type": "password",
+                                "default": "{{ DOTENV.UNSET_TOKEN }}",
+                            },
+                        ]
+                    }
+                ),
+            }
+        },
+    )
+    renderer = NixConfigRenderer(component_reader=reader)
+    res = renderer.render_components(
+        ["myapp"],
+        global_vars={
+            "APP_PASSWORD": "my-very-secret-pw",
+            "INLINE_SECRET": "inline-secret-value",
+            "DOTENV": "ignore-non-dict",
+        },
+    )
+
+    assert res.rendered_components == {"myapp": "oci-containers"}
+    assert 'virtualisation.oci-containers.backend = "podman";' in res.nix_content
+    assert "virtualisation.oci-containers.containers.my_app = {" in res.nix_content
+    assert 'image = "ghcr.io/example/app:1.2.3";' in res.nix_content
+    assert 'PUBLIC_MODE = "production";' in res.nix_content
+    assert "ADMIN_PASSWORD =" not in res.nix_content
+    assert "API_SECRET_KEY =" not in res.nix_content
+    assert "my-very-secret-pw" not in res.nix_content
+    assert "inline-secret-value" not in res.nix_content
+    assert '"/etc/njordnix/secrets/myapp_ADMIN_PASSWORD"' in res.nix_content
+    assert '"/etc/njordnix/secrets/myapp_API_SECRET_KEY"' in res.nix_content
+    assert res.firewall_tcp_ports == [8080, 9000]
+    assert res.firewall_udp_ports == [5353]
+    assert res.volume_dirs == ["/var/lib/njordnix/app"]
+    assert '"d /var/lib/njordnix/app 0755 root root -"' in res.nix_content
+    assert "config.yml 0755" not in res.nix_content
+    assert len(res.secret_files) == 2
+
+
+def test_render_oci_dict_environment_and_empty_lists(tmp_path: Path):
+    compose_tpl = """
+services:
+  worker:
+    image: alpine:3.20
+    environment:
+      LOG_LEVEL: info
+      EMPTY_VAL: null
+  no_env_svc:
+    image: busybox:latest
+"""
+    reader = _make_reader(
+        tmp_path,
+        metadata={"components": {"worker": {}}},
+        templates={"worker": {"docker-compose.template.yml": compose_tpl}},
+    )
+    renderer = NixConfigRenderer(component_reader=reader, oci_backend="invalid")
+    assert renderer.oci_backend == "podman"
+    res = renderer.render_components(["worker"])
+    assert 'LOG_LEVEL = "info";' in res.nix_content
+    assert 'EMPTY_VAL = "";' in res.nix_content
+
+    from drivers.nixos_renderer import _format_nix_str_list
+
+    assert _format_nix_str_list([]) == "[ ]"
+    assert _sanitize_identifier("...") == "app"
+
+
+def test_render_errors_missing_template_invalid_yaml_leak_and_schema(tmp_path: Path):
+    reader = _make_reader(
+        tmp_path,
+        metadata={"components": {"missing": {}, "badyaml": {}}},
+        templates={"badyaml": {"docker-compose.template.yml": "not_services: 1"}},
+    )
+    renderer = NixConfigRenderer(component_reader=reader)
+
+    with pytest.raises(FileNotFoundError, match="missing"):
+        renderer.render_components(["missing"])
+
+    with pytest.raises(ValueError, match="missing 'services'"):
+        renderer.render_components(["badyaml"])
+
+    # Schema validation failure path
+    bad_validator = MagicMock(spec=NixSchemaValidator)
+    bad_validator.validate_nix_config.return_value = (False, ["services.bad.opt"])
+    renderer_bad = NixConfigRenderer(
+        component_reader=reader, schema_validator=bad_validator
+    )
+    with pytest.raises(NixSchemaValidationError, match="services.bad.opt"):
+        renderer_bad.render_components(["uptime-kuma"])
+
+    # Secret leak guard path (e.g. if a secret accidentally matches Nix text)
+    leaky_reader = _make_reader(
+        tmp_path,
+        metadata={"components": {"caddy": {}}},
+        templates={"caddy": {}},
+    )
+    leaky_renderer = NixConfigRenderer(component_reader=leaky_reader)
+    with pytest.raises(ValueError, match="leaked into generated Nix"):
+        leaky_renderer.render_components(
+            ["caddy"],
+            global_vars={"CADDY_API_TOKEN": "services.caddy"},
+        )
+
+
+def test_render_compose_shell_env_expansion(tmp_path: Path):
+    compose_tpl = """
+services:
+  adminer:
+    image: adminer:{{ component_version }}
+    ports:
+      - "${ADMINER_WEB_PORT:-8084}:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: "${ADMINER_DEFAULT_SERVER:-mariadb}"
+      FALLBACK_DASH: "${UNSET_VAR-fallback_dash}"
+      DIRECT_VAR: "${DIRECT_VAR}"
+      ADMIN_TOKEN: "${SECRET_TOKEN:-}"
+"""
+    reader = _make_reader(
+        tmp_path,
+        metadata={"components": {"adminer": {"component_version": "latest"}}},
+        templates={
+            "adminer": {
+                "docker-compose.template.yml": compose_tpl,
+                "template-config/variables.json": json.dumps(
+                    {
+                        "variables": [
+                            {"id": "ADMINER_WEB_PORT", "default": "8084"},
+                            {"id": "SECRET_TOKEN", "type": "password", "default": ""},
+                        ]
+                    }
+                ),
+            }
+        },
+    )
+    renderer = NixConfigRenderer(component_reader=reader)
+    res = renderer.render_components(
+        ["adminer"],
+        global_vars={
+            "DIRECT_VAR": "hello",
+            "SECRET_TOKEN": "placeholder-shell-token",
+        },
+    )
+    assert '"8084:8080"' in res.nix_content
+    assert 'ADMINER_DEFAULT_SERVER = "mariadb";' in res.nix_content
+    assert 'FALLBACK_DASH = "fallback_dash";' in res.nix_content
+    assert 'DIRECT_VAR = "hello";' in res.nix_content
+    assert "placeholder-shell-token" not in res.nix_content
+    assert res.firewall_tcp_ports == [8084]
+    assert res.oci_containers == {"adminer": ["adminer"]}
+    assert (
+        res.secret_files[0].remote_path == "/etc/njordnix/secrets/adminer_ADMIN_TOKEN"
+    )
+
+
+def test_render_dynamic_nixos_catalog_module_with_secrets(tmp_path: Path):
+    reader = _make_reader(
+        tmp_path,
+        metadata={"components": {"forgejo": {}, "paperless": {}}},
+        templates={},
+    )
+    renderer = NixConfigRenderer(component_reader=reader)
+    res = renderer.render_components(
+        ["forgejo", "paperless"],
+        global_vars={
+            "NIXOS_OPTIONS": {
+                "forgejo": {
+                    "enable": True,
+                    "database.type": "postgres",
+                    "database.passwordFile": "placeholder-db-pass",
+                },
+                "paperless": {
+                    "port": 28981,
+                    "passwordFile": "",
+                },
+            }
+        },
+    )
+    assert res.rendered_components == {"forgejo": "native", "paperless": "native"}
+    assert "services.forgejo.enable = true;" in res.nix_content
+    assert 'services.forgejo.database.type = "postgres";' in res.nix_content
+    assert (
+        "services.forgejo.database.passwordFile = "
+        '"/etc/njordnix/secrets/forgejo_database.passwordFile";' in res.nix_content
+    )
+    assert "placeholder-db-pass" not in res.nix_content
+    assert "services.paperless.port = 28981;" in res.nix_content
+    assert res.firewall_tcp_ports == [28981]
+    assert len(res.secret_files) == 1
+
+    # Covers _format_nix_value bool/list branches + environmentFiles list secret
+    traefik_res = renderer.render_components(
+        ["traefik"],
+        global_vars={
+            "NIXOS_OPTIONS": {
+                "traefik": {
+                    "environmentFiles": "CF_API_TOKEN=placeholder-cf-token\n",
+                }
+            }
+        },
+    )
+    assert '"/etc/njordnix/secrets/traefik_environmentFiles"' in traefik_res.nix_content
+    assert "placeholder-cf-token" not in traefik_res.nix_content
+    assert NixConfigRenderer._format_nix_value(True) == "true"
+    assert NixConfigRenderer._format_nix_value(False) == "false"
+    assert NixConfigRenderer._format_nix_value(["a", "b"]) == '[ "a" "b" ]'
+
+
+def test_poc_examples_against_real_catalog():
+    native_res, fallback_res = build_poc_examples()
+    assert native_res.rendered_components == {"caddy": "native"}
+    assert "services.caddy = {" in native_res.nix_content
+    assert fallback_res.rendered_components == {"vaultwarden": "oci-containers"}
+    assert (
+        'virtualisation.oci-containers.backend = "podman";' in fallback_res.nix_content
+    )
+    assert (
+        "virtualisation.oci-containers.containers.vaultwarden = {"
+        in fallback_res.nix_content
+    )
+    assert "poc-placeholder-argon2-value" not in fallback_res.nix_content
+    assert len(fallback_res.secret_files) == 1
+    assert (
+        fallback_res.secret_files[0].remote_path
+        == "/etc/njordnix/secrets/vaultwarden_ADMIN_TOKEN_HASH"
+    )
+    assert isinstance(fallback_res.secret_files[0], NixSecretFile)
+
+
+def test_render_nested_jinja_connection_secrets_and_localtime(tmp_path: Path):
+    """Covers nested Jinja defaults, cross-container URL secrets, and localtime."""
+    compose_tpl = """
+services:
+  myapp:
+    image: example/app:latest
+    volumes:
+      - "{{ APP_DATA_DIR }}:/data"
+      - "/etc/localtime:/etc/localtime:ro"
+    environment:
+      - DATABASE_URL=postgresql://app:app_db_pass_val@myapp_db:5432/app
+      - AUTH_URL=postgresql://app:{{ APP_URL_TOKEN }}@myapp_db:5432/app
+      - RABBITMQ_USERNAME=guest
+      - RABBITMQ_PASSWORD=guest
+  myapp_db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_PASSWORD=app_db_pass_val
+      - DATABASE_PASS=secondary_pass_val
+"""
+    reader = _make_reader(
+        tmp_path,
+        metadata={"components": {"myapp": {}}},
+        templates={
+            "myapp": {
+                "docker-compose.template.yml": compose_tpl,
+                "template-config/variables.json": json.dumps(
+                    {
+                        "variables": [
+                            {
+                                "id": "APP_DATA_DIR",
+                                "default": "{{ CONFIG_BASE_PATH }}/myapp/data",
+                            },
+                            {
+                                "id": "APP_URL_TOKEN",
+                                "type": "password",
+                            },
+                        ]
+                    }
+                ),
+            }
+        },
+    )
+    renderer = NixConfigRenderer(component_reader=reader)
+    res = renderer.render_components(
+        ["myapp"],
+        global_vars={
+            "APP_URL_TOKEN": "placeholder-url-secret",
+            "BAD_EXPR": "{{ unclosed",
+            "CHAIN_A": "{{ CHAIN_B }}",
+            "CHAIN_B": "{{ CHAIN_C }}",
+            "CHAIN_C": "{{ CHAIN_D }}",
+            "CHAIN_D": "leaf",
+        },
+    )
+    assert "{{" not in res.nix_content
+    assert "/var/lib/njordnix/myapp/data:/data" in res.nix_content
+    assert '"/etc/localtime:/etc/localtime:ro"' not in res.nix_content
+    assert 'TZ = "Etc/UTC";' in res.nix_content
+    assert "app_db_pass_val" not in res.nix_content
+    assert "placeholder-url-secret" not in res.nix_content
+    assert "secondary_pass_val" not in res.nix_content
+    secret_keys = {s.key for s in res.secret_files}
+    assert {
+        "DATABASE_URL",
+        "AUTH_URL",
+        "POSTGRES_PASSWORD",
+        "DATABASE_PASS",
+    }.issubset(secret_keys)

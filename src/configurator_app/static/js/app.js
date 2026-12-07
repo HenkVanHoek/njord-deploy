@@ -661,6 +661,26 @@
             rowG2.appendChild(colUsername);
             rowG2.appendChild(colPassword);
 
+            const targetTypeGroup = document.createElement('div');
+            targetTypeGroup.className = 'mt-2';
+            const targetTypeLabel = document.createElement('label');
+            targetTypeLabel.className = 'form-label small text-muted mb-1';
+            targetTypeLabel.textContent = 'Target Platform';
+            const targetTypeSelect = document.createElement('select');
+            targetTypeSelect.className = 'form-select form-select-sm device-target-type';
+            targetTypeSelect.disabled = !isManaged;
+            const optStandard = document.createElement('option');
+            optStandard.value = 'standard';
+            optStandard.textContent = 'Standard Linux (Docker / Podman)';
+            const optNixos = document.createElement('option');
+            optNixos.value = 'nixos';
+            optNixos.textContent = 'NixOS (Declarative SSH/SFTP)';
+            targetTypeSelect.appendChild(optStandard);
+            targetTypeSelect.appendChild(optNixos);
+            targetTypeSelect.value = (cachedDevice && cachedDevice.target_type === 'nixos') ? 'nixos' : 'standard';
+            targetTypeGroup.appendChild(targetTypeLabel);
+            targetTypeGroup.appendChild(targetTypeSelect);
+
             const hwDetails = document.createElement('div');
             hwDetails.className = 'hardware-details mt-auto pt-3';
             hwDetails.style.fontSize = '0.8rem';
@@ -699,6 +719,7 @@
 
             body.appendChild(ipMacDiv);
             body.appendChild(rowG2);
+            body.appendChild(targetTypeGroup);
             body.appendChild(hwDetails);
 
             const footer = document.createElement('div');
@@ -726,12 +747,16 @@
             const manageSwitch = /** @type {HTMLInputElement} */ (card.querySelector('[type="checkbox"]'));
             const usernameInput = /** @type {HTMLInputElement} */ (card.querySelector('.device-username'));
             const passwordInput = /** @type {HTMLInputElement} */ (card.querySelector('.device-password'));
+            const targetTypeSelect = /** @type {HTMLSelectElement | null} */ (card.querySelector('.device-target-type'));
 
             if (manageSwitch && usernameInput && passwordInput) {
                 const handleSwitchChange = () => {
                     const isDisabled = !manageSwitch.checked;
                     usernameInput.disabled = isDisabled;
                     passwordInput.disabled = isDisabled;
+                    if (targetTypeSelect) {
+                        targetTypeSelect.disabled = isDisabled;
+                    }
                     if (manageSwitch.checked) {
                         usernameInput.focus();
                     }
@@ -811,6 +836,8 @@
             const hostname = (/** @type {HTMLElement} */ (card)).dataset.hostname;
             const username = (/** @type {HTMLInputElement} */ (card.querySelector('.device-username'))).value;
             const password = (/** @type {HTMLInputElement} */ (card.querySelector('.device-password'))).value;
+            const targetTypeSelect = /** @type {HTMLSelectElement | null} */ (card.querySelector('.device-target-type'));
+            const selectedTargetType = targetTypeSelect ? targetTypeSelect.value : 'standard';
             const statusEl = card.querySelector('.status-text');
             const detailsEl = (/** @type {HTMLElement} */ (card.querySelector('.hardware-details')));
 
@@ -827,10 +854,15 @@
                 .then(data => {
                     /** @type {DeviceDetails} */
                     const details = data.details || data;
+                    const detectedNixos = String(details.os_version || '').toLowerCase().includes('nixos');
+                    const effectiveTargetType = (selectedTargetType === 'nixos' || detectedNixos) ? 'nixos' : 'standard';
+                    if (targetTypeSelect && effectiveTargetType === 'nixos') {
+                        targetTypeSelect.value = 'nixos';
+                    }
 
                     statusEl.className = 'status-text text-success fw-bold';
                     statusEl.textContent = `Success! (Model: ${details.model || 'Unknown Model'})`;
-                    managedDeviceCache[ip] = { ...details, ip, username, password, hostname };
+                    managedDeviceCache[ip] = { ...details, ip, username, password, hostname, target_type: effectiveTargetType };
 
                     const diskInfo = details.disks && details.disks.length > 0 ? details.disks.find(d => d.mounted_on === '/') : null;
 
@@ -2024,6 +2056,28 @@
 
             wizardHeader.innerHTML = '<strong>' + escapeHTML(t('wizard_header_setup_complete', 'Setup Complete')) + '</strong>';
             updateWizardFooter(t('wizard_footer_ready_deploy', 'Ready for deployment.'));
+            const hasNixosTarget = Object.values(managedDeviceCache).some(d => d && d.target_type === 'nixos');
+            const nixosControlsHtml = hasNixosTarget ? `
+                <div class="card border-info bg-light text-start mx-auto mb-3" style="max-width: 720px;">
+                    <div class="card-body py-2 px-3">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <div class="form-check mb-0">
+                                <input class="form-check-input" type="checkbox" id="nixos-test-only-checkbox">
+                                <label class="form-check-label small fw-bold" for="nixos-test-only-checkbox">
+                                    NixOS Dry-Run (<code>nixos-rebuild test</code> only, skip <code>switch</code>)
+                                </label>
+                            </div>
+                            <button type="button" id="preview-nixos-btn" class="btn btn-outline-info btn-sm">
+                                <i class="fa-solid fa-snowflake me-1"></i>Preview <code>njordnix-apps.nix</code>
+                            </button>
+                        </div>
+                        <div id="nixos-preview-container" class="mt-2 d-none">
+                            <div id="nixos-preview-secrets" class="small text-muted mb-1"></div>
+                            <pre id="nixos-preview-output" class="bg-dark text-light p-2 rounded small mb-0" style="max-height: 260px; overflow-y: auto;"></pre>
+                        </div>
+                    </div>
+                </div>` : '';
+
             wizardBody.innerHTML = `
                 <div class="text-center">
                     <div id="deployment-status-icon">
@@ -2034,6 +2088,7 @@
                         <p class="text-muted">${escapeHTML(t('wizard_files_generated_desc', 'Your configuration files are ready.'))}</p>
                     </div>
                     <span id="output-path-display" class="d-none">${escapeHTML(result.output_path)}</span>
+                    ${nixosControlsHtml}
                     <div id="final-actions-container">
                          <div class="sticky-action-bar" id="deployment-actions">
                             <button id="deploy-button" class="btn btn-primary">
@@ -2056,6 +2111,38 @@
                 const outputPath = document.getElementById('output-path-display').textContent;
                 await handleDeployment(outputPath);
             });
+            const previewNixosBtn = document.getElementById('preview-nixos-btn');
+            if (previewNixosBtn) {
+                previewNixosBtn.addEventListener('click', async () => {
+                    const container = document.getElementById('nixos-preview-container');
+                    const outputPre = document.getElementById('nixos-preview-output');
+                    const secretsDiv = document.getElementById('nixos-preview-secrets');
+                    setButtonState(previewNixosBtn, true, {loadingText: 'Rendering...'});
+                    try {
+                        const previewData = await fetchAPI('/api/nixos/preview', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({
+                                selected_components: selectedComponentsCache,
+                                global_vars: finalVariablesCache
+                            })
+                        });
+                        if (container) container.classList.remove('d-none');
+                        if (outputPre) outputPre.textContent = previewData.nix_content || '';
+                        if (secretsDiv) {
+                            const secPaths = Array.isArray(previewData.secret_paths) ? previewData.secret_paths : [];
+                            secretsDiv.textContent = secPaths.length > 0
+                                ? `SFTP Secrets (0600 root:root): ${secPaths.join(', ')}`
+                                : 'No SFTP secret files required for current selection.';
+                        }
+                    } catch (err) {
+                        if (container) container.classList.remove('d-none');
+                        if (outputPre) outputPre.textContent = `Preview failed: ${err.message || 'Unknown error'}`;
+                    } finally {
+                        setButtonState(previewNixosBtn, false, {text: '<i class="fa-solid fa-snowflake me-1"></i>Preview <code>njordnix-apps.nix</code>'});
+                    }
+                });
+            }
             document.getElementById('start-over-btn').addEventListener('click', renderStep1_Welcome);
         } catch (error) {
             console.error('Installation failed:', error);
@@ -2390,18 +2477,25 @@
                 .map(id => allSoftwareCache.find(c => c.id === id))
                 .filter(Boolean);
 
+            const nixosTestCheckbox = /** @type {HTMLInputElement | null} */ (document.getElementById('nixos-test-only-checkbox'));
+            const nixosTestOnly = !!(nixosTestCheckbox && nixosTestCheckbox.checked);
+            const deployDevices = Object.values(managedDeviceCache).map(dev => (
+                dev && dev.target_type === 'nixos' ? { ...dev, test_only: nixosTestOnly } : dev
+            ));
+            const deployVars = nixosTestOnly ? { ...finalVariablesCache, NIXOS_TEST_ONLY: 'true' } : finalVariablesCache;
+
             /** @type {DeploymentResponse} */
             const data = await fetchAPI('/deploy-configuration', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({
                     output_path: outputPath,
-                    devices: Object.values(managedDeviceCache),
+                    devices: deployDevices,
                     components_to_clean: componentsToCleanCache,
                     components_to_restart: componentsToRestartCache,
                     analysis_results: analysisResultsCache,
                     selected_components_data: selectedComponentsData,
-                    global_vars: finalVariablesCache
+                    global_vars: deployVars
                 }),
             });
 

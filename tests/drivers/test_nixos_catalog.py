@@ -1,0 +1,85 @@
+# tests/drivers/test_nixos_catalog.py
+"""Unit tests for NixOSCatalog (options.json parser, facets, pagination)."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from drivers import NixOSCatalog
+
+
+def test_nixos_catalog_loads_default_subset_and_filters_system_services():
+    catalog = NixOSCatalog()
+    res = catalog.search()
+    ids = {item["service_id"] for item in res["items"]}
+    assert "caddy" in ids
+    assert "vaultwarden" in ids
+    assert "forgejo" in ids
+    assert "xserver" not in ids
+    assert "printing" not in ids
+    assert res["total"] >= 14
+    assert "Web & Proxy" in res["categories"]
+
+    res_with_sys = catalog.search(include_system=True)
+    sys_ids = {item["service_id"] for item in res_with_sys["items"]}
+    assert "xserver" in sys_ids
+    assert "printing" in sys_ids
+    assert "System" in res_with_sys["categories"]
+
+
+def test_nixos_catalog_search_category_and_pagination():
+    catalog = NixOSCatalog()
+    q_res = catalog.search(query="vaultwarden")
+    assert q_res["total"] == 1
+    item = q_res["items"][0]
+    assert item["option_prefix"] == "services.vaultwarden"
+    assert "environmentFile" in item["secret_options"]
+    assert any(o["short_name"] == "enable" for o in item["options"])
+
+    cat_res = catalog.search(category="Web & Proxy")
+    cat_ids = {m["service_id"] for m in cat_res["items"]}
+    assert {"caddy", "nginx", "traefik"}.issubset(cat_ids)
+
+    page1 = catalog.search(page=1, page_size=4)
+    page2 = catalog.search(page=2, page_size=4)
+    assert len(page1["items"]) == 4
+    assert page1["total_pages"] >= 4
+    assert page1["items"][0]["service_id"] != page2["items"][0]["service_id"]
+
+
+def test_nixos_catalog_env_override_and_edge_cases(tmp_path: Path, monkeypatch):
+    missing = tmp_path / "missing.json"
+    with pytest.raises(FileNotFoundError):
+        NixOSCatalog(options_path=missing)
+
+    bad_json = tmp_path / "bad.json"
+    bad_json.write_text(json.dumps(["not", "a", "dict"]), encoding="utf-8")
+    with pytest.raises(ValueError, match="JSON object"):
+        NixOSCatalog(options_path=bad_json)
+
+    custom_json = tmp_path / "custom_options.json"
+    custom_json.write_text(
+        json.dumps(
+            {
+                "notServices.foo.enable": {"type": "boolean"},
+                "services.badentry": "not-a-dict",
+                "services.short": {"type": "boolean"},
+                "services.noenable.port": {"type": "int"},
+                "services.customapp.enable": {
+                    "type": "boolean",
+                    "description": "Custom standalone server app",
+                    "declarations": "not-a-list",
+                },
+                "services.customapp.port": {"type": "int", "default": 9000},
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("NJORD_NIXOS_OPTIONS_PATH", str(custom_json))
+    catalog = NixOSCatalog()
+    assert catalog.get_service("noenable") is None
+    mod = catalog.get_service("customapp")
+    assert mod is not None
+    assert mod.category == "Other"
+    assert mod.declarations == []

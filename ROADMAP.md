@@ -110,6 +110,9 @@ This is a collection of ideas that are being considered for future minor/major i
 *   **TrueNAS as Deployment Target Platform**:
     *   **Why?**: To expand NjordDeploy's capabilities into the large NAS and storage homelab ecosystem (specifically TrueNAS SCALE, which runs Debian Linux with native Docker and Docker Compose support).
     *   **Scope**: Investigate target provisioning, SSH management, storage dataset/pool volume mapping (ZFS datasets), user permissions, and deployment convergence without disrupting TrueNAS's underlying appliance middleware.
+*   **[In Progress] NixOS Target Driver & Declarative Catalog Integration (`feature/nixos-target`)**:
+    *   **Why?**: To support declarative, reproducible NixOS targets natively alongside Debian/Ubuntu Docker and Podman deployments without installing an agent or mutating `/etc/nixos/configuration.nix`.
+    *   **Implementation**: Built `NixOSTargetDriver`, two-stage `NixConfigRenderer` (native `services.*` + OCI Podman fallback), `NixSchemaValidator`, searchable `options.json`-style `NixOSCatalog`, Configurator Nix preview (`/api/nixos/preview`), and isolated Proxmox VM `915` verification runner (`scripts/proxmox_nixos_test_runner.py`). Next milestones: upstream `options.json` sync + fingerprint delta testing and dry-eval validation.
 *   **Plugin Marketplace**: An interface where the community can submit new component templates for easy inclusion.
 *   **Multi-Node/Clustering Support**: The ability to deploy services across multiple Raspberry Pi devices and distributed nodes.
 *   **Enhanced Security Auditing**: Tools to scan configurations for common security misconfigurations.

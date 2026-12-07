@@ -6,6 +6,14 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+### Added
+- **NixOS Remote Target Driver PoC (`feature/nixos-target`)**:
+  - Implemented zero-footprint `NixOSTargetDriver` (`src/drivers/nixos_driver.py`) with `TargetDriver` factory abstraction and dispatch in `DeploymentManager`.
+  - Built two-stage `NixConfigRenderer` (`src/drivers/nixos_renderer.py`): Stage A native `services.*` module rendering + `NixOSCatalog` (`src/drivers/nixos_catalog.py`) with `options.json`-style search, categories, pagination, and system-service filtering; Stage B automatic OCI fallback via `virtualisation.oci-containers.containers.<name>` (`backend = "podman"`), including `systemd.tmpfiles.rules` host directory provisioning, nested Jinja2 resolution, `${VAR:-default}` compose env expansion, and `/etc/localtime` mount filtering.
+  - Enforced strict config/secret separation: `/etc/nixos/configuration.nix` is never modified (manages `/etc/nixos/njordnix-apps.nix` exclusively), secrets push via SFTP to `/etc/njordnix/secrets/<component>_<key>` (`0600 root:root`), and `nixos-rebuild test` gates `nixos-rebuild switch`.
+  - Added Proxmox VE NixOS VM (`915`) isolated test runner (`scripts/proxmox_nixos_test_runner.py`) with per-component isolation, `journalctl` failure diagnostics, DHCP lease release before VM destruction, and Markdown/PDF reporting.
+  - Integrated NixOS target selection, Step 5 NixOS config preview (`POST /api/nixos/preview`), and catalog API (`GET /api/nixos/catalog`) into Configurator UI (`src/configurator_app/`) and Proxmox Test GUI (`scripts/proxmox_gui.py`), plus headless Chrome/Chromium PDF export fallback when `playwright` is absent.
+
 ## [1.0.2] - 2026-10-24
 
 ### Changed & Security Hardening

@@ -84,6 +84,33 @@ class DeploymentManager:
 
             # noinspection PyBroadException
             try:
+                target_type = (
+                    str(
+                        device.get("target_type")
+                        or global_vars.get("TARGET_TYPE")
+                        or ""
+                    )
+                    .strip()
+                    .lower()
+                )
+                if target_type == "nixos":
+                    from drivers.target_driver import get_target_driver
+
+                    driver = get_target_driver("nixos", component_reader=self.reader)
+                    ok = driver.deploy(
+                        device=device,
+                        selected_components_data=selected_components_data,
+                        global_vars=global_vars,
+                        log_callback=self.tasks[task_id]["logs"].append,
+                        test_only=bool(
+                            device.get("test_only")
+                            or global_vars.get("NIXOS_TEST_ONLY")
+                        ),
+                    )
+                    if not ok:
+                        self.tasks[task_id]["status"] = "failed"
+                    continue
+
                 # Map component IDs to actual docker service names for Ansible tasks
                 mapped_clean = []
                 for c_id in components_to_clean:

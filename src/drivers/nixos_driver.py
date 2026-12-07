@@ -1,0 +1,226 @@
+# src/drivers/nixos_driver.py
+"""Zero-footprint NixOS remote target driver communicating via SSH/SFTP."""
+
+import logging
+import shlex
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
+
+from drivers.nixos_renderer import (
+    NJORDNIX_CREDENTIAL_DIR,
+    NixConfigRenderer,
+    NixSecretFile,
+)
+from drivers.nixos_schema import NixSchemaValidator
+from drivers.target_driver import TargetDriver
+from managers.ssh_manager import SSHManager
+
+logger = logging.getLogger(__name__)
+
+MANAGED_NIX_FILE = "/etc/nixos/njordnix-apps.nix"
+FORBIDDEN_NIX_FILE = "/etc/nixos/configuration.nix"
+
+
+class NixOSTargetDriver(TargetDriver):
+    """Deploys NjordDeploy components to a remote NixOS host over SSH/SFTP.
+
+    Design invariants:
+    - Never installs or requires a remote agent on the target machine.
+    - Never touches ``/etc/nixos/configuration.nix``; manages only
+      ``/etc/nixos/njordnix-apps.nix``.
+    - Never places secrets in Nix files; pushes them via SFTP to
+      ``/etc/njordnix/secrets/<component>_<key>`` with mode ``0600`` (``root:root``).
+    - Always executes ``nixos-rebuild test`` first and proceeds to
+      ``nixos-rebuild switch`` only on exit code 0 (unless ``test_only=True``).
+    """
+
+    def __init__(
+        self,
+        component_reader: Any,
+        renderer: Optional[NixConfigRenderer] = None,
+        schema_validator: Optional[NixSchemaValidator] = None,
+        ssh_factory: Optional[Callable[..., SSHManager]] = None,
+        managed_nix_path: str = MANAGED_NIX_FILE,
+    ):
+        self.reader = getattr(component_reader, "reader", component_reader)
+        self.validator = schema_validator or NixSchemaValidator()
+        self.renderer = renderer or NixConfigRenderer(
+            component_reader=self.reader,
+            schema_validator=self.validator,
+        )
+        self.ssh_factory: Callable[..., SSHManager] = ssh_factory or SSHManager
+        self.managed_nix_path = self._validate_managed_nix_path(managed_nix_path)
+
+    @property
+    def driver_name(self) -> str:
+        """Returns the target driver name."""
+        return "nixos"
+
+    @staticmethod
+    def _validate_managed_nix_path(target_path: str) -> str:
+        """Enforces strict isolation from /etc/nixos/configuration.nix."""
+        resolved = str(Path(target_path))
+        if resolved == FORBIDDEN_NIX_FILE or not resolved.endswith(".nix"):
+            raise ValueError(
+                f"Refusing unsafe Nix target path '{target_path}': "
+                f"{FORBIDDEN_NIX_FILE} must never be modified."
+            )
+        return resolved
+
+    @staticmethod
+    def _validate_secret_path(secret_path: str) -> None:
+        """Ensures secrets are stored strictly under /etc/njordnix/secrets/."""
+        prefix = f"{NJORDNIX_CREDENTIAL_DIR}/"
+        if not secret_path.startswith(prefix) or ".." in secret_path:
+            raise ValueError(f"Unsafe secret file path: '{secret_path}'")
+
+    def _deploy_secret(
+        self,
+        ssh: SSHManager,
+        secret: NixSecretFile,
+        log_callback: Callable[[str], None],
+    ) -> bool:
+        """Uploads a single secret via SFTP and enforces 0600 root:root."""
+        self._validate_secret_path(secret.remote_path)
+        ok, msg = ssh.upload_content(secret.content.encode("utf-8"), secret.remote_path)
+        if not ok:
+            log_callback(
+                f"ERROR: Failed to upload secret '{secret.remote_path}': {msg}"
+            )
+            return False
+
+        quoted_path = shlex.quote(secret.remote_path)
+        perm_cmd = f"chown root:root {quoted_path} && chmod 0600 {quoted_path}"
+        exit_code, _ = ssh.execute_command(perm_cmd, log_callback)
+        if exit_code != 0:
+            log_callback(
+                f"ERROR: Failed to enforce 0600 root:root on '{secret.remote_path}'."
+            )
+            return False
+        log_callback(
+            f"INFO: Secret '{secret.remote_path}' deployed with mode 0600 (root:root)."
+        )
+        return True
+
+    def _ensure_remote_directories(
+        self,
+        ssh: SSHManager,
+        log_callback: Callable[[str], None],
+    ) -> bool:
+        """Creates required target directories without touching configuration.nix."""
+        nix_parent = shlex.quote(str(Path(self.managed_nix_path).parent))
+        secrets_dir = shlex.quote(NJORDNIX_CREDENTIAL_DIR)
+        cmd = (
+            f"mkdir -p {nix_parent} {secrets_dir} && "
+            f"chown root:root {secrets_dir} && chmod 0700 {secrets_dir}"
+        )
+        exit_code, _ = ssh.execute_command(cmd, log_callback)
+        if exit_code != 0:
+            log_callback("ERROR: Failed to prepare NixOS target directories.")
+            return False
+        return True
+
+    def deploy(
+        self,
+        device: Dict[str, Any],
+        selected_components_data: List[Dict[str, Any]],
+        global_vars: Dict[str, Any],
+        log_callback: Callable[[str], None],
+        test_only: bool = False,
+    ) -> bool:
+        """Renders Nix config, pushes secrets + njordnix-apps.nix, and activates."""
+        component_ids = [
+            str(comp["id"])
+            for comp in selected_components_data
+            if isinstance(comp, dict) and comp.get("id")
+        ]
+        if not component_ids:
+            log_callback("ERROR: No valid components selected for NixOS deployment.")
+            return False
+
+        log_callback(
+            f"INFO: Rendering NixOS configuration for {len(component_ids)} "
+            f"component(s): {', '.join(component_ids)}"
+        )
+        render_result = self.renderer.render_components(component_ids, global_vars)
+
+        ip = str(device.get("ip") or "")
+        username = str(device.get("username") or "root")
+        password = str(device.get("password") or "")
+        port = int(device.get("port") or 22)
+        allow_auto_add = bool(device.get("allow_auto_add", False))
+        load_system_keys = bool(device.get("load_system_keys", True))
+
+        ssh = self.ssh_factory(
+            hostname=ip,
+            username=username,
+            password=password,
+            port=port,
+            allow_auto_add=allow_auto_add,
+            load_system_keys=load_system_keys,
+        )
+
+        connected, conn_msg = ssh.connect()
+        if not connected:
+            log_callback(
+                f"ERROR: SSH connection to NixOS target {ip} failed: {conn_msg}"
+            )
+            return False
+
+        try:
+            if not self._ensure_remote_directories(ssh, log_callback):
+                return False
+
+            for secret in render_result.secret_files:
+                if not self._deploy_secret(ssh, secret, log_callback):
+                    return False
+
+            ok, upload_msg = ssh.upload_content(
+                render_result.nix_content.encode("utf-8"),
+                self.managed_nix_path,
+            )
+            if not ok:
+                log_callback(
+                    f"ERROR: Failed to upload {self.managed_nix_path}: {upload_msg}"
+                )
+                return False
+
+            quoted_nix = shlex.quote(self.managed_nix_path)
+            nix_perm_cmd = f"chown root:root {quoted_nix} && chmod 0644 {quoted_nix}"
+            perm_code, _ = ssh.execute_command(nix_perm_cmd, log_callback)
+            if perm_code != 0:
+                log_callback(
+                    f"ERROR: Failed to set permissions on {self.managed_nix_path}."
+                )
+                return False
+
+            log_callback("INFO: Running 'nixos-rebuild test' on target...")
+            test_code, _ = ssh.execute_command("nixos-rebuild test", log_callback)
+            if test_code != 0:
+                log_callback(
+                    f"ERROR: 'nixos-rebuild test' failed with exit code {test_code}. "
+                    "Aborting before 'nixos-rebuild switch'."
+                )
+                return False
+
+            log_callback("INFO: 'nixos-rebuild test' succeeded (exit code 0).")
+            if test_only or bool(global_vars.get("NIXOS_TEST_ONLY")):
+                log_callback(
+                    "INFO: test_only enabled; skipping 'nixos-rebuild switch'."
+                )
+                return True
+
+            log_callback("INFO: Running 'nixos-rebuild switch' on target...")
+            switch_code, _ = ssh.execute_command("nixos-rebuild switch", log_callback)
+            if switch_code != 0:
+                log_callback(
+                    f"ERROR: 'nixos-rebuild switch' failed (exit {switch_code})."
+                )
+                return False
+
+            log_callback(
+                f"SUCCESS: NixOS node {ip} activated via {self.managed_nix_path}."
+            )
+            return True
+        finally:
+            ssh.close()
