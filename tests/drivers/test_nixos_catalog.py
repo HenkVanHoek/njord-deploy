@@ -203,3 +203,37 @@ def test_nixos_catalog_sqlite_services_and_packages(tmp_path: Path):
 
     subset_ver = NixOSCatalog(verified_path=reg_list).search(verified_only=True)
     assert "caddy" in {m["service_id"] for m in subset_ver["items"]}
+
+
+def test_required_options_includes_ungated_suboptions_and_skips_gated(tmp_path: Path):
+    from drivers.nixos_upstream_sync import SECRET_OPTION_RE, build_catalog_db
+
+    db_path = tmp_path / "subopts.db"
+    build_catalog_db(
+        options_data={
+            "services.bookstack.enable": {"type": "boolean"},
+            "services.bookstack.settings.APP_KEY_FILE": {
+                "type": "absolute path",
+                "description": 'echo "base64:$(head -c 32 /dev/urandom | base64)"',
+            },
+            "services.bookstack.nginx.sslCertificateKey": {"type": "absolute path"},
+            "services.demo.enable": {"type": "boolean"},
+            "services.demo.tailscaleAuth.enable": {
+                "type": "boolean",
+                "default": "false",
+            },
+            "services.demo.tailscaleAuth.group": {"type": "string"},
+        },
+        packages_data=None,
+        db_path=db_path,
+    )
+    cat = NixOSCatalog(db_path=db_path)
+    bookstack = cat.get_service("bookstack")
+    assert bookstack is not None
+    req_names = [o.short_name for o in bookstack.get_required_options()]
+    assert req_names == ["settings.APP_KEY_FILE"]
+    assert SECRET_OPTION_RE.search("settings.APP_KEY_FILE") is not None
+
+    demo = cat.get_service("demo")
+    assert demo is not None
+    assert demo.get_required_options() == []

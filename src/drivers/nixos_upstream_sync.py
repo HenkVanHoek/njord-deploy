@@ -18,8 +18,10 @@ DEFAULT_NIXOS_CHANNEL = "nixos-25.11"
 CHANNELS_BASE_URL = "https://channels.nixos.org"
 CHANNEL_PATTERN = re.compile(r"^[A-Za-z0-9._-]+$")
 SECRET_OPTION_RE = re.compile(
-    r"(passwordFile|tokenFile|secretFile|nonceFile|passphraseFile|"
-    r"passFile|environmentFile|environmentFiles|keyFile)$",
+    r"(?:passwordFile|tokenFile|secretFile|secretsFile|secretKeybaseFile|"
+    r"nonceFile|passphraseFile|passFile|credentialsFile|environmentFile|"
+    r"environmentFiles|keyFile|_KEY_FILE|_SECRET_FILE|dbFile|jwsFile|"
+    r"otpFile|saltFile)$",
     re.IGNORECASE,
 )
 

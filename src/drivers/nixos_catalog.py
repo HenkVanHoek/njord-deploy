@@ -94,6 +94,16 @@ class NixOSOption:
         }
 
 
+_OPTIONAL_SUBMODULE_PREFIXES = (
+    "nginx.",
+    "smtp.",
+    "registry.",
+    "reverseProxy.",
+    "virtualHost.",
+    "ssl.",
+)
+
+
 @dataclass
 class NixOSServiceModule:
     """Grouped NixOS services.<id>.* module mirroring search.nixos.org/options."""
@@ -110,15 +120,29 @@ class NixOSServiceModule:
     verified_override: Optional[bool] = None
 
     def get_required_options(self) -> List[NixOSOption]:
-        """Returns top-level mandatory options lacking a non-null default."""
-        return [
-            opt
-            for opt in self.options
-            if opt.short_name != "enable"
-            and "." not in opt.short_name
-            and opt.default is None
-            and not opt.option_type.startswith("null or ")
-        ]
+        """Returns mandatory top-level or active-submodule options."""
+        all_names = {opt.short_name for opt in self.options}
+        required: List[NixOSOption] = []
+        for opt in self.options:
+            sn = opt.short_name
+            if (
+                sn == "enable"
+                or "<name>" in sn
+                or "*" in sn
+                or opt.default is not None
+                or opt.option_type.startswith("null or ")
+                or sn.startswith(_OPTIONAL_SUBMODULE_PREFIXES)
+            ):
+                continue
+            if "." in sn:
+                parts = sn.split(".")
+                if any(
+                    f"{'.'.join(parts[:idx])}.enable" in all_names
+                    for idx in range(1, len(parts))
+                ):
+                    continue
+            required.append(opt)
+        return required
 
     @property
     def is_verified(self) -> bool:

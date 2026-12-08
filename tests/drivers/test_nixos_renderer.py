@@ -654,3 +654,98 @@ services:
     assert "services.jellyfin.openFirewall = true;" in res.nix_content
     assert any("physical hardware/devices" in w for w in res.warnings)
     assert any("TCP port 8000" in w for w in res.warnings)
+
+
+def test_renderer_generates_laravel_base64_and_gitlab_auto_secrets(tmp_path: Path):
+    from drivers.nixos_schema import NixSchemaValidator
+    from drivers.nixos_upstream_sync import build_catalog_db
+
+    db_path = tmp_path / "secrets_catalog.db"
+    build_catalog_db(
+        options_data={
+            "services.bookstack.enable": {"type": "boolean"},
+            "services.bookstack.settings.APP_KEY_FILE": {
+                "type": "absolute path",
+                "description": (
+                    'Set using `echo "base64:$(head -c 32 /dev/urandom | base64)"`'
+                ),
+            },
+            "services.gitlab.enable": {"type": "boolean"},
+            "services.gitlab.initialRootPasswordFile": {
+                "type": "null or absolute path",
+                "default": "null",
+            },
+            "services.gitlab.secrets.secretFile": {
+                "type": "null or absolute path",
+                "default": "null",
+            },
+            "services.gitlab.secrets.dbFile": {
+                "type": "null or absolute path",
+                "default": "null",
+            },
+            "services.gitlab.secrets.jwsFile": {
+                "type": "null or absolute path",
+                "default": "null",
+                "description": "RSA private key in PEM format",
+            },
+            "services.gitlab.secrets.otpFile": {
+                "type": "null or absolute path",
+                "default": "null",
+            },
+        },
+        packages_data=None,
+        db_path=db_path,
+    )
+    reader = _make_reader(tmp_path, metadata={"components": {}}, templates={})
+    renderer = NixConfigRenderer(
+        component_reader=reader, schema_validator=NixSchemaValidator(db_path=db_path)
+    )
+    res = renderer.render_components(["nixsvc:bookstack", "nixsvc:gitlab"])
+    assert (
+        'services.bookstack.settings.APP_KEY_FILE = "'
+        '/etc/njordnix/secrets/bookstack_settings.APP_KEY_FILE";' in res.nix_content
+    )
+    assert (
+        'services.gitlab.initialRootPasswordFile = "'
+        '/etc/njordnix/secrets/gitlab_initialRootPasswordFile";' in res.nix_content
+    )
+    assert (
+        'services.gitlab.secrets.jwsFile = "'
+        '/etc/njordnix/secrets/gitlab_secrets.jwsFile";' in res.nix_content
+    )
+
+    sec_map = {sec.key: sec.content for sec in res.secret_files}
+    assert sec_map["settings.APP_KEY_FILE"].startswith("base64:")
+    assert sec_map["secrets.jwsFile"].startswith("-----BEGIN RSA PRIVATE KEY-----")
+    assert len(sec_map["secrets.secretFile"].strip()) == 64
+
+    # Verify firefly-iii group perms, memos openFirewall workaround, and miniflux creds
+    db_path2 = tmp_path / "extra_catalog.db"
+    build_catalog_db(
+        options_data={
+            "services.firefly-iii.enable": {"type": "boolean"},
+            "services.firefly-iii.settings.APP_KEY_FILE": {"type": "absolute path"},
+            "services.memos.enable": {"type": "boolean"},
+            "services.memos.openFirewall": {"type": "boolean", "default": "false"},
+            "services.miniflux.enable": {"type": "boolean"},
+            "services.miniflux.adminCredentialsFile": {
+                "type": "null or absolute path",
+                "default": "null",
+            },
+        },
+        packages_data=None,
+        db_path=db_path2,
+    )
+    r2 = NixConfigRenderer(
+        component_reader=reader, schema_validator=NixSchemaValidator(db_path=db_path2)
+    )
+    res2 = r2.render_components(
+        ["nixsvc:firefly-iii", "nixsvc:memos", "nixsvc:miniflux"]
+    )
+    assert "services.memos.openFirewall = false;" in res2.nix_content
+    assert 5230 in res2.firewall_tcp_ports
+    firefly_sec = next(s for s in res2.secret_files if s.component_id == "firefly-iii")
+    assert firefly_sec.group == "firefly-iii"
+    assert firefly_sec.mode == "0640"
+    miniflux_sec = next(s for s in res2.secret_files if s.component_id == "miniflux")
+    assert miniflux_sec.content.startswith("ADMIN_USERNAME=admin\nADMIN_PASSWORD=")

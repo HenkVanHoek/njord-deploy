@@ -1,6 +1,7 @@
 # src/drivers/nixos_renderer.py
 """Two-stage NixOS configuration renderer (Native modules + OCI fallback)."""
 
+import base64
 import logging
 import re
 import secrets as _secrets
@@ -8,12 +9,15 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 import yaml
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 from jinja2 import Template
 
 from drivers.nixos_catalog import (
     HARDWARE_DECLARATION_RE,
     SECRET_OPTION_RE,
     NixOSCatalog,
+    NixOSOption,
     NixOSServiceModule,
 )
 from drivers.nixos_schema import NixSchemaValidationError, NixSchemaValidator
@@ -30,11 +34,32 @@ NIX_IDENT_SEG_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_'-]*$")
 NJORDNIX_CREDENTIAL_DIR = "/etc/njordnix/secrets"
 NJORDNIX_SERVICE_CREDENTIAL_DIR = "/etc/njordnix/service-secrets"
 DEFAULT_DATA_ROOT = "/var/lib/njordnix"
-_CATALOG_DEFAULT_TCP_PORTS: Dict[str, List[int]] = {"onlyoffice": [80]}
+_CATALOG_DEFAULT_TCP_PORTS: Dict[str, List[int]] = {
+    "memos": [5230],
+    "onlyoffice": [80],
+}
 _CATALOG_INTERNAL_PORTS: Dict[str, List[int]] = {"onlyoffice": [8000]}
 _CATALOG_SAFE_DEFAULTS: Dict[str, Dict[str, Any]] = {
+    "memos": {"openFirewall": False},
     "onlyoffice": {"enableExampleServer": True, "examplePort": 3002},
     "smartd": {"extraOptions": ["--quit=never"]},
+}
+_CATALOG_SERVICE_SECRET_GROUPS: Dict[str, str] = {
+    "firefly-iii": "firefly-iii",
+    "onlyoffice": "onlyoffice",
+}
+_CATALOG_AUTO_SECRETS: Dict[str, Tuple[str, ...]] = {
+    "gitlab": (
+        "initialRootPasswordFile",
+        "secrets.secretFile",
+        "secrets.dbFile",
+        "secrets.jwsFile",
+        "secrets.otpFile",
+        "secrets.activeRecordPrimaryKeyFile",
+        "secrets.activeRecordDeterministicKeyFile",
+        "secrets.activeRecordSaltFile",
+    ),
+    "miniflux": ("adminCredentialsFile",),
 }
 
 
@@ -341,6 +366,51 @@ class NixConfigRenderer:
         return lines, [], [port_int], []
 
     @staticmethod
+    def _generate_rsa_private_pem() -> str:
+        """Generates a 2048-bit RSA private key in PEM PKCS#1 format."""
+        private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        pem_bytes = private_key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.TraditionalOpenSSL,
+            encryption_algorithm=serialization.NoEncryption(),
+        )
+        return pem_bytes.decode("ascii").rstrip("\n")
+
+    @classmethod
+    def _generate_secret_value(
+        cls, opt_key: str, opt_meta: Optional[NixOSOption] = None
+    ) -> str:
+        """Generates a module-compatible secret value from NixOS option metadata."""
+        lower_key = opt_key.lower()
+        desc = (opt_meta.description if opt_meta else "").lower()
+        if lower_key.endswith("jwsfile") or (
+            "rsa private key" in desc and "pem" in desc
+        ):
+            return cls._generate_rsa_private_pem()
+        if lower_key.endswith("admincredentialsfile"):
+            return (
+                "ADMIN_USERNAME=admin\n"
+                f"ADMIN_PASSWORD={_secrets.token_urlsafe(24)}\n"
+            )
+        if "base64:" in desc or lower_key.endswith(("app_key_file", "appkeyfile")):
+            return "base64:" + base64.b64encode(_secrets.token_bytes(32)).decode(
+                "ascii"
+            )
+        if lower_key.endswith(
+            (
+                "secretkeybasefile",
+                "secretfile",
+                "dbfile",
+                "otpfile",
+                "saltfile",
+                "primarykeyfile",
+                "deterministickeyfile",
+            )
+        ):
+            return _secrets.token_hex(32)
+        return _secrets.token_urlsafe(24)
+
+    @staticmethod
     def _format_nix_value(value: Any) -> str:
         """Serializes a Python scalar or list value into valid Nix syntax."""
         if isinstance(value, bool):
@@ -373,12 +443,13 @@ class NixConfigRenderer:
                     svc_overrides[opt_key] = g_val
 
         all_opt_names = {o.short_name for o in module.options}
-        if "openFirewall" in all_opt_names:
-            svc_overrides.setdefault("openFirewall", True)
         for def_key, def_val in _CATALOG_SAFE_DEFAULTS.get(svc_id, {}).items():
             if def_key in all_opt_names:
                 svc_overrides.setdefault(def_key, def_val)
+        if "openFirewall" in all_opt_names:
+            svc_overrides.setdefault("openFirewall", True)
 
+        options_by_name = {o.short_name: o for o in module.options}
         for req_opt in module.get_required_options():
             if req_opt.short_name in svc_overrides:
                 continue
@@ -386,7 +457,15 @@ class NixConfigRenderer:
                 SECRET_OPTION_RE.search(req_opt.short_name)
             )
             if is_sec:
-                svc_overrides[req_opt.short_name] = _secrets.token_urlsafe(24)
+                svc_overrides[req_opt.short_name] = self._generate_secret_value(
+                    req_opt.short_name, req_opt
+                )
+
+        for auto_sec_key in _CATALOG_AUTO_SECRETS.get(svc_id, ()):
+            if auto_sec_key in options_by_name and auto_sec_key not in svc_overrides:
+                svc_overrides[auto_sec_key] = self._generate_secret_value(
+                    auto_sec_key, options_by_name[auto_sec_key]
+                )
 
         secret_opt_names = {
             o.short_name
@@ -413,12 +492,19 @@ class NixConfigRenderer:
                 if not raw_val:
                     continue
                 is_nonce = clean_key.lower() == "securitynoncefile"
-                sec_group = "onlyoffice" if is_nonce else "root"
-                sec_mode = "0640" if is_nonce else "0600"
+                sec_group = (
+                    "onlyoffice"
+                    if is_nonce
+                    else _CATALOG_SERVICE_SECRET_GROUPS.get(svc_id, "root")
+                )
+                sec_mode = "0640" if sec_group != "root" else "0600"
                 sec_path = self._secret_remote_path(svc_id, clean_key, group=sec_group)
                 if is_nonce and "secure_link_secret" not in raw_val:
                     content = f'set $secure_link_secret "{raw_val}";\n'
-                elif "environmentfile" in clean_key.lower() and "=" in raw_val:
+                elif (
+                    "environmentfile" in clean_key.lower()
+                    or "credentialsfile" in clean_key.lower()
+                ) and "=" in raw_val:
                     content = raw_val
                 else:
                     content = f"{raw_val}\n"

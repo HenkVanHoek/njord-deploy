@@ -378,3 +378,29 @@ def test_curated_nixos_queue_and_registry_persistence(tmp_path: Path):
     saved = json.loads(reg_path.read_text(encoding="utf-8"))
     assert "vaultwarden" in saved["verified"]
     assert "broken" not in saved["verified"]
+
+    # Ensure SECRET_OPTION_RE matches nested secret keys & openFirewall is allowed
+    db2 = tmp_path / "queue_secret_subopts.db"
+    meta2 = tmp_path / "meta2.json"
+    meta2.write_text(
+        json.dumps({"components": {"bookstack": {}, "transmission": {}}}),
+        encoding="utf-8",
+    )
+    build_catalog_db(
+        options_data={
+            "services.bookstack.enable": {"type": "boolean"},
+            "services.bookstack.settings.APP_KEY_FILE": {"type": "absolute path"},
+            "services.transmission.enable": {"type": "boolean"},
+            "services.transmission.openFirewall": {"type": "boolean"},
+        },
+        packages_data=None,
+        db_path=db2,
+    )
+    q2, _ = build_curated_nixos_queue(
+        catalog=NixOSCatalog(db_path=db2),
+        reader=ComponentReader(metadata_path=meta2, templates_path=tmp_path),
+        verified_ids=set(),
+        limit=10,
+    )
+    assert "nixsvc:bookstack" in q2
+    assert "nixsvc:transmission" in q2

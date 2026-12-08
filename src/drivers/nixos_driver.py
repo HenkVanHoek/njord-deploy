@@ -2,6 +2,7 @@
 """Zero-footprint NixOS remote target driver communicating via SSH/SFTP."""
 
 import logging
+import re
 import shlex
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
@@ -121,6 +122,37 @@ class NixOSTargetDriver(TargetDriver):
             f"{secret.mode} ({secret.owner}:{secret.group})."
         )
         return True
+
+    @staticmethod
+    def _extract_major_minor(raw: str) -> Optional[str]:
+        """Extracts NN.NN NixOS release series (e.g. '25.05') from channel/version."""
+        match = re.search(r"(\d{2}\.\d{2})", raw or "")
+        return match.group(1) if match else None
+
+    def _check_target_channel_alignment(
+        self,
+        ssh: SSHManager,
+        log_callback: Callable[[str], None],
+    ) -> None:
+        """Warns if remote NixOS series differs from synced local catalog channel."""
+        sync_status = self.renderer.catalog.get_sync_status()
+        catalog_channel = str(sync_status.get("channel") or "")
+        catalog_series = self._extract_major_minor(catalog_channel)
+        if not catalog_series:
+            return
+        code, version_out = ssh.execute_command(
+            "cat /run/current-system/nixos-version 2>/dev/null || "
+            "nixos-version 2>/dev/null || true",
+            lambda _msg: None,
+        )
+        if code != 0 or not isinstance(version_out, str):
+            return
+        target_series = self._extract_major_minor(version_out)
+        if target_series and target_series != catalog_series:
+            log_callback(
+                f"WARNING: Target host runs NixOS {target_series} while local "
+                f"catalog is synced to {catalog_channel}. Some options may differ."
+            )
 
     def _ensure_remote_directories(
         self,
@@ -347,6 +379,8 @@ class NixOSTargetDriver(TargetDriver):
                     f"ERROR: Failed to set permissions on {self.managed_nix_path}."
                 )
                 return False
+
+            self._check_target_channel_alignment(ssh, log_callback)
 
             if not self._run_dry_build_precheck(ssh, global_vars, log_callback):
                 return False

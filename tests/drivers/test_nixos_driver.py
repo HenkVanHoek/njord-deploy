@@ -549,3 +549,42 @@ def test_driver_logs_warnings_and_failed_systemd_diagnostics(tmp_path: Path):
     assert any("DIAGNOSTIC: Failed systemd units" in m for m in logs)
     cmds = [c[0][0] for c in ssh_diag.execute_command.call_args_list]
     assert any("journalctl -u hwtool.service" in c for c in cmds)
+
+
+def test_driver_warns_on_nixos_channel_series_mismatch(tmp_path: Path):
+    from drivers.nixos_schema import NixSchemaValidator
+    from drivers.nixos_upstream_sync import build_catalog_db
+
+    db_path = tmp_path / "channel_catalog.db"
+    build_catalog_db(
+        options_data={"services.nginx.enable": {"type": "boolean"}},
+        packages_data=None,
+        db_path=db_path,
+        channel="nixos-25.11",
+    )
+    reader = _make_reader(tmp_path)
+    ssh_mismatch = _make_mock_ssh(
+        cmd_results={
+            "cat /run/current-system/nixos-version": (
+                0,
+                "25.05.813814.ac62194c3917 (Warbler)",
+            ),
+        }
+    )
+    logs: list[str] = []
+    ok = NixOSTargetDriver(
+        component_reader=reader,
+        schema_validator=NixSchemaValidator(db_path=db_path),
+        ssh_factory=lambda **kw: ssh_mismatch,
+    ).deploy(
+        {"ip": "10.0.0.50"},
+        [{"id": "nixsvc:nginx"}],
+        {},
+        logs.append,
+        test_only=True,
+    )
+    assert ok is True
+    assert any(
+        "WARNING: Target host runs NixOS 25.05" in m and "nixos-25.11" in m
+        for m in logs
+    )

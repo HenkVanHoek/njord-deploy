@@ -30,6 +30,7 @@ sys.path.insert(0, str(project_root / "src"))
 from drivers import NixOSTargetDriver  # noqa: E402
 from drivers.nixos_catalog import (  # noqa: E402
     DEFAULT_VERIFIED_NIXSVC_PATH,
+    SECRET_OPTION_RE,
     NixOSCatalog,
     load_verified_nixsvc_ids,
 )
@@ -131,7 +132,11 @@ def build_curated_nixos_queue(
         non_sec_reqs = [
             opt.short_name
             for opt in mod.get_required_options()
-            if not opt.is_secret_file
+            if not (
+                opt.is_secret_file
+                or SECRET_OPTION_RE.search(opt.short_name)
+                or opt.short_name == "openFirewall"
+            )
         ]
         if non_sec_reqs:
             skipped.append((sid, f"requires_options:{','.join(non_sec_reqs)}"))
@@ -294,7 +299,13 @@ def verify_nixos_invariants(
         perm_code, perm_out = ssh.execute_command(
             f"stat -c '%a %U:%G' {quoted}", logger.info
         )
-        if perm_code != 0 or "600 root:root" not in perm_out:
+        expected_perm = (
+            f"640 root:{Path(sec_path).parent.name}"
+            if sec_path.startswith("/etc/njordnix/service-secrets/")
+            else "600 root:root"
+        )
+        valid_perms = (expected_perm, "600 root:root")
+        if perm_code != 0 or not any(p in perm_out for p in valid_perms):
             return False, f"Invalid permissions on {sec_path}: '{perm_out}'"
 
     for sec_val in secret_values:
@@ -482,9 +493,20 @@ def run_nixos_test_suite(
                 )
             rendered = driver.renderer.render_components(comp_ids, global_vars)
             secret_paths = [s.remote_path for s in rendered.secret_files]
-            secret_vals = [
-                s.content.split("=", 1)[-1].strip() for s in rendered.secret_files
-            ]
+            secret_vals: List[str] = []
+            for sec in rendered.secret_files:
+                for line in sec.content.splitlines():
+                    val = (
+                        line.split("=", 1)[-1].strip()
+                        if "=" in line and not line.startswith("set ")
+                        else line.strip()
+                    )
+                    if (
+                        len(val) >= 12
+                        and not val.startswith("-----BEGIN ")
+                        and not val.startswith("-----END ")
+                    ):
+                        secret_vals.append(val)
 
             ok = driver.deploy(
                 device={
