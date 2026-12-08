@@ -580,6 +580,27 @@
         updateLogoVisibility();
     };
 
+    const syncDeviceCardsToCache = () => {
+        document.querySelectorAll('.device-card').forEach(card => {
+            const ip = (/** @type {HTMLElement} */ (card)).dataset.ip;
+            const hostname = (/** @type {HTMLElement} */ (card)).dataset.hostname || 'Unknown Host';
+            const toggle = /** @type {HTMLInputElement | null} */ (card.querySelector('[type="checkbox"]'));
+            if (!ip || !toggle || !toggle.checked) return;
+            const usernameEl = /** @type {HTMLInputElement | null} */ (card.querySelector('.device-username'));
+            const passwordEl = /** @type {HTMLInputElement | null} */ (card.querySelector('.device-password'));
+            const targetTypeEl = /** @type {HTMLSelectElement | null} */ (card.querySelector('.device-target-type'));
+            const existing = managedDeviceCache[ip] || { ip, hostname };
+            managedDeviceCache[ip] = {
+                ...existing,
+                ip,
+                hostname: existing.hostname || hostname,
+                username: usernameEl ? usernameEl.value : (existing.username || ''),
+                password: passwordEl ? passwordEl.value : (existing.password || ''),
+                target_type: targetTypeEl ? targetTypeEl.value : (existing.target_type || 'standard'),
+            };
+        });
+    };
+
     /** @param {ScanData} scanData */
     const renderStep2_ConfigureDevices = (scanData) => {
         // Option B: Visual progress bar and header bar start here at 25%!
@@ -755,7 +776,11 @@
             optNixos.textContent = 'NixOS (Declarative SSH/SFTP)';
             targetTypeSelect.appendChild(optStandard);
             targetTypeSelect.appendChild(optNixos);
-            targetTypeSelect.value = (cachedDevice && cachedDevice.target_type === 'nixos') ? 'nixos' : 'standard';
+            const isNixCached = cachedDevice && (
+                cachedDevice.target_type === 'nixos' ||
+                String(cachedDevice.os_version || '').toLowerCase().includes('nixos')
+            );
+            targetTypeSelect.value = isNixCached ? 'nixos' : 'standard';
             targetTypeGroup.appendChild(targetTypeLabel);
             targetTypeGroup.appendChild(targetTypeSelect);
 
@@ -805,9 +830,12 @@
             footer.appendChild(document.createTextNode('Status: '));
             const statusSpan = document.createElement('span');
             statusSpan.className = 'status-text';
-            if (isManaged && cachedDevice) {
+            if (isManaged && cachedDevice && (cachedDevice.model || cachedDevice.os_version)) {
                 statusSpan.className = 'status-text text-success fw-bold';
-                statusSpan.textContent = `Success! (Model: ${cachedDevice.model || 'Unknown Model'})`;
+                statusSpan.textContent = `Success! (${cachedDevice.os_version || cachedDevice.model})`;
+            } else if (isManaged && cachedDevice) {
+                statusSpan.className = 'status-text text-info';
+                statusSpan.textContent = 'Selected (click Connect & Get Details or Proceed)';
             } else {
                 statusSpan.textContent = 'Pending credentials...';
             }
@@ -826,6 +854,15 @@
             const usernameInput = /** @type {HTMLInputElement} */ (card.querySelector('.device-username'));
             const passwordInput = /** @type {HTMLInputElement} */ (card.querySelector('.device-password'));
             const targetTypeSelect = /** @type {HTMLSelectElement | null} */ (card.querySelector('.device-target-type'));
+            const cardIp = (/** @type {HTMLElement} */ (card)).dataset.ip;
+
+            if (targetTypeSelect && cardIp) {
+                targetTypeSelect.addEventListener('change', () => {
+                    if (managedDeviceCache[cardIp]) {
+                        managedDeviceCache[cardIp].target_type = targetTypeSelect.value;
+                    }
+                });
+            }
 
             if (manageSwitch && usernameInput && passwordInput) {
                 const handleSwitchChange = () => {
@@ -886,7 +923,10 @@
             proceedBtn.id = 'proceed-to-step3-btn';
             proceedBtn.className = 'btn btn-success btn-lg';
             proceedBtn.innerHTML = '<i class="fa-solid fa-arrow-right-to-bracket me-2"></i>Proceed';
-            proceedBtn.addEventListener('click', renderStep3_SelectSoftware);
+            proceedBtn.addEventListener('click', () => {
+                syncDeviceCardsToCache();
+                renderStep3_SelectSoftware();
+            });
             actionWrapper.appendChild(proceedBtn);
         }
 
@@ -1002,7 +1042,10 @@
             proceedBtn.id = 'proceed-to-step3-btn';
             proceedBtn.className = 'btn btn-success btn-lg';
             proceedBtn.innerHTML = '<i class="fa-solid fa-arrow-right-to-bracket me-2"></i>Proceed';
-            proceedBtn.addEventListener('click', renderStep3_SelectSoftware);
+            proceedBtn.addEventListener('click', () => {
+                syncDeviceCardsToCache();
+                renderStep3_SelectSoftware();
+            });
             actionWrapper.appendChild(proceedBtn);
 
             updateWizardFooter(`Found ${Object.keys(managedDeviceCache).length} manageable device(s). Ready to proceed.`, 'success');
@@ -4062,13 +4105,37 @@
                         throw new Error('Failed to retrieve target IP address. Make sure the container/VM is running and guest agent/network interface is active.');
                     }
 
-                    // Cache target credentials
-                    managedDeviceCache[ipRes.ip] = {
+                    const looksNixosName = String(target.name || '').toLowerCase().includes('nix');
+                    let deviceEntry = {
                         ip: ipRes.ip,
                         hostname: target.name,
-                        username: target.type === 'lxc' ? 'root' : '',
-                        password: ''
+                        username: (target.type === 'lxc' || looksNixosName) ? 'root' : '',
+                        password: '',
+                        target_type: looksNixosName ? 'nixos' : 'standard'
                     };
+
+                    // Auto-probe OS details via SSH key so existing NixOS targets are detected immediately
+                    try {
+                        const probeDetails = await fetchAPI('/get-device-details', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({ip: ipRes.ip, username: 'root', password: ''})
+                        });
+                        if (probeDetails && !probeDetails.error) {
+                            const probeNixos = String(probeDetails.os_version || '').toLowerCase().includes('nixos');
+                            deviceEntry = {
+                                ...probeDetails,
+                                ...deviceEntry,
+                                username: 'root',
+                                target_type: (probeNixos || looksNixosName) ? 'nixos' : deviceEntry.target_type
+                            };
+                        }
+                    } catch (_probeErr) {
+                        // Credentials can be entered manually on Step 2
+                    }
+
+                    // Cache target credentials & detected platform
+                    managedDeviceCache[ipRes.ip] = deviceEntry;
 
                     const virtualScanData = {
                         hosts: [{
