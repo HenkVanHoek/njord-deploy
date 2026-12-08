@@ -1386,13 +1386,15 @@
                             </div>
                         </div>
                     </div>
-                    <div class="d-flex flex-wrap justify-content-between align-items-center bg-body-tertiary rounded p-2 mb-3 small">
-                        <span id="${pfx}-summary" class="fw-semibold">Loading catalog...</span>
-                        <div class="d-flex align-items-center gap-2">
-                            <button type="button" id="${pfx}-prev-btn" class="btn btn-outline-secondary btn-sm">Prev</button>
-                            <span id="${pfx}-page-info">Page 1 / 1</span>
-                            <button type="button" id="${pfx}-next-btn" class="btn btn-outline-secondary btn-sm">Next</button>
-                            <button type="button" id="${pfx}-clear-btn" class="btn btn-outline-danger btn-sm">Clear Selected</button>
+                    <div class="card p-2 mb-3">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                            <span id="${pfx}-summary" class="fw-semibold">Loading catalog...</span>
+                            <div class="d-flex align-items-center gap-2">
+                                <button type="button" id="${pfx}-prev-btn" class="btn btn-outline-info btn-sm">Prev</button>
+                                <span id="${pfx}-page-info" class="px-1">Page 1 / 1</span>
+                                <button type="button" id="${pfx}-next-btn" class="btn btn-outline-info btn-sm">Next</button>
+                                <button type="button" id="${pfx}-clear-btn" class="btn btn-outline-danger btn-sm">Clear Selected</button>
+                            </div>
                         </div>
                     </div>
                     <div id="${pfx}-grid" class="row row-cols-1 row-cols-lg-2 row-cols-xl-3 g-3"></div>`;
@@ -1431,33 +1433,35 @@
                 </div>`;
 
             const catalogBodyHtml = hasNixosTarget
-                ? `<ul class="nav nav-pills nav-fill gap-2 p-2 mb-4 bg-body-tertiary rounded border" id="wizard-catalog-tabs" role="tablist">
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link active fw-semibold" id="catalog-tab-curated" data-bs-toggle="pill" data-bs-target="#catalog-pane-curated" type="button" role="tab" aria-selected="true">
-                                <i class="fa-solid fa-shield-halved me-1"></i>Curated &amp; Verified
-                                <span id="catalog-curated-sel-pill" class="badge rounded-pill bg-light text-dark ms-1 d-none">0</span>
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link fw-semibold" id="catalog-tab-nixsvc" data-bs-toggle="pill" data-bs-target="#catalog-pane-nixsvc" type="button" role="tab" aria-selected="false">
-                                <i class="fa-solid fa-snowflake me-1 text-info"></i>NixOS Services <span class="small opacity-75">(options.json)</span>
-                                <span id="catalog-nixsvc-total-pill" class="badge rounded-pill bg-info-subtle text-info ms-1">...</span>
-                                <span id="catalog-nixsvc-sel-pill" class="badge rounded-pill bg-info text-dark ms-1 d-none">0</span>
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link fw-semibold" id="catalog-tab-nixpkg" data-bs-toggle="pill" data-bs-target="#catalog-pane-nixpkg" type="button" role="tab" aria-selected="false">
-                                <i class="fa-solid fa-cubes me-1 text-info"></i>Nixpkgs Library <span class="small opacity-75">(100k+)</span>
-                                <span id="catalog-nixpkg-total-pill" class="badge rounded-pill bg-info-subtle text-info ms-1">...</span>
-                                <span id="catalog-nixpkg-sel-pill" class="badge rounded-pill bg-info text-dark ms-1 d-none">0</span>
-                            </button>
-                        </li>
-                   </ul>
+                ? `<div class="card p-2 mb-4">
+                        <ul class="nav nav-pills nav-fill gap-2 mb-0" id="wizard-catalog-tabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link text-center mb-0 fw-semibold" id="catalog-tab-curated" data-bs-toggle="pill" data-bs-target="#catalog-pane-curated" type="button" role="tab" aria-selected="false">
+                                    <i class="fa-solid fa-shield-halved me-1"></i>Curated &amp; Verified
+                                    <span id="catalog-curated-sel-pill" class="badge rounded-pill bg-primary text-white ms-1 d-none">0</span>
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active text-center mb-0 fw-semibold" id="catalog-tab-nixsvc" data-bs-toggle="pill" data-bs-target="#catalog-pane-nixsvc" type="button" role="tab" aria-selected="true">
+                                    <i class="fa-solid fa-snowflake me-1"></i>NixOS Services <span class="small opacity-75">(options.json)</span>
+                                    <span id="catalog-nixsvc-total-pill" class="badge rounded-pill bg-dark text-info border border-info-subtle ms-1">...</span>
+                                    <span id="catalog-nixsvc-sel-pill" class="badge rounded-pill bg-success text-white ms-1 d-none">0</span>
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link text-center mb-0 fw-semibold" id="catalog-tab-nixpkg" data-bs-toggle="pill" data-bs-target="#catalog-pane-nixpkg" type="button" role="tab" aria-selected="false">
+                                    <i class="fa-solid fa-cubes me-1"></i>Nixpkgs Library <span class="small opacity-75">(100k+)</span>
+                                    <span id="catalog-nixpkg-total-pill" class="badge rounded-pill bg-dark text-info border border-info-subtle ms-1">...</span>
+                                    <span id="catalog-nixpkg-sel-pill" class="badge rounded-pill bg-success text-white ms-1 d-none">0</span>
+                                </button>
+                            </li>
+                        </ul>
+                   </div>
                    <div class="tab-content" id="wizard-catalog-tab-content">
-                        <div class="tab-pane fade show active" id="catalog-pane-curated" role="tabpanel">
+                        <div class="tab-pane fade" id="catalog-pane-curated" role="tabpanel">
                             ${curatedMarketplaceHtml}
                         </div>
-                        <div class="tab-pane fade" id="catalog-pane-nixsvc" role="tabpanel">
+                        <div class="tab-pane fade show active" id="catalog-pane-nixsvc" role="tabpanel">
                             ${buildNixosPaneHtml('services')}
                         </div>
                         <div class="tab-pane fade" id="catalog-pane-nixpkg" role="tabpanel">
@@ -1814,11 +1818,11 @@
                             const btnCls = isSelected ? 'btn btn-info text-dark btn-sm w-100 mt-2 fw-semibold' : 'btn btn-outline-info btn-sm w-100 mt-2';
                             const btnLabel = isSelected ? '<i class="fa-solid fa-check me-1"></i>Selected' : 'Select';
                             const metaBadges = isPkg
-                                ? `<span class="badge bg-secondary-subtle text-secondary me-1">${escapeHTML(item.version || 'nixpkgs')}</span>`
-                                  + `<span class="badge bg-info-subtle text-info me-1">${escapeHTML(item.category || 'CLI')}</span>`
-                                  + (item.unfree ? '<span class="badge bg-warning-subtle text-warning">Unfree</span>' : '')
-                                : `<span class="badge bg-info-subtle text-info me-1">${escapeHTML(item.category || 'Other')}</span>`
-                                  + `<span class="badge bg-secondary-subtle text-secondary">${Number(item.option_count || 0)} opts</span>`;
+                                ? `<span class="badge bg-secondary bg-opacity-50 border border-secondary-subtle text-light me-1">${escapeHTML(item.version || 'nixpkgs')}</span>`
+                                  + `<span class="badge bg-primary-subtle text-primary border border-primary-subtle me-1">${escapeHTML(item.category || 'CLI')}</span>`
+                                  + (item.unfree ? '<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Unfree</span>' : '')
+                                : `<span class="badge bg-primary-subtle text-primary border border-primary-subtle me-1">${escapeHTML(item.category || 'Other')}</span>`
+                                  + `<span class="badge bg-secondary bg-opacity-50 border border-secondary-subtle text-light">${Number(item.option_count || 0)} opts</span>`;
 
                             return `
                                 <div class="col">
