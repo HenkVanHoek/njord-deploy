@@ -266,15 +266,17 @@ def generate_component_readme(
     status_label = headers.get("status", test_status)
     if status_label == "tested":
         status_badge = (
-            "[![Proxmox Tested](https://img.shields.io/badge/"
-            "Proxmox%20VE-Tested%20Passing-10b981.svg)]"
+            "[![Curated & Verified](https://img.shields.io/badge/"
+            "Curated-Verified%20on%20Proxmox%20VE-10b981.svg)]"
             "(/docs/test-reports/LATEST_RUN.md)"
         )
+        matrix_status = "Curated & Verified"
     else:
         status_badge = (
-            "[![Status](https://img.shields.io/badge/"
-            f"Status-{status_label}-f59e0b.svg)]()"
+            "[![Curated](https://img.shields.io/badge/"
+            "Curated-Pending%20Verification-f59e0b.svg)]()"
         )
+        matrix_status = "Pending Verification"
 
     group_badge_val = quote(group)
     group_badge = (
@@ -343,7 +345,7 @@ def generate_component_readme(
         "  trail without Big Tech vendor lock-in.",
         "- **Hardware Agnostic:** Optimized and verified across low-power ARM64 Single",
         "  Board Computers (Raspberry Pi 5) and x86_64 hypervisors (Proxmox VE LXC & VM).",  # noqa: E501
-        "- **Engine Freedom:** Tested and supported under standard **Docker Engine**",
+        "- **Engine Freedom:** Curated and supported under standard **Docker Engine**",
         "  as well as unprivileged rootless **Podman** environments.",
         "- **Resource Footprint:**",
         f"  - **RAM Profile:** {ram_profile}",
@@ -387,13 +389,14 @@ def generate_component_readme(
         "",
         "---",
         "",
-        "## 🧪 Verified Quality & Proxmox Test Matrix",
+        "## 🧪 Curated Quality & Verification Matrix",
         "",
-        "This component is part of the NjordDeploy automated hypervisor test harness:",
-        "- **Proxmox LXC (Docker Engine):** Tested & Passed",
-        "- **Proxmox LXC (Rootless Podman):** Tested & Passed",
-        "- **Proxmox QEMU VM (Docker Engine):** Tested & Passed",
-        "- **Proxmox QEMU VM (Rootless Podman):** Tested & Passed",
+        "This curated component is part of the NjordDeploy automated "
+        "Proxmox VE matrix:",
+        f"- **Proxmox LXC (Docker Engine):** {matrix_status}",
+        f"- **Proxmox LXC (Rootless Podman):** {matrix_status}",
+        f"- **Proxmox QEMU VM (Docker Engine):** {matrix_status}",
+        f"- **Proxmox QEMU VM (Rootless Podman):** {matrix_status}",
         "",
         "View the latest multi-environment test results in the "
         "[Fleet Health Dashboard](/docs/test-reports/LATEST_RUN.md).",
@@ -465,7 +468,7 @@ def generate_stack_readme(
         f"# 📦 NjordDeploy Turnkey Stack: {name}",
         "",
         bundle_badge,
-        f"[![Fleet Health](https://img.shields.io/badge/Proxmox%20Tested-Passing-10b981.svg)](../../docs/test-reports/stacks/{pkg_id}.md)",  # noqa: E501
+        f"[![Curated & Verified](https://img.shields.io/badge/Curated%20Stack-Verified%20on%20Proxmox-10b981.svg)](../../docs/test-reports/stacks/{pkg_id}.md)",  # noqa: E501
         "[![Architecture](https://img.shields.io/badge/Arch-ARM64%20%7C%20AMD64-blue.svg)]()",  # noqa: E501
         "[![Container Engine](https://img.shields.io/badge/Engine-Docker%20%7C%20Rootless%20Podman-orange.svg)]()",  # noqa: E501
         "[![Privacy](https://img.shields.io/badge/GDPR-100%25%20Sovereign-green.svg)]()",  # noqa: E501
@@ -500,7 +503,7 @@ def generate_stack_readme(
         "",
         "---",
         "",
-        "## 🧪 Verified Quality & Hypervisor Test Report",
+        "## 🧪 Curated Stack & Verification Report",
         "",
         "This turnkey package is verified across 4 hypervisor quadrants "
         "(LXC Docker, LXC Podman, VM Docker, VM Podman).",
@@ -529,7 +532,8 @@ def generate_catalog_doc(
     lines = [
         "# NjordDeploy Component & Stack Catalog",
         "",
-        "This catalog contains all 100% test-verified self-hosted software components",
+        "This catalog contains all curated and verified self-hosted software "
+        "components",
         "and turnkey application packages available in the NjordDeploy ecosystem.",
         "Each component folder includes its own dedicated `README.md` with",
         "architecture details, default ports, volume specifications, and quick start guides.",  # noqa: E501

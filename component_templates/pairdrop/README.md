@@ -1,6 +1,6 @@
 # 🏗️ NjordDeploy: PairDrop
 
-[![Proxmox Tested](https://img.shields.io/badge/Proxmox%20VE-Tested%20Passing-10b981.svg)](/docs/test-reports/LATEST_RUN.md)
+[![Curated & Verified](https://img.shields.io/badge/Curated-Verified%20on%20Proxmox%20VE-10b981.svg)](/docs/test-reports/LATEST_RUN.md)
 [![Architecture](https://img.shields.io/badge/Arch-ARM64%20%7C%20AMD64-blue.svg)]()
 [![Container Engine](https://img.shields.io/badge/Engine-Docker%20%7C%20Rootless%20Podman-orange.svg)]()
 [![Data Sovereignty](https://img.shields.io/badge/Data%20Sovereignty-100%25%20Self--Hosted-green.svg)]()
@@ -20,7 +20,7 @@
   trail without Big Tech vendor lock-in.
 - **Hardware Agnostic:** Optimized and verified across low-power ARM64 Single
   Board Computers (Raspberry Pi 5) and x86_64 hypervisors (Proxmox VE LXC & VM).
-- **Engine Freedom:** Tested and supported under standard **Docker Engine**
+- **Engine Freedom:** Curated and supported under standard **Docker Engine**
   as well as unprivileged rootless **Podman** environments.
 - **Resource Footprint:**
   - **RAM Profile:** Medium
@@ -88,13 +88,13 @@ the **NjordDeploy** self-hosting ecosystem:
 
 ---
 
-## 🧪 Verified Quality & Proxmox Test Matrix
+## 🧪 Curated Quality & Verification Matrix
 
-This component is part of the NjordDeploy automated hypervisor test harness:
-- **Proxmox LXC (Docker Engine):** Tested & Passed
-- **Proxmox LXC (Rootless Podman):** Tested & Passed
-- **Proxmox QEMU VM (Docker Engine):** Tested & Passed
-- **Proxmox QEMU VM (Rootless Podman):** Tested & Passed
+This curated component is part of the NjordDeploy automated Proxmox VE matrix:
+- **Proxmox LXC (Docker Engine):** Curated & Verified
+- **Proxmox LXC (Rootless Podman):** Curated & Verified
+- **Proxmox QEMU VM (Docker Engine):** Curated & Verified
+- **Proxmox QEMU VM (Rootless Podman):** Curated & Verified
 
 View the latest multi-environment test results in the [Fleet Health Dashboard](/docs/test-reports/LATEST_RUN.md).
 

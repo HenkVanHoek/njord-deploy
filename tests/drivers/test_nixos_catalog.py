@@ -83,3 +83,87 @@ def test_nixos_catalog_env_override_and_edge_cases(tmp_path: Path, monkeypatch):
     assert mod is not None
     assert mod.category == "Other"
     assert mod.declarations == []
+    assert catalog.get_sync_status()["synced"] is False
+    assert catalog.get_package("ripgrep") is None
+    assert catalog.search_packages()["synced"] is False
+
+
+def test_nixos_catalog_sqlite_services_and_packages(tmp_path: Path):
+    from drivers.nixos_upstream_sync import build_catalog_db
+
+    db_path = tmp_path / "catalog.db"
+    build_catalog_db(
+        options_data={
+            "services.caddy.enable": {
+                "type": "boolean",
+                "description": "Caddy web server",
+                "declarations": ["nixos/modules/services/web-servers/caddy.nix"],
+            },
+            "services.caddy.email": {"type": "string", "default": ""},
+            "services.xserver.enable": {
+                "type": "boolean",
+                "description": "X window server",
+            },
+        },
+        packages_data={
+            "packages": {
+                "ripgrep": {
+                    "pname": "ripgrep",
+                    "version": "15.1.0",
+                    "meta": {"description": "Fast search CLI"},
+                },
+                "vscode": {
+                    "pname": "vscode",
+                    "version": "1.95.0",
+                    "meta": {
+                        "description": "Unfree editor",
+                        "unfree": True,
+                        "license": "unfree",
+                    },
+                },
+                "broken-pkg": {
+                    "pname": "broken-pkg",
+                    "version": "0.1",
+                    "meta": {"description": "Broken pkg", "broken": True},
+                },
+            }
+        },
+        db_path=db_path,
+        channel="nixos-25.11",
+    )
+
+    catalog = NixOSCatalog(db_path=db_path)
+    status = catalog.get_sync_status()
+    assert status["synced"] is True
+    assert status["packages_count"] == 3
+
+    svc_res = catalog.search(query="caddy", category="Web & Proxy")
+    assert svc_res["total"] == 1
+    assert svc_res["items"][0]["service_id"] == "caddy"
+    assert "xserver" not in {
+        m["service_id"] for m in catalog.search(include_system=False)["items"]
+    }
+    assert "xserver" in {
+        m["service_id"] for m in catalog.search(include_system=True)["items"]
+    }
+
+    mod = catalog.get_service("caddy")
+    assert mod is not None
+    assert len(mod.options) == 2
+    assert catalog.get_service("missing") is None
+
+    pkg = catalog.get_package("ripgrep")
+    assert pkg is not None and pkg.version == "15.1.0"
+    assert catalog.get_package("missing") is None
+
+    fts_res = catalog.search_packages(query="ripgrep")
+    assert fts_res["total"] == 1
+    assert fts_res["items"][0]["component_id"] == "nixpkg:ripgrep"
+
+    # Non-alphanumeric query falls back to LIKE safely; empty query lists all non-broken
+    all_pkgs = catalog.search_packages(query="", category="CLI & Utilities")
+    assert all_pkgs["total"] == 2
+    no_unfree = catalog.search_packages(query="...", include_unfree=False)
+    assert no_unfree["total"] == 0
+    with_broken = catalog.search_packages(include_broken=True)
+    assert with_broken["total"] == 3

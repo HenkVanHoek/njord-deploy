@@ -1,0 +1,49 @@
+# status: "tested"
+# last_tested_version: "v3.2.1"
+# platform_notes: "Tested on Proxmox LXC: docker (v3.2.1, 2026-12-08)."
+# breaking_changes: "None"
+services:
+  arcane:
+    image: "{{ image_name }}:{{ component_version }}"
+    container_name: njorddeploy-arcane
+    restart: unless-stopped
+    stop_grace_period: 15s
+    ports:
+      - "{{ ARCANE_WEB_PORT | default('3552', true) }}:3552"
+    volumes:
+{% if CONTAINER_ENGINE == 'podman' %}
+      - "/run/podman/podman.sock:/var/run/docker.sock"
+      - "/run/dbus/system_bus_socket:/run/dbus/system_bus_socket"
+{% else %}
+      - "/var/run/docker.sock:/var/run/docker.sock"
+{% endif %}
+      - "{{ CONFIG_BASE_PATH }}/arcane/data:/app/data"
+      - "{{ CONFIG_BASE_PATH }}/arcane/projects:/opt/arcane/projects"
+    environment:
+      - "ARCANE_ENVIRONMENT=production"
+      - "ARCANE_PORT=3552"
+      - "ARCANE_ENCRYPTION_KEY={{ ARCANE_ENCRYPTION_KEY | default('ChangeMe_Arcane_Encryption_Key_2026!', true) }}"
+      - "ARCANE_DEFAULT_ADMIN_USERNAME=arcane"
+      - "ARCANE_DEFAULT_ADMIN_PASSWORD={{ ARCANE_ADMIN_PASSWORD }}"
+      - "ARCANE_PROJECTS_DIRECTORY=/opt/arcane/projects"
+{% if CONTAINER_ENGINE == 'podman' %}
+      - "PUID=0"
+      - "PGID=0"
+{% endif %}
+      - "TZ={{ TZ | default('Etc/UTC', true) }}"
+{% if CONTAINER_ENGINE == 'podman' %}
+    security_opt:
+      - label=disable
+{% endif %}
+    healthcheck:
+      test: ["CMD", "./arcane", "health", "--timeout", "2s"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - njorddeploy_net
+
+networks:
+  njorddeploy_net:
+    external: true

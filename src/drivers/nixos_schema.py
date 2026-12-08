@@ -2,9 +2,13 @@
 """Lightweight schema validator for generated NixOS configuration options."""
 
 import json
+import os
 import re
+import sqlite3
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
+
+from drivers.nixos_upstream_sync import resolve_catalog_db_path
 
 DEFAULT_OPTIONS_SUBSET_PATH = Path(__file__).with_name("nixos_options_subset.json")
 
@@ -19,16 +23,43 @@ class NixSchemaValidationError(ValueError):
 
 
 class NixSchemaValidator:
-    """Validates NixOS option paths against a NixOS options.json schema subset."""
+    """Validates NixOS option paths against subset or synced options.json schema."""
 
-    def __init__(self, options_path: Optional[Path] = None):
+    def __init__(
+        self,
+        options_path: Optional[Path] = None,
+        db_path: Optional[Path] = None,
+    ):
+        env_path = os.environ.get("NJORD_NIXOS_OPTIONS_PATH", "").strip()
+        explicit_path = options_path is not None or bool(env_path)
         self.options_path = (
-            Path(options_path) if options_path else DEFAULT_OPTIONS_SUBSET_PATH
+            Path(options_path)
+            if options_path is not None
+            else (Path(env_path) if env_path else DEFAULT_OPTIONS_SUBSET_PATH)
         )
         self.options: Dict[str, Any] = self._load_options()
+        if not explicit_path:
+            resolved_db = resolve_catalog_db_path(db_path)
+            if resolved_db.exists():
+                self._merge_sqlite_option_names(resolved_db)
+        self._exact_options: Set[str] = {
+            opt for opt in self.options if "<name>" not in opt
+        }
         self._compiled_patterns: List[re.Pattern[str]] = [
-            self._compile_option_pattern(opt_name) for opt_name in self.options
+            self._compile_option_pattern(opt_name)
+            for opt_name in self.options
+            if "<name>" in opt_name
         ]
+
+    def _merge_sqlite_option_names(self, db_path: Path) -> None:
+        """Merges option keys from synced SQLite options table into schema."""
+        conn = sqlite3.connect(str(db_path))
+        try:
+            for (opt_name,) in conn.execute("SELECT name FROM options"):
+                if isinstance(opt_name, str) and opt_name not in self.options:
+                    self.options[opt_name] = True
+        finally:
+            conn.close()
 
     def _load_options(self) -> Dict[str, Any]:
         """Loads NixOS options definitions from JSON."""
@@ -55,7 +86,7 @@ class NixSchemaValidator:
         """Checks whether a dotted NixOS option path matches the schema."""
         if not option_path:
             return False
-        if option_path in self.options:
+        if option_path in self._exact_options:
             return True
         return any(pattern.match(option_path) for pattern in self._compiled_patterns)
 

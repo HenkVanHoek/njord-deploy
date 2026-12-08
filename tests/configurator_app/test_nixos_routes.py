@@ -106,3 +106,148 @@ def test_nixos_catalog_endpoint(nixos_client):
     data_bad = json.loads(res_bad.data)
     assert data_bad["page"] == 1
     assert data_bad["page_size"] == 24
+    assert data_bad["kind"] == "services"
+    assert data_bad["sync_status"]["synced"] is False
+
+    pkg_res = nixos_client.get("/api/nixos/catalog?kind=packages&q=ripgrep")
+    assert pkg_res.status_code == 200
+    pkg_data = json.loads(pkg_res.data)
+    assert pkg_data["kind"] == "packages"
+    assert pkg_data["total"] == 0
+
+    with patch(
+        "drivers.sync_upstream_catalog",
+        return_value={"channel": "nixos-25.11", "packages_count": 100},
+    ) as mock_sync:
+        sync_ok = nixos_client.post(
+            "/api/nixos/catalog/sync",
+            data=json.dumps({"channel": "nixos-25.11"}),
+            content_type="application/json",
+        )
+        assert sync_ok.status_code == 200
+        assert json.loads(sync_ok.data)["packages_count"] == 100
+        mock_sync.assert_called_once()
+
+        sync_non_dict = nixos_client.post(
+            "/api/nixos/catalog/sync",
+            data=json.dumps(["ignored"]),
+            content_type="application/json",
+        )
+        assert sync_non_dict.status_code == 200
+
+    with patch(
+        "drivers.sync_upstream_catalog", side_effect=ValueError("Invalid channel")
+    ):
+        sync_400 = nixos_client.post("/api/nixos/catalog/sync", json={"channel": "!"})
+        assert sync_400.status_code == 400
+
+    with patch(
+        "drivers.sync_upstream_catalog", side_effect=RuntimeError("network down")
+    ):
+        sync_500 = nixos_client.post("/api/nixos/catalog/sync", json={})
+        assert sync_500.status_code == 500
+
+    val_ok = nixos_client.post(
+        "/validate-selection",
+        json={"selected_components": ["nixsvc:adguardhome", "nixpkg:ripgrep"]},
+    )
+    assert val_ok.status_code == 200
+
+    val_bad = nixos_client.post(
+        "/validate-selection",
+        json={"selected_components": ["nixpkg:bad;rm"]},
+    )
+    assert val_bad.status_code == 400
+
+
+def test_create_proxmox_nixos_vm_and_discovery_tabs(nixos_client, monkeypatch):
+    from unittest.mock import MagicMock
+
+    page = nixos_client.get("/")
+    assert page.status_code == 200
+    html = page.data.decode("utf-8")
+    for marker in (
+        'id="discovery-method-tabs"',
+        'id="tab-discovery-network"',
+        'id="tab-discovery-proxmox-new"',
+        'id="tab-discovery-proxmox-existing"',
+        'id="method_proxmox_nixos"',
+        'id="nixos_template_manual"',
+    ):
+        assert marker in html
+
+    monkeypatch.setenv("PROXMOX_HOST", "https://localhost:8006")
+    monkeypatch.setenv("PROXMOX_USER", "root@pam")
+    monkeypatch.setenv("PROXMOX_TOKEN_ID", "tok")
+    monkeypatch.setenv("PROXMOX_TOKEN_SECRET", "sec")
+    monkeypatch.setenv("PROXMOX_NODE", "pve")
+    monkeypatch.setenv("PROXMOX_NIXOS_TEMPLATE_ID", "915")
+
+    with (
+        patch("time.sleep", return_value=None),
+        patch("utils.proxmox_client.ProxmoxClient") as mock_pve_cls,
+        patch("managers.ssh_manager.SSHManager") as mock_ssh_cls,
+    ):
+        mock_pve = mock_pve_cls.return_value
+        mock_pve.get.side_effect = [
+            {
+                "data": [
+                    {"vmid": 912, "name": "debian-clean", "template": 1},
+                    {"vmid": 915, "name": "nixos-test-template", "template": 1},
+                ]
+            },
+            {"data": []},
+            {"data": {"status": "stopped", "exitstatus": "OK"}},
+        ]
+        res_tpl = nixos_client.post("/api/proxmox/list-templates", json={})
+        assert res_tpl.status_code == 200
+        tpl_json = json.loads(res_tpl.data)
+        assert tpl_json["default_nixos_template_id"] == 915
+        assert len(tpl_json["templates"]) == 2
+
+        mock_pve.get_next_vmid.return_value = 118
+        mock_pve.clone_vm.return_value = {"data": "UPID:pve:nix01"}
+        mock_pve.get_vm_ip.return_value = "192.168.178.188"
+
+        mock_ssh = mock_ssh_cls.return_value
+        mock_ssh.connect.return_value = (True, "Connected")
+        mock_ssh.execute_command.return_value = (0, "ok")
+        mock_ssh.get_ssh_key.return_value = MagicMock(
+            get_name=lambda: "ssh-ed25519",
+            get_base64=lambda: "AAAA_KEY",
+        )
+
+        res_nix = nixos_client.post(
+            "/api/proxmox/create-vm",
+            data=json.dumps(
+                {
+                    "target_type": "nixos",
+                    "hostname": "njord nixos",
+                    "cores": 2,
+                    "memory": 4096,
+                }
+            ),
+            content_type="application/json",
+        )
+        assert res_nix.status_code == 201
+        payload = json.loads(res_nix.data)
+        assert payload["status"] == "success"
+        assert payload["target_type"] == "nixos"
+        assert payload["username"] == "root"
+        assert payload["password"] == ""
+        assert payload["ip"] == "192.168.178.188"
+        assert payload["vmid"] == 118
+
+        mock_pve.clone_vm.assert_called_once_with(
+            node="pve",
+            vmid=915,
+            newid=118,
+            name="njord-nixos",
+            full=False,
+        )
+        cfg_kwargs = mock_pve.configure_vm.call_args.kwargs["config_data"]
+        assert "ciuser" not in cfg_kwargs
+        assert "ide2" not in cfg_kwargs
+        mock_ssh.execute_command.assert_called_once()
+        exec_cmd = mock_ssh.execute_command.call_args[0][0]
+        assert exec_cmd == "test -f /etc/nixos/configuration.nix"

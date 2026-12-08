@@ -128,7 +128,7 @@ def test_generate_component_readme(tmp_path: Path) -> None:
     assert "Network-wide ad-blocking DNS server." in readme
     assert "(https://adguard.com)" in readme
     assert "Visit port 3000 to setup." in readme
-    assert "Tested%20Passing" in readme
+    assert "Curated-Verified%20on%20Proxmox%20VE" in readme
 
 
 def test_generate_stack_readme(tmp_path: Path) -> None:

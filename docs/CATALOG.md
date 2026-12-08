@@ -1,6 +1,6 @@
 # NjordDeploy Component & Stack Catalog
 
-This catalog contains all 100% test-verified self-hosted software components
+This catalog contains all curated and verified self-hosted software components
 and turnkey application packages available in the NjordDeploy ecosystem.
 Each component folder includes its own dedicated `README.md` with
 architecture details, default ports, volume specifications, and quick start guides.
@@ -120,6 +120,8 @@ architecture details, default ports, volume specifications, and quick start guid
 
 | Component | Description | Upstream | Dedicated README |
 |---|---|---|---|
+| `arcane` | Modern, open-source (BSD-3-Clause) self-hosted Docker management UI built with Go and SvelteKit. Manage con... | [Arcane](https://getarcane.app/) | [View README](component_templates/arcane/README.md) |
+| `dockhand` | Modern, lightweight self-hosted Docker management UI and Compose stack orchestrator (open-source BSL 1.1 al... | [Dockhand](https://dockhand.pro/) | [View README](component_templates/dockhand/README.md) |
 | `filebrowser` | A lightweight web-based file manager allowing users to upload, edit, delete, preview, and share files on se... | [Filebrowser](https://filebrowser.org/) | [View README](component_templates/filebrowser/README.md) |
 | `grafana` | An open-source visualization and analytics platform that turns metrics and logs into dynamic, interactive d... | [Grafana Stack](https://grafana.com/) | [View README](component_templates/grafana/README.md) |
 | `portainer` | A powerful, user-friendly management UI that simplifies configuring, monitoring, and deploying Docker conta... | [Portainer](https://www.portainer.io/) | [View README](component_templates/portainer/README.md) |

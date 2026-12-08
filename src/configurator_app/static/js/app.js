@@ -236,6 +236,10 @@
     let managedDeviceCache = {};
     /** @type {string[]} */
     let selectedComponentsCache = [];
+    /** @type {Set<string>} */
+    let selectedNixosCatalogIds = new Set();
+    /** @type {Map<string, any>} */
+    let selectedNixosItemsMap = new Map();
     /** @type {Component[]} */
     let allSoftwareCache = [];
     /** @type {Object.<string, any>} */
@@ -255,6 +259,8 @@
     const clearAllWizardState = () => {
         managedDeviceCache = {};
         selectedComponentsCache = [];
+        selectedNixosCatalogIds = new Set();
+        selectedNixosItemsMap = new Map();
         allSoftwareCache = [];
         finalVariablesCache = {};
         componentsToCleanCache = [];
@@ -360,134 +366,206 @@
 
                 ${deepLinkBanner}
 
-                <div class="card card-body bg-light text-start mx-auto mb-4" style="max-width: 500px;">
-                    <div class="form-check mb-2">
-                        <input class="form-check-input" type="radio" name="scanMethod" id="autoDetectRadio" checked>
-                        <label class="form-check-label fw-bold" for="autoDetectRadio">
-                            <strong>Auto-Detect (Recommended)</strong>
-                            <span class="d-block small text-muted">Scans your current local subnet automatically.</span>
-                        </label>
-                    </div>
-                    <div class="form-check mb-2">
-                        <input class="form-check-input" type="radio" name="scanMethod" id="manualScanRadio">
-                        <label class="form-check-label" for="manualScanRadio">
-                            <strong>Manual Subnet Scan</strong>
-                            <span class="d-block small text-muted">Use this if you are on a different VLAN or VPN.</span>
-                        </label>
-                    </div>
-                    <div class="mt-2 mb-3">
-                        <input type="text" id="manualSubnetInput" class="form-control" placeholder="e.g. 192.168.1.0/24" value="${escapeHTML(savedSubnet)}" disabled aria-label="Manual subnet input">
-                    </div>
-                    <div class="form-check mb-2">
-                        <input class="form-check-input" type="radio" name="scanMethod" id="method_direct_ip" value="direct_ip">
-                        <label class="form-check-label" for="method_direct_ip">
-                            <strong>Direct IP / Hostname / MAC Deployment</strong>
-                            <span class="d-block small text-muted">Target a specific host or local MAC address directly, bypassing standard discovery.</span>
-                        </label>
-                    </div>
-                    <div class="mt-2 mb-3 d-none" id="direct_ip_input_container">
-                        <input type="text" class="form-control" name="direct_target_ip" id="direct_target_ip" placeholder="e.g., 100.121.216.150 or b8:27:eb:01:02:03" aria-label="Direct Target IP">
-                    </div>
-                    <div class="form-check mb-2">
-                        <input class="form-check-input" type="radio" name="scanMethod" id="method_tailscale" value="tailscale" disabled>
-                        <label class="form-check-label" for="method_tailscale">
-                            <strong><i class="fa-solid fa-network-wired me-1"></i> Tailscale / Headscale Mesh Discovery</strong>
-                            <span class="badge bg-secondary ms-2" id="tailscale-status-badge"><i class="fa-solid fa-circle-notch fa-spin me-1"></i>Checking...</span>
-                            <span class="d-block small text-muted">Automatically discover online nodes across your Tailscale / Headscale overlay network.</span>
-                        </label>
-                    </div>
-                    <div class="form-check mb-2">
-                        <input class="form-check-input" type="radio" name="scanMethod" id="method_proxmox_lxc" value="proxmox_lxc">
-                        <label class="form-check-label fw-bold" for="method_proxmox_lxc">
-                            <strong>Create New Proxmox LXC Target</strong>
-                            <span class="d-block small text-muted">Provision a brand new LXC container on your Proxmox VE server automatically.</span>
-                        </label>
-                    </div>
-                    <div class="mt-2 d-none" id="proxmox_lxc_input_container">
-                        <div class="row g-2">
-                            <div class="col-sm-12">
-                                <label for="lxc_hostname" class="form-label small mb-1">Container Name (Hostname)</label>
-                                <input type="text" class="form-control form-control-sm" id="lxc_hostname" placeholder="e.g. njord-server">
+                <div class="card card-body bg-light text-start mx-auto mb-4" style="max-width: 560px;">
+                    <ul class="nav nav-pills nav-fill mb-3 gap-1" id="discovery-method-tabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active py-2 small fw-semibold" id="tab-discovery-network" data-bs-toggle="pill" data-bs-target="#pane-discovery-network" type="button" role="tab" aria-controls="pane-discovery-network" aria-selected="true">
+                                <i class="fa-solid fa-wifi me-1"></i> Network Scan
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link py-2 small fw-semibold" id="tab-discovery-proxmox-new" data-bs-toggle="pill" data-bs-target="#pane-discovery-proxmox-new" type="button" role="tab" aria-controls="pane-discovery-proxmox-new" aria-selected="false">
+                                <i class="fa-solid fa-cloud-plus me-1"></i> New Proxmox
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link py-2 small fw-semibold" id="tab-discovery-proxmox-existing" data-bs-toggle="pill" data-bs-target="#pane-discovery-proxmox-existing" type="button" role="tab" aria-controls="pane-discovery-proxmox-existing" aria-selected="false">
+                                <i class="fa-solid fa-server me-1"></i> Existing Target
+                            </button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content" id="discovery-method-tab-content">
+                        <div class="tab-pane fade show active" id="pane-discovery-network" role="tabpanel" aria-labelledby="tab-discovery-network">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="radio" name="scanMethod" id="autoDetectRadio" checked>
+                                <label class="form-check-label fw-bold" for="autoDetectRadio">
+                                    <strong>Auto-Detect (Recommended)</strong>
+                                    <span class="d-block small text-muted">Scans your current local subnet automatically.</span>
+                                </label>
                             </div>
-                            <div class="col-sm-6">
-                                <label for="lxc_cores" class="form-label small mb-1">CPU Cores</label>
-                                <input type="number" class="form-control form-control-sm" id="lxc_cores" value="2" min="1">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="radio" name="scanMethod" id="manualScanRadio">
+                                <label class="form-check-label" for="manualScanRadio">
+                                    <strong>Manual Subnet Scan</strong>
+                                    <span class="d-block small text-muted">Use this if you are on a different VLAN or VPN.</span>
+                                </label>
                             </div>
-                            <div class="col-sm-6">
-                                <label for="lxc_memory" class="form-label small mb-1">RAM (MB)</label>
-                                <input type="number" class="form-control form-control-sm" id="lxc_memory" value="4096" min="512">
+                            <div class="mt-2 mb-3">
+                                <input type="text" id="manualSubnetInput" class="form-control" placeholder="e.g. 192.168.1.0/24" value="${escapeHTML(savedSubnet)}" disabled aria-label="Manual subnet input">
                             </div>
-                            <div class="col-sm-6">
-                                <label for="lxc_storage_size" class="form-label small mb-1">Storage (GB)</label>
-                                <input type="number" class="form-control form-control-sm" id="lxc_storage_size" value="20" min="5">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="radio" name="scanMethod" id="method_direct_ip" value="direct_ip">
+                                <label class="form-check-label" for="method_direct_ip">
+                                    <strong>Direct IP / Hostname / MAC Deployment</strong>
+                                    <span class="d-block small text-muted">Target a specific host or local MAC address directly, bypassing standard discovery.</span>
+                                </label>
                             </div>
-                            <div class="col-sm-6">
-                                <label for="lxc_storage_name" class="form-label small mb-1">Storage Pool</label>
-                                <input type="text" class="form-control form-control-sm" id="lxc_storage_name" value="local-lvm">
+                            <div class="mt-2 mb-3 d-none" id="direct_ip_input_container">
+                                <input type="text" class="form-control" name="direct_target_ip" id="direct_target_ip" placeholder="e.g., 100.121.216.150 or b8:27:eb:01:02:03" aria-label="Direct Target IP">
+                            </div>
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="radio" name="scanMethod" id="method_tailscale" value="tailscale" disabled>
+                                <label class="form-check-label" for="method_tailscale">
+                                    <strong><i class="fa-solid fa-network-wired me-1"></i> Tailscale / Headscale Mesh Discovery</strong>
+                                    <span class="badge bg-secondary ms-2" id="tailscale-status-badge"><i class="fa-solid fa-circle-notch fa-spin me-1"></i>Checking...</span>
+                                    <span class="d-block small text-muted">Automatically discover online nodes across your Tailscale / Headscale overlay network.</span>
+                                </label>
                             </div>
                         </div>
-                    </div>
-                    <div class="form-check mb-2">
-                        <input class="form-check-input" type="radio" name="scanMethod" id="method_proxmox_vm" value="proxmox_vm">
-                        <label class="form-check-label fw-bold" for="method_proxmox_vm">
-                            <strong>Create New Proxmox VM Target</strong>
-                            <span class="d-block small text-muted">Clone and provision a brand new QEMU VM from a Proxmox template.</span>
-                        </label>
-                    </div>
-                    <div class="mt-2 d-none" id="proxmox_vm_input_container">
-                        <div class="row g-2">
-                            <div class="col-sm-6">
-                                <label for="vm_hostname" class="form-label small mb-1">VM Name (Hostname)</label>
-                                <input type="text" class="form-control form-control-sm" id="vm_hostname" placeholder="e.g. njord-vm">
+
+                        <div class="tab-pane fade" id="pane-discovery-proxmox-new" role="tabpanel" aria-labelledby="tab-discovery-proxmox-new">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="radio" name="scanMethod" id="method_proxmox_lxc" value="proxmox_lxc">
+                                <label class="form-check-label fw-bold" for="method_proxmox_lxc">
+                                    <strong>Create New Proxmox LXC Target</strong>
+                                    <span class="d-block small text-muted">Provision a brand new LXC container on your Proxmox VE server automatically.</span>
+                                </label>
                             </div>
-                            <div class="col-sm-6">
-                                <label for="vm_template_select" class="form-label small mb-1">Source VM Template</label>
-                                <div class="input-group input-group-sm">
-                                    <select class="form-select form-select-sm" id="vm_template_select">
-                                        <option value="">-- Load Templates --</option>
-                                    </select>
-                                    <input type="number" class="form-control form-control-sm" id="vm_template_manual" placeholder="VMID" style="max-width: 80px;">
+                            <div class="mt-2 mb-3 d-none" id="proxmox_lxc_input_container">
+                                <div class="row g-2">
+                                    <div class="col-sm-12">
+                                        <label for="lxc_hostname" class="form-label small mb-1">Container Name (Hostname)</label>
+                                        <input type="text" class="form-control form-control-sm" id="lxc_hostname" placeholder="e.g. njord-server">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label for="lxc_cores" class="form-label small mb-1">CPU Cores</label>
+                                        <input type="number" class="form-control form-control-sm" id="lxc_cores" value="2" min="1">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label for="lxc_memory" class="form-label small mb-1">RAM (MB)</label>
+                                        <input type="number" class="form-control form-control-sm" id="lxc_memory" value="4096" min="512">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label for="lxc_storage_size" class="form-label small mb-1">Storage (GB)</label>
+                                        <input type="number" class="form-control form-control-sm" id="lxc_storage_size" value="20" min="5">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label for="lxc_storage_name" class="form-label small mb-1">Storage Pool</label>
+                                        <input type="text" class="form-control form-control-sm" id="lxc_storage_name" value="local-lvm">
+                                    </div>
                                 </div>
                             </div>
-                            <div class="col-sm-6">
-                                <label for="vm_cores" class="form-label small mb-1">CPU Cores</label>
-                                <input type="number" class="form-control form-control-sm" id="vm_cores" value="2" min="1">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="radio" name="scanMethod" id="method_proxmox_vm" value="proxmox_vm">
+                                <label class="form-check-label fw-bold" for="method_proxmox_vm">
+                                    <strong>Create New Proxmox VM Target</strong>
+                                    <span class="d-block small text-muted">Clone and provision a brand new QEMU VM from a Proxmox template.</span>
+                                </label>
                             </div>
-                            <div class="col-sm-6">
-                                <label for="vm_memory" class="form-label small mb-1">RAM (MB)</label>
-                                <input type="number" class="form-control form-control-sm" id="vm_memory" value="4096" min="512">
+                            <div class="mt-2 mb-3 d-none" id="proxmox_vm_input_container">
+                                <div class="row g-2">
+                                    <div class="col-sm-6">
+                                        <label for="vm_hostname" class="form-label small mb-1">VM Name (Hostname)</label>
+                                        <input type="text" class="form-control form-control-sm" id="vm_hostname" placeholder="e.g. njord-vm">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label for="vm_template_select" class="form-label small mb-1">Source VM Template</label>
+                                        <div class="input-group input-group-sm">
+                                            <select class="form-select form-select-sm" id="vm_template_select">
+                                                <option value="">-- Load Templates --</option>
+                                            </select>
+                                            <input type="number" class="form-control form-control-sm" id="vm_template_manual" placeholder="VMID" style="max-width: 80px;">
+                                        </div>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label for="vm_cores" class="form-label small mb-1">CPU Cores</label>
+                                        <input type="number" class="form-control form-control-sm" id="vm_cores" value="2" min="1">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label for="vm_memory" class="form-label small mb-1">RAM (MB)</label>
+                                        <input type="number" class="form-control form-control-sm" id="vm_memory" value="4096" min="512">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label for="vm_storage_name" class="form-label small mb-1">Storage Pool</label>
+                                        <input type="text" class="form-control form-control-sm" id="vm_storage_name" value="local-lvm">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label for="vm_storage_size" class="form-label small mb-1">Storage Size (GB)</label>
+                                        <input type="number" class="form-control form-control-sm" id="vm_storage_size" value="32" min="10">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label for="vm_username" class="form-label small mb-1">VM Username</label>
+                                        <input type="text" class="form-control form-control-sm" id="vm_username" value="debian">
+                                    </div>
+                                </div>
                             </div>
-                            <div class="col-sm-6">
-                                <label for="vm_storage_name" class="form-label small mb-1">Storage Pool</label>
-                                <input type="text" class="form-control form-control-sm" id="vm_storage_name" value="local-lvm">
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="radio" name="scanMethod" id="method_proxmox_nixos" value="proxmox_nixos">
+                                <label class="form-check-label fw-bold" for="method_proxmox_nixos">
+                                    <strong><i class="fa-solid fa-snowflake text-info me-1"></i> Create New NixOS Instance</strong>
+                                    <span class="d-block small text-muted">Clone and provision a declarative NixOS VM from your NixOS Proxmox template.</span>
+                                </label>
                             </div>
-                            <div class="col-sm-6">
-                                <label for="vm_storage_size" class="form-label small mb-1">Storage Size (GB)</label>
-                                <input type="number" class="form-control form-control-sm" id="vm_storage_size" value="32" min="10">
-                            </div>
-                            <div class="col-sm-6">
-                                <label for="vm_username" class="form-label small mb-1">VM Username</label>
-                                <input type="text" class="form-control form-control-sm" id="vm_username" value="debian">
+                            <div class="mt-2 d-none" id="proxmox_nixos_input_container">
+                                <div class="row g-2">
+                                    <div class="col-sm-6">
+                                        <label for="nixos_hostname" class="form-label small mb-1">NixOS Hostname</label>
+                                        <input type="text" class="form-control form-control-sm" id="nixos_hostname" placeholder="e.g. njord-nixos">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label for="nixos_template_select" class="form-label small mb-1">NixOS VM Template</label>
+                                        <div class="input-group input-group-sm">
+                                            <select class="form-select form-select-sm" id="nixos_template_select">
+                                                <option value="">-- Load Templates --</option>
+                                            </select>
+                                            <input type="number" class="form-control form-control-sm" id="nixos_template_manual" placeholder="915" value="915" style="max-width: 80px;">
+                                        </div>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label for="nixos_cores" class="form-label small mb-1">CPU Cores</label>
+                                        <input type="number" class="form-control form-control-sm" id="nixos_cores" value="2" min="1">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label for="nixos_memory" class="form-label small mb-1">RAM (MB)</label>
+                                        <input type="number" class="form-control form-control-sm" id="nixos_memory" value="4096" min="512">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label for="nixos_storage_name" class="form-label small mb-1">Storage Pool</label>
+                                        <input type="text" class="form-control form-control-sm" id="nixos_storage_name" value="local-lvm">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label for="nixos_storage_size" class="form-label small mb-1">Storage Size (GB)</label>
+                                        <input type="number" class="form-control form-control-sm" id="nixos_storage_size" value="32" min="10">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label for="nixos_username" class="form-label small mb-1">SSH Username</label>
+                                        <input type="text" class="form-control form-control-sm" id="nixos_username" value="root">
+                                    </div>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                    <div class="form-check mb-2">
-                        <input class="form-check-input" type="radio" name="scanMethod" id="method_proxmox_existing" value="proxmox_existing">
-                        <label class="form-check-label fw-bold" for="method_proxmox_existing">
-                            <strong>Select Existing Proxmox Target</strong>
-                            <span class="d-block small text-muted">Deploy to an existing VM or LXC container on your Proxmox server.</span>
-                        </label>
-                    </div>
-                    <div class="mt-2 d-none" id="proxmox_existing_container">
-                        <div class="mb-2">
-                            <button type="button" class="btn btn-sm btn-outline-secondary" id="refresh-proxmox-targets-btn">
-                                <i class="fa-solid fa-sync me-1"></i> Load/Refresh Targets
-                            </button>
+
+                        <div class="tab-pane fade" id="pane-discovery-proxmox-existing" role="tabpanel" aria-labelledby="tab-discovery-proxmox-existing">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="radio" name="scanMethod" id="method_proxmox_existing" value="proxmox_existing">
+                                <label class="form-check-label fw-bold" for="method_proxmox_existing">
+                                    <strong>Select Existing Proxmox Target</strong>
+                                    <span class="d-block small text-muted">Deploy to an existing VM or LXC container on your Proxmox server.</span>
+                                </label>
+                            </div>
+                            <div class="mt-2 d-none" id="proxmox_existing_container">
+                                <div class="mb-2">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="refresh-proxmox-targets-btn">
+                                        <i class="fa-solid fa-sync me-1"></i> Load/Refresh Targets
+                                    </button>
+                                </div>
+                                <div class="form-text text-danger d-none mb-2" id="proxmox_targets_error"></div>
+                                <select class="form-select form-select-sm" id="proxmox_target_select" aria-label="Select Target">
+                                    <option value="">-- Click refresh/load to fetch targets --</option>
+                                </select>
+                            </div>
                         </div>
-                        <div class="form-text text-danger d-none mb-2" id="proxmox_targets_error"></div>
-                        <select class="form-select form-select-sm" id="proxmox_target_select" aria-label="Select Target">
-                            <option value="">-- Click refresh/load to fetch targets --</option>
-                        </select>
                     </div>
                 </div>
 
@@ -965,7 +1043,7 @@
             iconClass = "fa-brands fa-git-alt text-warning";
         } else if (lowerId.includes("home-assistant") || lowerId.includes("homeassistant")) {
             iconClass = "fa-solid fa-house-laptop text-success";
-        } else if (lowerId.includes("portainer")) {
+        } else if (lowerId.includes("portainer") || lowerId.includes("dockhand") || lowerId.includes("arcane")) {
             iconClass = "fa-brands fa-docker text-primary";
         } else if (lowerId.includes("filebrowser")) {
             iconClass = "fa-solid fa-folder-open text-warning";
@@ -1073,7 +1151,7 @@
                         <div class="d-flex flex-wrap justify-content-between align-items-center border-bottom pb-2 mb-3">
                             <div>
                                 <h3 class="h5 mb-1"><i class="fa-solid fa-layer-group me-2 text-primary"></i>1-Click Turnkey Bundles & Stacks</h3>
-                                <p class="text-muted small mb-0">Select an integrated, production-tested bundle tailored for MSPs, enterprise workflows, or homelabs.</p>
+                                <p class="text-muted small mb-0">Select an integrated, curated and verified bundle tailored for MSPs, enterprise workflows, or homelabs.</p>
                             </div>
                         </div>
                         <div class="row row-cols-1 row-cols-lg-2 row-cols-xl-3 g-3">`;
@@ -1211,6 +1289,71 @@
                         <div class="row row-cols-1 row-cols-lg-2 row-cols-xl-3 g-3">
                             ${standaloneCardsHTML}
                         </div>
+                    </div>`;
+            }
+
+            const hasNixosTarget = Object.values(managedDeviceCache).some(d => d && d.target_type === 'nixos');
+            if (hasNixosTarget) {
+                const nixActiveClass = active ? 'show active' : '';
+                tabNavHTML += `
+                    <button class="nav-link ${active} text-info fw-semibold" id="v-pills-nixos-catalog-tab" data-bs-toggle="pill" data-bs-target="#v-pills-nixos-catalog" type="button" role="tab">
+                        <i class="fa-solid fa-snowflake me-2"></i>NixOS &amp; Nixpkgs
+                        <span id="wizard-nixos-selected-pill" class="badge rounded-pill bg-info text-dark ms-1 ${selectedNixosCatalogIds.size > 0 ? '' : 'd-none'}">${selectedNixosCatalogIds.size}</span>
+                    </button>`;
+
+                tabContentHTML += `
+                    <div class="tab-pane fade ${nixActiveClass}" id="v-pills-nixos-catalog" role="tabpanel">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center border-bottom pb-2 mb-3 gap-2">
+                            <div>
+                                <h3 class="h5 mb-1"><i class="fa-solid fa-snowflake me-2 text-info"></i>NixOS Modules &amp; Nixpkgs (100,000+)</h3>
+                                <p class="text-muted small mb-0" id="wizard-nixos-status-line">Browse declarative NixOS <code>services.*</code> modules or 100,000+ Nixpkgs packages (<code>pkgs.*</code>).</p>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <select id="wizard-nixos-channel-select" class="form-select form-select-sm" style="width: auto;" aria-label="NixOS Channel">
+                                    <option value="nixos-25.11" selected>nixos-25.11</option>
+                                    <option value="nixos-24.11">nixos-24.11</option>
+                                    <option value="nixos-unstable">nixos-unstable</option>
+                                </select>
+                                <button type="button" id="wizard-nixos-sync-btn" class="btn btn-outline-info btn-sm text-nowrap">
+                                    <i class="fa-solid fa-rotate me-1"></i>Sync Upstream Catalog
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <div class="btn-group btn-group-sm" role="group" aria-label="NixOS catalog kind">
+                                <button type="button" class="btn btn-info text-dark fw-semibold" id="wizard-nixos-kind-services" data-nix-kind="services">
+                                    <i class="fa-solid fa-gears me-1"></i>NixOS Services
+                                </button>
+                                <button type="button" class="btn btn-outline-info" id="wizard-nixos-kind-packages" data-nix-kind="packages">
+                                    <i class="fa-solid fa-cubes me-1"></i>Nixpkgs (100k+)
+                                </button>
+                            </div>
+                            <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 justify-content-end">
+                                <input type="text" class="form-control form-control-sm" id="wizard-nixos-search" style="max-width: 240px;" placeholder="Search services or pkgs..." autocomplete="off">
+                                <select id="wizard-nixos-category" class="form-select form-select-sm" style="max-width: 180px;" aria-label="NixOS Category">
+                                    <option value="all">All Categories</option>
+                                </select>
+                                <div class="form-check form-check-inline mb-0 small">
+                                    <input class="form-check-input" type="checkbox" id="wizard-nixos-flag-toggle">
+                                    <label class="form-check-label" for="wizard-nixos-flag-toggle" id="wizard-nixos-flag-label">System services</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex flex-wrap justify-content-between align-items-center bg-body-tertiary rounded p-2 mb-3 small">
+                            <div>
+                                <span id="wizard-nixos-summary" class="fw-semibold">Loading catalog...</span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <button type="button" id="wizard-nixos-prev-btn" class="btn btn-outline-secondary btn-sm">Prev</button>
+                                <span id="wizard-nixos-page-info">Page 1 / 1</span>
+                                <button type="button" id="wizard-nixos-next-btn" class="btn btn-outline-secondary btn-sm">Next</button>
+                                <button type="button" id="wizard-nixos-clear-btn" class="btn btn-outline-danger btn-sm">Clear</button>
+                            </div>
+                        </div>
+
+                        <div id="wizard-nixos-grid" class="row row-cols-1 row-cols-lg-2 row-cols-xl-3 g-3"></div>
                     </div>`;
             }
 
@@ -1446,6 +1589,7 @@
                     let firstTabWithMatches = null;
 
                     document.querySelectorAll('.tab-pane').forEach(tabPane => {
+                        if (tabPane.id === 'v-pills-nixos-catalog') return;
                         const cols = tabPane.querySelectorAll('.row > .col');
                         let visibleCount = 0;
 
@@ -1517,6 +1661,256 @@
                         searchInput.focus();
                     });
                 }
+            }
+
+            if (hasNixosTarget) {
+                const nixState = {
+                    kind: 'services',
+                    query: '',
+                    category: 'all',
+                    flag: false,
+                    page: 1,
+                    totalPages: 1,
+                    items: [],
+                };
+                let nixSearchTimer = null;
+
+                const nixGrid = document.getElementById('wizard-nixos-grid');
+                const nixSearchInput = /** @type {HTMLInputElement | null} */ (document.getElementById('wizard-nixos-search'));
+                const nixCatSelect = /** @type {HTMLSelectElement | null} */ (document.getElementById('wizard-nixos-category'));
+                const nixFlagToggle = /** @type {HTMLInputElement | null} */ (document.getElementById('wizard-nixos-flag-toggle'));
+                const nixFlagLabel = document.getElementById('wizard-nixos-flag-label');
+                const nixSummary = document.getElementById('wizard-nixos-summary');
+                const nixStatusLine = document.getElementById('wizard-nixos-status-line');
+                const nixPageInfo = document.getElementById('wizard-nixos-page-info');
+                const nixPrevBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById('wizard-nixos-prev-btn'));
+                const nixNextBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById('wizard-nixos-next-btn'));
+                const nixClearBtn = document.getElementById('wizard-nixos-clear-btn');
+                const nixSyncBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById('wizard-nixos-sync-btn'));
+                const nixChannelSel = /** @type {HTMLSelectElement | null} */ (document.getElementById('wizard-nixos-channel-select'));
+                const nixKindSvcBtn = document.getElementById('wizard-nixos-kind-services');
+                const nixKindPkgBtn = document.getElementById('wizard-nixos-kind-packages');
+                const nixSelectedPill = document.getElementById('wizard-nixos-selected-pill');
+
+                const updateNixosPill = () => {
+                    if (!nixSelectedPill) return;
+                    nixSelectedPill.textContent = String(selectedNixosCatalogIds.size);
+                    nixSelectedPill.classList.toggle('d-none', selectedNixosCatalogIds.size === 0);
+                };
+
+                const renderWizardNixosCards = () => {
+                    if (!nixGrid) return;
+                    if (!Array.isArray(nixState.items) || nixState.items.length === 0) {
+                        const emptyMsg = nixState.kind === 'packages'
+                            ? 'No Nixpkgs packages found. Click <strong>Sync Upstream Catalog</strong> to index 130,000+ packages or adjust your search.'
+                            : 'No NixOS service modules match your search filter.';
+                        nixGrid.innerHTML = `<div class="col-12 text-center text-muted py-4">${emptyMsg}</div>`;
+                        return;
+                    }
+                    nixGrid.innerHTML = nixState.items.map(item => {
+                        const isPkg = nixState.kind === 'packages';
+                        const compId = isPkg ? `nixpkg:${item.attr_path}` : `nixsvc:${item.service_id}`;
+                        const isSelected = selectedNixosCatalogIds.has(compId);
+                        const title = isPkg ? `pkgs.${item.attr_path}` : (item.option_prefix || item.service_id);
+                        const desc = item.description || (isPkg ? 'Nixpkgs package' : 'NixOS service module');
+                        const cardCls = isSelected ? 'card h-100 nixos-item-card border-info shadow-sm' : 'card h-100 nixos-item-card';
+                        const btnCls = isSelected ? 'btn btn-info text-dark btn-sm w-100 mt-2 fw-semibold' : 'btn btn-outline-info btn-sm w-100 mt-2';
+                        const btnLabel = isSelected ? '<i class="fa-solid fa-check me-1"></i>Selected' : 'Select';
+                        const metaBadges = isPkg
+                            ? `<span class="badge bg-secondary-subtle text-secondary me-1">${escapeHTML(item.version || 'nixpkgs')}</span>`
+                              + `<span class="badge bg-info-subtle text-info me-1">${escapeHTML(item.category || 'CLI')}</span>`
+                              + (item.unfree ? '<span class="badge bg-warning-subtle text-warning">Unfree</span>' : '')
+                            : `<span class="badge bg-info-subtle text-info me-1">${escapeHTML(item.category || 'Other')}</span>`
+                              + `<span class="badge bg-secondary-subtle text-secondary">${Number(item.option_count || 0)} opts</span>`;
+
+                        return `
+                            <div class="col">
+                                <div class="${cardCls}" style="cursor: pointer;" data-nix-comp-id="${escapeHTML(compId)}">
+                                    <div class="card-body d-flex flex-column p-3 text-start">
+                                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                            <code class="fw-bold text-info text-break small">${escapeHTML(title)}</code>
+                                            <i class="fa-solid ${isPkg ? 'fa-cube' : 'fa-snowflake'} text-info"></i>
+                                        </div>
+                                        <div class="mb-2">${metaBadges}</div>
+                                        <p class="card-text small text-muted flex-grow-1 mb-2">${escapeHTML(desc)}</p>
+                                        <button type="button" class="${btnCls}" style="pointer-events: none;">${btnLabel}</button>
+                                    </div>
+                                </div>
+                            </div>`;
+                    }).join('');
+                };
+
+                const loadWizardNixosCatalog = async () => {
+                    if (!nixGrid) return;
+                    const params = new URLSearchParams({
+                        kind: nixState.kind,
+                        q: nixState.query,
+                        category: nixState.category,
+                        page: String(nixState.page),
+                        page_size: '24',
+                    });
+                    if (nixState.kind === 'services') {
+                        params.set('include_system', nixState.flag ? 'true' : 'false');
+                    } else {
+                        params.set('include_unfree', nixState.flag ? 'false' : 'true');
+                    }
+                    try {
+                        const data = await fetchAPI(`/api/nixos/catalog?${params.toString()}`);
+                        nixState.items = Array.isArray(data.items) ? data.items : [];
+                        nixState.page = data.page || 1;
+                        nixState.totalPages = data.total_pages || 1;
+                        if (nixStatusLine && data.sync_status) {
+                            const st = data.sync_status;
+                            nixStatusLine.innerHTML = st.synced
+                                ? `Indexed <strong>${Number(st.service_modules_count || 0).toLocaleString()}</strong> NixOS modules &amp; <strong>${Number(st.packages_count || 0).toLocaleString()}</strong> Nixpkgs packages (<code>${escapeHTML(st.channel || '')}</code>).`
+                                : `Using built-in <strong>${Number(st.service_modules_count || 0)}</strong>-module subset. Click <strong>Sync Upstream Catalog</strong> to load 1,100+ modules &amp; 130,000+ Nixpkgs packages.`;
+                        }
+                        if (nixSummary) {
+                            const noun = nixState.kind === 'packages' ? 'Nixpkgs packages' : 'NixOS modules';
+                            nixSummary.textContent = `${Number(data.total || 0).toLocaleString()} ${noun} (${data.source || 'catalog'})`;
+                        }
+                        if (nixPageInfo) {
+                            nixPageInfo.textContent = `Page ${nixState.page} / ${nixState.totalPages}`;
+                        }
+                        if (nixPrevBtn) nixPrevBtn.disabled = nixState.page <= 1;
+                        if (nixNextBtn) nixNextBtn.disabled = nixState.page >= nixState.totalPages;
+                        if (nixCatSelect && data.categories) {
+                            const prevCat = nixState.category;
+                            const opts = ['<option value="all">All Categories</option>'];
+                            Object.entries(data.categories).forEach(([catName, cnt]) => {
+                                opts.push(`<option value="${escapeHTML(catName)}">${escapeHTML(catName)} (${cnt})</option>`);
+                            });
+                            nixCatSelect.innerHTML = opts.join('');
+                            nixCatSelect.value = prevCat === 'all' || data.categories[prevCat] ? prevCat : 'all';
+                            nixState.category = nixCatSelect.value;
+                        }
+                        renderWizardNixosCards();
+                        updateNixosPill();
+                    } catch (err) {
+                        if (nixGrid) {
+                            nixGrid.innerHTML = `<div class="col-12 text-center text-danger py-3">Failed to load NixOS catalog: ${escapeHTML(err.message || 'Unknown error')}</div>`;
+                        }
+                    }
+                };
+
+                const switchNixosKind = (nextKind) => {
+                    nixState.kind = nextKind;
+                    nixState.page = 1;
+                    nixState.category = 'all';
+                    nixState.flag = false;
+                    if (nixFlagToggle) nixFlagToggle.checked = false;
+                    if (nixFlagLabel) {
+                        nixFlagLabel.textContent = nextKind === 'packages' ? 'FOSS licenses only' : 'System services';
+                    }
+                    if (nixKindSvcBtn && nixKindPkgBtn) {
+                        const isSvc = nextKind === 'services';
+                        nixKindSvcBtn.className = isSvc ? 'btn btn-info text-dark fw-semibold' : 'btn btn-outline-info';
+                        nixKindPkgBtn.className = !isSvc ? 'btn btn-info text-dark fw-semibold' : 'btn btn-outline-info';
+                    }
+                    if (nixSearchInput) {
+                        nixSearchInput.placeholder = nextKind === 'packages'
+                            ? 'Search 130,000+ pkgs (e.g. ripgrep, htop, ffmpeg)...'
+                            : 'Search services.* (e.g. caddy, postgresql, forgejo)...';
+                    }
+                    loadWizardNixosCatalog();
+                };
+
+                if (nixKindSvcBtn) nixKindSvcBtn.addEventListener('click', () => switchNixosKind('services'));
+                if (nixKindPkgBtn) nixKindPkgBtn.addEventListener('click', () => switchNixosKind('packages'));
+                if (nixSearchInput) {
+                    nixSearchInput.addEventListener('input', () => {
+                        nixState.query = nixSearchInput.value;
+                        nixState.page = 1;
+                        if (nixSearchTimer) clearTimeout(nixSearchTimer);
+                        nixSearchTimer = setTimeout(loadWizardNixosCatalog, 200);
+                    });
+                }
+                if (nixCatSelect) {
+                    nixCatSelect.addEventListener('change', () => {
+                        nixState.category = nixCatSelect.value;
+                        nixState.page = 1;
+                        loadWizardNixosCatalog();
+                    });
+                }
+                if (nixFlagToggle) {
+                    nixFlagToggle.addEventListener('change', () => {
+                        nixState.flag = nixFlagToggle.checked;
+                        nixState.page = 1;
+                        loadWizardNixosCatalog();
+                    });
+                }
+                if (nixPrevBtn) {
+                    nixPrevBtn.addEventListener('click', () => {
+                        if (nixState.page > 1) {
+                            nixState.page -= 1;
+                            loadWizardNixosCatalog();
+                        }
+                    });
+                }
+                if (nixNextBtn) {
+                    nixNextBtn.addEventListener('click', () => {
+                        if (nixState.page < nixState.totalPages) {
+                            nixState.page += 1;
+                            loadWizardNixosCatalog();
+                        }
+                    });
+                }
+                if (nixClearBtn) {
+                    nixClearBtn.addEventListener('click', () => {
+                        selectedNixosCatalogIds.clear();
+                        selectedNixosItemsMap.clear();
+                        renderWizardNixosCards();
+                        updateNixosPill();
+                    });
+                }
+                if (nixGrid) {
+                    nixGrid.addEventListener('click', (evt) => {
+                        const card = (/** @type {HTMLElement | null} */ (evt.target))?.closest('.nixos-item-card');
+                        if (!card) return;
+                        const compId = card.getAttribute('data-nix-comp-id');
+                        if (!compId) return;
+                        if (selectedNixosCatalogIds.has(compId)) {
+                            selectedNixosCatalogIds.delete(compId);
+                            selectedNixosItemsMap.delete(compId);
+                        } else {
+                            selectedNixosCatalogIds.add(compId);
+                            const matched = nixState.items.find(item => (
+                                compId === `nixpkg:${item.attr_path}` || compId === `nixsvc:${item.service_id}`
+                            ));
+                            selectedNixosItemsMap.set(compId, {
+                                id: compId,
+                                name: matched
+                                    ? (compId.startsWith('nixpkg:') ? `pkgs.${matched.attr_path} (${matched.version || 'nixpkgs'})` : (matched.option_prefix || matched.service_id))
+                                    : compId,
+                                description: matched?.description || 'NixOS catalog selection',
+                            });
+                        }
+                        renderWizardNixosCards();
+                        updateNixosPill();
+                    });
+                }
+                if (nixSyncBtn) {
+                    nixSyncBtn.addEventListener('click', async () => {
+                        const channel = nixChannelSel ? nixChannelSel.value : 'nixos-25.11';
+                        setButtonState(nixSyncBtn, true, {loadingText: 'Syncing upstream...'});
+                        try {
+                            await fetchAPI('/api/nixos/catalog/sync', {
+                                method: 'POST',
+                                headers: {'Content-Type': 'application/json'},
+                                body: JSON.stringify({channel, include_packages: true})
+                            });
+                            nixState.page = 1;
+                            await loadWizardNixosCatalog();
+                        } catch (err) {
+                            if (nixStatusLine) {
+                                nixStatusLine.textContent = `Sync failed: ${err.message || 'Unknown error'}`;
+                            }
+                        } finally {
+                            setButtonState(nixSyncBtn, false, {text: '<i class="fa-solid fa-rotate me-1"></i>Sync Upstream Catalog'});
+                        }
+                    });
+                }
+                loadWizardNixosCatalog();
             }
 
             // Set up action area buttons dynamically with Back navigation
@@ -1638,7 +2032,8 @@
     };
 
     const renderStep4_ConfigureServices = async () => {
-        selectedComponentsCache = Array.from(document.querySelectorAll('#v-pills-tabContent .form-check-input:not(.package-checkbox):checked')).map(input => (/** @type {HTMLInputElement} */ (input)).value);
+        const curatedChecked = Array.from(document.querySelectorAll('#v-pills-tabContent .form-check-input:not(.package-checkbox):checked')).map(input => (/** @type {HTMLInputElement} */ (input)).value);
+        selectedComponentsCache = Array.from(new Set([...curatedChecked, ...Array.from(selectedNixosCatalogIds)]));
         // Option B: Visual progress bar at 75%
         toggleProgressBarVisibility(true, 75);
         if (wizardHeader) {
@@ -1991,8 +2386,8 @@
         }).join('');
 
         const softwareHTML = selectedComponentsCache.map(compId => {
-            const component = allSoftwareCache.find(c => c.id === compId);
-            const safeName = escapeHTML(component?.name || 'Unknown');
+            const component = allSoftwareCache.find(c => c.id === compId) || selectedNixosItemsMap.get(compId);
+            const safeName = escapeHTML(component?.name || compId || 'Unknown');
             const safeDesc = escapeHTML(component?.description || 'No description.');
             return `<li><strong>${safeName}</strong>: ${safeDesc}</li>`;
         }).join('');
@@ -2474,7 +2869,7 @@
 
         try {
             const selectedComponentsData = selectedComponentsCache
-                .map(id => allSoftwareCache.find(c => c.id === id))
+                .map(id => allSoftwareCache.find(c => c.id === id) || selectedNixosItemsMap.get(id) || {id, name: id})
                 .filter(Boolean);
 
             const nixosTestCheckbox = /** @type {HTMLInputElement | null} */ (document.getElementById('nixos-test-only-checkbox'));
@@ -3014,6 +3409,9 @@
         const vmRadio = document.getElementById('method_proxmox_vm');
         const vmContainer = document.getElementById('proxmox_vm_input_container');
 
+        const nixosRadio = document.getElementById('method_proxmox_nixos');
+        const nixosContainer = document.getElementById('proxmox_nixos_input_container');
+
         const existingRadio = document.getElementById('method_proxmox_existing');
         const existingContainer = document.getElementById('proxmox_existing_container');
         const refreshBtn = document.getElementById('refresh-proxmox-targets-btn');
@@ -3110,53 +3508,83 @@
             modal.show();
         };
 
+        const populateTemplateSelect = (selectEl, templates, emptyMsg) => {
+            if (!selectEl) return;
+            selectEl.innerHTML = `<option value="">${emptyMsg}</option>`;
+            if (templates && templates.length > 0) {
+                templates.forEach(t => {
+                    const opt = document.createElement('option');
+                    opt.value = t.vmid;
+                    opt.textContent = `[${t.vmid}] ${t.name}`;
+                    selectEl.appendChild(opt);
+                });
+            }
+        };
+
         const loadVmTemplates = async (forceReload = false) => {
-            const templateSelect = document.getElementById('vm_template_select');
-            if (!templateSelect) return;
-            if (!forceReload && templateSelect.options.length > 1) return;
-            templateSelect.innerHTML = '<option value="">-- Loading templates... --</option>';
+            const templateSelect = /** @type {HTMLSelectElement | null} */ (document.getElementById('vm_template_select'));
+            const nixosSelect = /** @type {HTMLSelectElement | null} */ (document.getElementById('nixos_template_select'));
+            const nixosManual = /** @type {HTMLInputElement | null} */ (document.getElementById('nixos_template_manual'));
+            if (!templateSelect && !nixosSelect) return;
+            const vmLoaded = templateSelect && templateSelect.options.length > 1;
+            const nixLoaded = nixosSelect && nixosSelect.options.length > 1;
+            if (!forceReload && vmLoaded && (!nixosSelect || nixLoaded)) return;
+
+            if (templateSelect) templateSelect.innerHTML = '<option value="">-- Loading templates... --</option>';
+            if (nixosSelect) nixosSelect.innerHTML = '<option value="">-- Loading templates... --</option>';
             try {
                 const res = await fetchAPI('/api/proxmox/list-templates', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'}
                 });
                 if (res.configured === false) {
-                    templateSelect.innerHTML = '<option value="">-- Proxmox not configured (Click to set up) --</option>';
+                    const msg = '<option value="">-- Proxmox not configured (Click to set up) --</option>';
+                    if (templateSelect) templateSelect.innerHTML = msg;
+                    if (nixosSelect) nixosSelect.innerHTML = msg;
                     updateProxmoxUnconfiguredAlerts(false);
                     return;
                 }
                 updateProxmoxUnconfiguredAlerts(true);
-                templateSelect.innerHTML = '<option value="">-- Select Template --</option>';
-                if (res.templates && res.templates.length > 0) {
-                    res.templates.forEach(t => {
-                        const opt = document.createElement('option');
-                        opt.value = t.vmid;
-                        opt.textContent = `[${t.vmid}] ${t.name}`;
-                        templateSelect.appendChild(opt);
-                    });
+                const templates = Array.isArray(res.templates) ? res.templates : [];
+                const defaultNixosId = String(res.default_nixos_template_id || '915');
+                if (templates.length > 0) {
+                    populateTemplateSelect(templateSelect, templates, '-- Select Template --');
+                    populateTemplateSelect(nixosSelect, templates, '-- Select NixOS Template --');
+                    const nixMatch = templates.find(
+                        t => String(t.name || '').toLowerCase().includes('nix') || String(t.vmid) === defaultNixosId
+                    );
+                    if (nixMatch && nixosSelect) {
+                        nixosSelect.value = String(nixMatch.vmid);
+                        if (nixosManual) nixosManual.value = String(nixMatch.vmid);
+                    } else if (nixosManual && !nixosManual.value) {
+                        nixosManual.value = defaultNixosId;
+                    }
                 } else {
-                    templateSelect.innerHTML = '<option value="">-- No templates found --</option>';
+                    if (templateSelect) templateSelect.innerHTML = '<option value="">-- No templates found --</option>';
+                    if (nixosSelect) nixosSelect.innerHTML = '<option value="">-- No templates found --</option>';
                 }
             } catch (err) {
                 console.error('Failed to load VM templates:', err);
-                templateSelect.innerHTML = '<option value="">-- Error loading templates --</option>';
+                if (templateSelect) templateSelect.innerHTML = '<option value="">-- Error loading templates --</option>';
+                if (nixosSelect) nixosSelect.innerHTML = '<option value="">-- Error loading templates --</option>';
             }
         };
 
-        const templateSelectEl = document.getElementById('vm_template_select');
-        const templateManualEl = /** @type {HTMLInputElement} */ (document.getElementById('vm_template_manual'));
-        if (templateSelectEl && templateManualEl) {
-            templateSelectEl.addEventListener('change', () => {
-                if (templateSelectEl.value) {
-                    templateManualEl.value = templateSelectEl.value;
-                }
+        const bindTemplateSelectSync = (selectId, manualId) => {
+            const selEl = /** @type {HTMLSelectElement | null} */ (document.getElementById(selectId));
+            const manEl = /** @type {HTMLInputElement | null} */ (document.getElementById(manualId));
+            if (!selEl || !manEl) return;
+            selEl.addEventListener('change', () => {
+                if (selEl.value) manEl.value = selEl.value;
             });
-            templateSelectEl.addEventListener('click', () => {
-                if (templateSelectEl.value === '' && templateSelectEl.options.length === 1 && templateSelectEl.options[0].text.includes('Proxmox not configured')) {
+            selEl.addEventListener('click', () => {
+                if (selEl.value === '' && selEl.options.length === 1 && selEl.options[0].text.includes('Proxmox not configured')) {
                     openProxmoxModal();
                 }
             });
-        }
+        };
+        bindTemplateSelectSync('vm_template_select', 'vm_template_manual');
+        bindTemplateSelectSync('nixos_template_select', 'nixos_template_manual');
 
         const navProxmoxBtn = document.getElementById('nav-proxmox-btn');
         if (navProxmoxBtn) {
@@ -3346,6 +3774,12 @@
                 text: 'Clones a clean Debian cloud-init master template on your Proxmox VE server, configures CPU/RAM/Disk, and boots up a brand-new QEMU Virtual Machine target.',
                 snippet: 'ssh-copy-id debian@vm-ip'
             },
+            nixos: {
+                icon: 'fa-solid fa-snowflake',
+                title: 'Automated NixOS Instance Provisioning',
+                text: 'Clones your NixOS Proxmox VM template (e.g. VMID 915), allocates CPU/RAM/Disk, and connects via SSH as root without installing Debian/Docker.',
+                snippet: 'ssh root@nixos-ip'
+            },
             existing: {
                 icon: 'fa-solid fa-server',
                 title: 'Existing Proxmox VE Target Selection',
@@ -3381,31 +3815,37 @@
             });
         }
 
+        let lastNetworkRadio = autoRadio;
+        let lastProxmoxNewRadio = lxcRadio;
+
+        const hideMethodContainers = () => {
+            if (directIpContainer) directIpContainer.classList.add('d-none');
+            if (lxcContainer) lxcContainer.classList.add('d-none');
+            if (vmContainer) vmContainer.classList.add('d-none');
+            if (nixosContainer) nixosContainer.classList.add('d-none');
+            if (existingContainer) existingContainer.classList.add('d-none');
+        };
+
         const updateInputs = async () => {
             if (autoRadio && (/** @type {HTMLInputElement} */ (autoRadio)).checked) {
+                lastNetworkRadio = autoRadio;
                 manualInput.disabled = true;
-                if (directIpContainer) directIpContainer.classList.add('d-none');
-                if (lxcContainer) lxcContainer.classList.add('d-none');
-                if (vmContainer) vmContainer.classList.add('d-none');
-                if (existingContainer) existingContainer.classList.add('d-none');
+                hideMethodContainers();
                 if (scanBtn) scanBtn.innerHTML = '<i class="fa-solid fa-search me-2"></i> Begin Scan';
                 updateMethodHelpCard('auto');
             }
             if (manualRadio && (/** @type {HTMLInputElement} */ (manualRadio)).checked) {
+                lastNetworkRadio = manualRadio;
                 manualInput.disabled = false;
                 manualInput.focus();
-                if (directIpContainer) directIpContainer.classList.add('d-none');
-                if (lxcContainer) lxcContainer.classList.add('d-none');
-                if (vmContainer) vmContainer.classList.add('d-none');
-                if (existingContainer) existingContainer.classList.add('d-none');
+                hideMethodContainers();
                 if (scanBtn) scanBtn.innerHTML = '<i class="fa-solid fa-search me-2"></i> Begin Scan';
                 updateMethodHelpCard('manual');
             }
             if (directRadio && (/** @type {HTMLInputElement} */ (directRadio)).checked) {
+                lastNetworkRadio = directRadio;
                 manualInput.disabled = true;
-                if (lxcContainer) lxcContainer.classList.add('d-none');
-                if (vmContainer) vmContainer.classList.add('d-none');
-                if (existingContainer) existingContainer.classList.add('d-none');
+                hideMethodContainers();
                 if (directIpContainer) {
                     directIpContainer.classList.remove('d-none');
                     if (directIpInput) directIpInput.focus();
@@ -3414,38 +3854,41 @@
                 updateMethodHelpCard('direct');
             }
             if (tsRadio && (/** @type {HTMLInputElement} */ (tsRadio)).checked) {
+                lastNetworkRadio = tsRadio;
                 manualInput.disabled = true;
-                if (directIpContainer) directIpContainer.classList.add('d-none');
-                if (lxcContainer) lxcContainer.classList.add('d-none');
-                if (vmContainer) vmContainer.classList.add('d-none');
-                if (existingContainer) existingContainer.classList.add('d-none');
+                hideMethodContainers();
                 if (scanBtn) scanBtn.innerHTML = '<i class="fa-solid fa-network-wired me-2"></i> Discover Tailscale Mesh';
                 updateMethodHelpCard('tailscale');
             }
             if (lxcRadio && (/** @type {HTMLInputElement} */ (lxcRadio)).checked) {
+                lastProxmoxNewRadio = lxcRadio;
                 manualInput.disabled = true;
-                if (directIpContainer) directIpContainer.classList.add('d-none');
-                if (vmContainer) vmContainer.classList.add('d-none');
-                if (existingContainer) existingContainer.classList.add('d-none');
+                hideMethodContainers();
                 if (lxcContainer) lxcContainer.classList.remove('d-none');
                 if (scanBtn) scanBtn.innerHTML = '<i class="fa-solid fa-cloud-plus me-2"></i> Create & Provision LXC';
                 updateMethodHelpCard('lxc');
             }
             if (vmRadio && (/** @type {HTMLInputElement} */ (vmRadio)).checked) {
+                lastProxmoxNewRadio = vmRadio;
                 manualInput.disabled = true;
-                if (directIpContainer) directIpContainer.classList.add('d-none');
-                if (lxcContainer) lxcContainer.classList.add('d-none');
-                if (existingContainer) existingContainer.classList.add('d-none');
+                hideMethodContainers();
                 if (vmContainer) vmContainer.classList.remove('d-none');
                 if (scanBtn) scanBtn.innerHTML = '<i class="fa-solid fa-cloud-plus me-2"></i> Create & Provision VM';
                 updateMethodHelpCard('vm');
                 await loadVmTemplates();
             }
+            if (nixosRadio && (/** @type {HTMLInputElement} */ (nixosRadio)).checked) {
+                lastProxmoxNewRadio = nixosRadio;
+                manualInput.disabled = true;
+                hideMethodContainers();
+                if (nixosContainer) nixosContainer.classList.remove('d-none');
+                if (scanBtn) scanBtn.innerHTML = '<i class="fa-solid fa-snowflake me-2"></i> Create & Provision NixOS';
+                updateMethodHelpCard('nixos');
+                await loadVmTemplates();
+            }
             if (existingRadio && (/** @type {HTMLInputElement} */ (existingRadio)).checked) {
                 manualInput.disabled = true;
-                if (directIpContainer) directIpContainer.classList.add('d-none');
-                if (lxcContainer) lxcContainer.classList.add('d-none');
-                if (vmContainer) vmContainer.classList.add('d-none');
+                hideMethodContainers();
                 if (existingContainer) existingContainer.classList.remove('d-none');
                 if (scanBtn) scanBtn.innerHTML = '<i class="fa-solid fa-network-wired me-2"></i> Use Selected Target';
                 updateMethodHelpCard('existing');
@@ -3458,7 +3901,39 @@
         if (tsRadio) tsRadio.addEventListener('change', updateInputs);
         if (lxcRadio) lxcRadio.addEventListener('change', updateInputs);
         if (vmRadio) vmRadio.addEventListener('change', updateInputs);
+        if (nixosRadio) nixosRadio.addEventListener('change', updateInputs);
         if (existingRadio) existingRadio.addEventListener('change', updateInputs);
+
+        const tabNetwork = document.getElementById('tab-discovery-network');
+        const tabProxmoxNew = document.getElementById('tab-discovery-proxmox-new');
+        const tabProxmoxExisting = document.getElementById('tab-discovery-proxmox-existing');
+        if (tabNetwork) {
+            tabNetwork.addEventListener('shown.bs.tab', () => {
+                const targetRadio = /** @type {HTMLInputElement | null} */ (lastNetworkRadio || autoRadio);
+                if (targetRadio) {
+                    targetRadio.checked = true;
+                    updateInputs();
+                }
+            });
+        }
+        if (tabProxmoxNew) {
+            tabProxmoxNew.addEventListener('shown.bs.tab', () => {
+                const targetRadio = /** @type {HTMLInputElement | null} */ (lastProxmoxNewRadio || lxcRadio);
+                if (targetRadio) {
+                    targetRadio.checked = true;
+                    updateInputs();
+                }
+            });
+        }
+        if (tabProxmoxExisting) {
+            tabProxmoxExisting.addEventListener('shown.bs.tab', () => {
+                const targetRadio = /** @type {HTMLInputElement | null} */ (existingRadio);
+                if (targetRadio) {
+                    targetRadio.checked = true;
+                    updateInputs();
+                }
+            });
+        }
 
         if (refreshBtn) {
             refreshBtn.addEventListener('click', async () => {
@@ -3500,6 +3975,7 @@
         const performScan = async () => {
             const isLxc = lxcRadio && (/** @type {HTMLInputElement} */ (lxcRadio)).checked;
             const isVm = vmRadio && (/** @type {HTMLInputElement} */ (vmRadio)).checked;
+            const isNixos = nixosRadio && (/** @type {HTMLInputElement} */ (nixosRadio)).checked;
             const isExisting = existingRadio && (/** @type {HTMLInputElement} */ (existingRadio)).checked;
 
             if (isExisting) {
@@ -3623,22 +4099,33 @@
                 return;
             }
 
-            if (isVm) {
-                setButtonState(scanBtn, true, {loadingText: 'Provisioning VM...'});
-                updateWizardFooter('Cloning Proxmox VM, configuring Cloud-Init, and installing Docker (this takes a few minutes)...', 'primary');
+            if (isVm || isNixos) {
+                const fieldPrefix = isNixos ? 'nixos' : 'vm';
+                const loadingLabel = isNixos ? 'Provisioning NixOS...' : 'Provisioning VM...';
+                const statusLabel = isNixos
+                    ? 'Cloning NixOS VM template on Proxmox VE and verifying SSH readiness...'
+                    : 'Cloning Proxmox VM, configuring Cloud-Init, and installing Docker (this takes a few minutes)...';
+                const defaultBtnHtml = isNixos
+                    ? '<i class="fa-solid fa-snowflake me-2"></i> Create & Provision NixOS'
+                    : '<i class="fa-solid fa-cloud-plus me-2"></i> Create & Provision VM';
 
-                const coresVal = parseInt(/** @type {HTMLInputElement} */ (document.getElementById('vm_cores')).value) || 2;
-                const memVal = parseInt(/** @type {HTMLInputElement} */ (document.getElementById('vm_memory')).value) || 4096;
-                const storageNameVal = (/** @type {HTMLInputElement} */ (document.getElementById('vm_storage_name'))).value || 'local-lvm';
-                const storageSizeVal = parseInt(/** @type {HTMLInputElement} */ (document.getElementById('vm_storage_size')).value) || 32;
-                const hostnameVal = (/** @type {HTMLInputElement} */ (document.getElementById('vm_hostname'))).value.trim();
-                const templateManualVal = (/** @type {HTMLInputElement} */ (document.getElementById('vm_template_manual'))).value.trim();
-                const usernameVal = (/** @type {HTMLInputElement} */ (document.getElementById('vm_username'))).value.trim() || 'debian';
+                setButtonState(scanBtn, true, {loadingText: loadingLabel});
+                updateWizardFooter(statusLabel, 'primary');
+
+                const coresVal = parseInt(/** @type {HTMLInputElement} */ (document.getElementById(`${fieldPrefix}_cores`)).value) || 2;
+                const memVal = parseInt(/** @type {HTMLInputElement} */ (document.getElementById(`${fieldPrefix}_memory`)).value) || 4096;
+                const storageNameVal = (/** @type {HTMLInputElement} */ (document.getElementById(`${fieldPrefix}_storage_name`))).value || 'local-lvm';
+                const storageSizeEl = /** @type {HTMLInputElement | null} */ (document.getElementById(`${fieldPrefix}_storage_size`));
+                const storageSizeVal = storageSizeEl ? (parseInt(storageSizeEl.value) || 32) : 32;
+                const hostnameVal = (/** @type {HTMLInputElement} */ (document.getElementById(`${fieldPrefix}_hostname`))).value.trim();
+                const templateManualVal = (/** @type {HTMLInputElement} */ (document.getElementById(`${fieldPrefix}_template_manual`))).value.trim();
+                const defaultUser = isNixos ? 'root' : 'debian';
+                const usernameVal = (/** @type {HTMLInputElement} */ (document.getElementById(`${fieldPrefix}_username`))).value.trim() || defaultUser;
 
                 if (!templateManualVal) {
                     updateWizardFooter('<i class="fa-solid fa-xmark me-2"></i>Please select a template or enter a Template VMID.', 'danger');
                     setButtonState(scanBtn, false);
-                    scanBtn.innerHTML = '<i class="fa-solid fa-cloud-plus me-2"></i> Create & Provision VM';
+                    scanBtn.innerHTML = defaultBtnHtml;
                     return;
                 }
 
@@ -3653,16 +4140,18 @@
                             storage_size: storageSizeVal,
                             hostname: hostnameVal,
                             template_vmid: templateManualVal,
-                            username: usernameVal
+                            username: usernameVal,
+                            target_type: isNixos ? 'nixos' : 'standard'
                         })
                     });
 
-                    // Cache credentials
+                    // Cache credentials and platform target_type
                     managedDeviceCache[vmResult.ip] = {
                         ip: vmResult.ip,
                         hostname: vmResult.hostname || `VM-${vmResult.vmid}`,
-                        username: vmResult.username || 'debian',
-                        password: vmResult.password
+                        username: vmResult.username || defaultUser,
+                        password: vmResult.password || '',
+                        target_type: vmResult.target_type || (isNixos ? 'nixos' : 'standard')
                     };
 
                     const virtualScanData = {
@@ -3681,7 +4170,7 @@
                     updateWizardFooter(`<i class="fa-solid fa-xmark me-2"></i>An error occurred: ${escapeHTML(error.message)}`, 'danger');
                 } finally {
                     setButtonState(scanBtn, false);
-                    scanBtn.innerHTML = '<i class="fa-solid fa-cloud-plus me-2"></i> Create & Provision VM';
+                    scanBtn.innerHTML = defaultBtnHtml;
                 }
                 return;
             }

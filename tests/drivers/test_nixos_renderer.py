@@ -479,3 +479,31 @@ def test_render_auto_gc_defaults_overrides_and_opt_out(tmp_path: Path):
     )
     assert "nix.gc.automatic" not in disabled_res.nix_content
     assert "auto-optimise-store" not in disabled_res.nix_content
+
+
+def test_render_explicit_nixsvc_and_nixpkg_entries(tmp_path: Path):
+    reader = _make_reader(
+        tmp_path,
+        metadata={"components": {}},
+        templates={},
+    )
+    renderer = NixConfigRenderer(component_reader=reader)
+    res = renderer.render_components(
+        ["nixsvc:adguardhome", "nixpkg:ripgrep", "nixpkg:emacsPackages.clang-format+"]
+    )
+    assert res.rendered_components == {
+        "nixsvc:adguardhome": "native",
+        "nixpkg:ripgrep": "system-package",
+        "nixpkg:emacsPackages.clang-format+": "system-package",
+    }
+    assert res.system_packages == ["emacsPackages.clang-format+", "ripgrep"]
+    assert "services.adguardhome.enable = true;" in res.nix_content
+    assert "environment.systemPackages = [" in res.nix_content
+    assert "pkgs.ripgrep" in res.nix_content
+    assert 'pkgs.emacsPackages."clang-format+"' in res.nix_content
+
+    with pytest.raises(FileNotFoundError, match="not found"):
+        renderer.render_components(["nixsvc:nonexistent-service"])
+
+    with pytest.raises(ValueError, match="Invalid Nixpkgs attribute path"):
+        renderer.render_components(["nixpkg:bad;rm -rf /"])

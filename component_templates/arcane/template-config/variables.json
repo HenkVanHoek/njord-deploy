@@ -1,0 +1,35 @@
+{
+    "variables": [
+        {
+            "default": "3552",
+            "description": "Port for the Arcane web interface.",
+            "id": "ARCANE_WEB_PORT",
+            "label": "Arcane Web Port",
+            "required": "always",
+            "type": "port"
+        },
+        {
+            "default": "ChangeMe_Arcane_Encryption_Key_2026!",
+            "description": "Passphrase (minimum 32 characters) used by Arcane to encrypt sensitive configuration and credentials.",
+            "id": "ARCANE_ENCRYPTION_KEY",
+            "label": "Encryption Key",
+            "required": "always",
+            "type": "password"
+        },
+        {
+            "default": "ChangeMe_Arcane_Admin_2026",
+            "description": "Initial administrator password seeded for the default arcane user on first boot.",
+            "id": "ARCANE_ADMIN_PASSWORD",
+            "label": "Admin Password",
+            "required": "always",
+            "type": "password"
+        },
+        {
+            "default": "Etc/UTC",
+            "description": "Timezone for the Arcane container and scheduled tasks (e.g., Europe/Amsterdam, Europe/Berlin, America/New_York).",
+            "id": "TZ",
+            "label": "Timezone",
+            "type": "text"
+        }
+    ]
+}

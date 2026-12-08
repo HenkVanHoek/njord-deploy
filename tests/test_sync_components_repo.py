@@ -123,6 +123,8 @@ def test_sync_templates(tmp_path: Path) -> None:
 
 
 def test_run_git_command(tmp_path: Path) -> None:
+    import subprocess
+
     with patch("subprocess.run") as mock_run:
         mock_res = MagicMock()
         mock_run.return_value = mock_res
@@ -136,37 +138,57 @@ def test_run_git_command(tmp_path: Path) -> None:
             check=True,
         )
 
+    with patch("subprocess.run") as mock_run:
+        mock_run.side_effect = subprocess.CalledProcessError(
+            1, ["git", "push"], output="out", stderr="pre-push failed"
+        )
+        with pytest.raises(subprocess.CalledProcessError):
+            run_git_command(["push"], cwd=tmp_path)
+
 
 def test_commit_and_push(tmp_path: Path) -> None:
     with patch("scripts.sync_components_repo.run_git_command") as mock_git:
-        # 1. No changes detected in status
-        status_empty = MagicMock()
-        status_empty.stdout = ""
-        mock_git.return_value = status_empty
+        # 1. No staged changes detected and already up-to-date with origin
+        diff_clean = MagicMock()
+        diff_clean.returncode = 0
+        branch_res_1 = MagicMock()
+        branch_res_1.stdout = "main\n"
+        ahead_zero = MagicMock()
+        ahead_zero.returncode = 0
+        ahead_zero.stdout = "0\n"
+        mock_git.side_effect = [
+            MagicMock(),
+            diff_clean,
+            branch_res_1,
+            ahead_zero,
+        ]
 
         commit_and_push(tmp_path, commit_msg=None, push=True)
-        # Should call git add and git status only
-        assert mock_git.call_count == 2
+        assert mock_git.call_count == 4
 
         mock_git.reset_mock()
 
-        # 2. Changes detected, push=True
-        status_changes = MagicMock()
-        status_changes.stdout = "M components_metadata.json\n"
+        # 2. Staged changes detected, push=True
+        diff_dirty = MagicMock()
+        diff_dirty.returncode = 1
         branch_res = MagicMock()
         branch_res.stdout = "main\n"
+        ahead_one = MagicMock()
+        ahead_one.returncode = 0
+        ahead_one.stdout = "1\n"
 
-        # Side effects for add, status, commit, rev-parse, push
+        # Side effects for add, diff --cached --quiet, commit, rev-parse, rev-list, push
         mock_git.side_effect = [
             MagicMock(),
-            status_changes,
+            diff_dirty,
             MagicMock(),
             branch_res,
+            ahead_one,
             MagicMock(),
         ]
 
         commit_and_push(tmp_path, commit_msg="chore(test): update", push=True)
-        assert mock_git.call_count == 5
+        assert mock_git.call_count == 6
 
 
 def test_main_cli_dry_run(tmp_path: Path) -> None:

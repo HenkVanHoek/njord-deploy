@@ -1263,12 +1263,15 @@ def create_app(test_config=None):
 
     @flask_app.route("/api/nixos/catalog", methods=["GET"])
     def get_nixos_catalog():
-        """Returns searchable, paginated NixOS options.json service modules."""
+        """Returns searchable, paginated NixOS options or Nixpkgs packages."""
         from drivers import NixOSCatalog
 
+        kind = request.args.get("kind", "services").strip().lower()
         query = request.args.get("q", "").strip()
         category = request.args.get("category", "all").strip()
         include_system = request.args.get("include_system", "false").lower() == "true"
+        include_unfree = request.args.get("include_unfree", "true").lower() == "true"
+        include_broken = request.args.get("include_broken", "false").lower() == "true"
         try:
             page = int(request.args.get("page", "1"))
         except ValueError:
@@ -1279,18 +1282,48 @@ def create_app(test_config=None):
             page_size = 24
 
         catalog = NixOSCatalog()
-        return (
-            jsonify(
-                catalog.search(
-                    query=query,
-                    category=category,
-                    include_system=include_system,
-                    page=page,
-                    page_size=page_size,
-                )
-            ),
-            200,
-        )
+        if kind == "packages":
+            payload = catalog.search_packages(
+                query=query,
+                category=category,
+                include_unfree=include_unfree,
+                include_broken=include_broken,
+                page=page,
+                page_size=page_size,
+            )
+        else:
+            payload = catalog.search(
+                query=query,
+                category=category,
+                include_system=include_system,
+                page=page,
+                page_size=page_size,
+            )
+        payload["kind"] = "packages" if kind == "packages" else "services"
+        payload["sync_status"] = catalog.get_sync_status()
+        return jsonify(payload), 200
+
+    @flask_app.route("/api/nixos/catalog/sync", methods=["POST"])
+    def sync_nixos_catalog():
+        """Downloads upstream NixOS channel options.json & packages.json index."""
+        from drivers import sync_upstream_catalog
+
+        data = request.get_json(silent=True) or {}
+        if not isinstance(data, dict):
+            data = {}
+        channel = data.get("channel")
+        include_packages = bool(data.get("include_packages", True))
+        try:
+            summary = sync_upstream_catalog(
+                channel=str(channel) if channel else None,
+                include_packages=include_packages,
+            )
+            return jsonify({"status": "success", **summary}), 200
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        except Exception as exc:
+            logging.error(f"NixOS catalog sync failed: {exc}", exc_info=True)
+            return jsonify({"error": f"Catalog sync failed: {exc}"}), 500
 
     @flask_app.route("/api/validate-repo", methods=["POST"])
     def validate_repository():
@@ -2224,8 +2257,16 @@ def create_app(test_config=None):
                             "name": str(item.get("name", f"VM{item.get('vmid')}")),
                         }
                     )
+            default_nixos_tpl = int(
+                os.getenv("PROXMOX_NIXOS_TEMPLATE_ID", "915").strip() or "915"
+            )
             return (
-                jsonify({"templates": sorted(templates, key=lambda x: x["vmid"])}),
+                jsonify(
+                    {
+                        "templates": sorted(templates, key=lambda x: x["vmid"]),
+                        "default_nixos_template_id": default_nixos_tpl,
+                    }
+                ),
                 200,
             )
 
@@ -2247,10 +2288,17 @@ def create_app(test_config=None):
         storage_name = str(data.get("storage_name", "local-lvm"))
         storage_size = data.get("storage_size")
         node = str(data.get("node", os.getenv("PROXMOX_NODE", "pve")))
+        target_type = str(data.get("target_type", "standard")).strip().lower()
+        is_nixos = target_type == "nixos"
         password = str(data.get("password", "PiSelfhostLXC2026!"))
         hostname = str(data.get("hostname", "")).strip()
         template_vmid = data.get("template_vmid")
-        username = str(data.get("username", "debian")).strip()
+        if not template_vmid and is_nixos:
+            template_vmid = (
+                os.getenv("PROXMOX_NIXOS_TEMPLATE_ID", "915").strip() or "915"
+            )
+        default_user = "root" if is_nixos else "debian"
+        username = str(data.get("username") or default_user).strip() or default_user
 
         if not template_vmid:
             return jsonify({"error": "Template VMID is required."}), 400
@@ -2410,57 +2458,72 @@ def create_app(test_config=None):
                 except Exception as resize_err:
                     logging.warning(f"Could not resize VM {vmid} disk: {resize_err}")
 
-            # 5. Configure Cloud-Init
-            import urllib.parse
-
-            logging.info(f"Configuring Cloud-Init for VMID {vmid}...")
-
-            # Auto-detect Proxmox node DNS with sovereign Quad9 fallback
-            custom_dns = os.getenv("PROXMOX_NAMESERVER", "").strip()
-            if custom_dns:
-                nameserver_str = custom_dns
+            # 5. Configure VM hardware (plus Cloud-Init for non-NixOS templates)
+            if is_nixos:
+                logging.info(f"Configuring NixOS VM hardware for VMID {vmid}...")
+                client.configure_vm(
+                    node=node,
+                    vmid=vmid,
+                    config_data={
+                        "cores": cores,
+                        "memory": memory,
+                        "agent": "enabled=1",
+                        "cpu": "host",
+                    },
+                )
             else:
-                detected_dns = []
-                try:
-                    dns_res = client.get(f"nodes/{node}/dns")
-                    dns_data = dns_res.get("data", {})
-                    for key in ["dns1", "dns2", "dns3"]:
-                        val = dns_data.get(key)
-                        if val and str(val).strip():
-                            detected_dns.append(str(val).strip())
-                except Exception as dns_err:
-                    logging.warning(
-                        f"Could not auto-detect Proxmox node DNS: {dns_err}"
-                    )
+                import urllib.parse
 
-                # Sovereign Anycast Fallback: Quad9 (Zürich - no US CLOUD Act)
-                sovereign_fallbacks = ["9.9.9.9", "149.112.112.112"]
-                for fb in sovereign_fallbacks:
-                    if fb not in detected_dns:
-                        detected_dns.append(fb)
-                nameserver_str = " ".join(detected_dns)
+                logging.info(f"Configuring Cloud-Init for VMID {vmid}...")
 
-            config_data = {
-                "cores": cores,
-                "memory": memory,
-                "ciuser": username,
-                "cipassword": password,
-                "sshkeys": urllib.parse.quote(pubkey.strip(), safe=""),
-                "ipconfig0": "ip=dhcp",
-                "nameserver": nameserver_str,
-                "agent": "enabled=1",
-                "cpu": "host",
-            }
-            try:
-                client.configure_vm(node=node, vmid=vmid, config_data=config_data)
-            except Exception as cfg_err:
-                if "already exists" in str(cfg_err):
-                    logging.warning(
-                        f"Cloud-Init drive already exists for VM {vmid}: {cfg_err}"
-                    )
+                # Auto-detect Proxmox node DNS with sovereign Quad9 fallback
+                custom_dns = os.getenv("PROXMOX_NAMESERVER", "").strip()
+                if custom_dns:
+                    nameserver_str = custom_dns
                 else:
-                    config_data["ide2"] = f"{storage_name}:cloudinit"
+                    detected_dns = []
+                    try:
+                        dns_res = client.get(f"nodes/{node}/dns")
+                        dns_data = dns_res.get("data", {})
+                        for key in ["dns1", "dns2", "dns3"]:
+                            val = dns_data.get(key)
+                            if val and str(val).strip():
+                                detected_dns.append(str(val).strip())
+                    except Exception as dns_err:
+                        logging.warning(
+                            f"Could not auto-detect Proxmox node DNS: {dns_err}"
+                        )
+
+                    # Sovereign Anycast Fallback: Quad9 (Zürich - no US CLOUD Act)
+                    sovereign_fallbacks = ["9.9.9.9", "149.112.112.112"]
+                    for fb in sovereign_fallbacks:
+                        if fb not in detected_dns:
+                            detected_dns.append(fb)
+                    nameserver_str = " ".join(detected_dns)
+
+                config_data = {
+                    "cores": cores,
+                    "memory": memory,
+                    "ciuser": username,
+                    "cipassword": password,
+                    "sshkeys": urllib.parse.quote(pubkey.strip(), safe=""),
+                    "ipconfig0": "ip=dhcp",
+                    "nameserver": nameserver_str,
+                    "agent": "enabled=1",
+                    "cpu": "host",
+                }
+                try:
                     client.configure_vm(node=node, vmid=vmid, config_data=config_data)
+                except Exception as cfg_err:
+                    if "already exists" in str(cfg_err):
+                        logging.warning(
+                            f"Cloud-Init drive already exists for VM {vmid}: {cfg_err}"
+                        )
+                    else:
+                        config_data["ide2"] = f"{storage_name}:cloudinit"
+                        client.configure_vm(
+                            node=node, vmid=vmid, config_data=config_data
+                        )
 
             # 6. Start the VM
             logging.info(f"Starting VM {vmid}...")
@@ -2496,12 +2559,13 @@ def create_app(test_config=None):
                     500,
                 )
 
-            # 8. Install Docker via SSH
+            # 8. Verify NixOS or install Docker via SSH
             time.sleep(15)  # wait for boot completion
+            ssh_password = str(data.get("password", "")) if is_nixos else password
             ssh = SSHManager(
                 hostname=ip_address,
                 username=username,
-                password=password,
+                password=ssh_password,
                 allow_auto_add=True,
                 load_system_keys=False,
             )
@@ -2522,10 +2586,13 @@ def create_app(test_config=None):
                     500,
                 )
 
-            from utils.container_engine import ContainerEngine
+            if is_nixos:
+                install_commands = ["test -f /etc/nixos/configuration.nix"]
+            else:
+                from utils.container_engine import ContainerEngine
 
-            engine = ContainerEngine()
-            install_commands = engine.get_provisioning_commands(username=username)
+                engine = ContainerEngine()
+                install_commands = engine.get_provisioning_commands(username=username)
 
             for cmd in install_commands:
                 max_retries = 12 if ("apt-get" in cmd or "get-docker.sh" in cmd) else 1
@@ -2556,7 +2623,8 @@ def create_app(test_config=None):
                         "vmid": vmid,
                         "hostname": hostname or f"VM{vmid}",
                         "username": username,
-                        "password": password,
+                        "password": ssh_password,
+                        "target_type": "nixos" if is_nixos else "standard",
                     }
                 ),
                 201,
@@ -2963,6 +3031,25 @@ def create_app(test_config=None):
             }
 
             for component_id in selected_components:
+                if isinstance(component_id, str) and component_id.startswith(
+                    ("nixsvc:", "nixpkg:")
+                ):
+                    from drivers.nixos_renderer import NIXPKG_ATTR_PATTERN
+
+                    suffix = component_id.split(":", 1)[1].strip()
+                    if component_id.startswith("nixpkg:") and not (
+                        NIXPKG_ATTR_PATTERN.fullmatch(suffix)
+                    ):
+                        return (
+                            jsonify(
+                                {
+                                    "error": "Invalid Nixpkgs package identifier.",
+                                    "component_id": component_id,
+                                }
+                            ),
+                            400,
+                        )
+                    continue
                 # Mitigate Path Traversal / CWE-22 using safe_join helper
                 try:
                     template_path_obj = safe_join(base_template_path, component_id)

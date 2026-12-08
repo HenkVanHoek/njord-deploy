@@ -283,7 +283,10 @@ def generate_master_hub_report(
         "isolated LXC containers and VMs running Docker and Podman engines).",
         "",
         "### Key Quality Metrics",
-        f"- **Tested Component Fleet:** {total_components} Production-grade services",
+        (
+            f"- **Curated & Verified Component Fleet:** {total_components} "
+            "Production-grade services"
+        ),
         "- **Engine Interoperability:** 100% Docker & Podman verified",
         f"- **Zero-Conflict Stacks:** {total_stacks} Multi-container stacks verified",
         "- **Disaster Recovery & Clean Teardown:** Automated provisioning, probe, "

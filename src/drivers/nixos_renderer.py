@@ -19,6 +19,8 @@ SECRET_KEY_PATTERN = re.compile(
     re.IGNORECASE,
 )
 COMPOSE_ENV_VAR_PATTERN = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?-)([^}]*))?\}")
+NIXPKG_ATTR_PATTERN = re.compile(r"^[A-Za-z0-9_+'-]+(?:\.[A-Za-z0-9_+'-]+)*$")
+NIX_IDENT_SEG_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_'-]*$")
 NJORDNIX_CREDENTIAL_DIR = "/etc/njordnix/secrets"
 DEFAULT_DATA_ROOT = "/var/lib/njordnix"
 
@@ -44,6 +46,7 @@ class NixRenderResult:
     firewall_udp_ports: List[int] = field(default_factory=list)
     volume_dirs: List[str] = field(default_factory=list)
     oci_containers: Dict[str, List[str]] = field(default_factory=dict)
+    system_packages: List[str] = field(default_factory=list)
 
 
 def _sanitize_identifier(raw: str) -> str:
@@ -76,6 +79,15 @@ def _format_nix_str_list(items: List[str], indent: int = 8) -> str:
         lines.append(f"{inner_pad}{_nix_escape_str(item)}")
     lines.append(f"{pad}]")
     return "\n".join(lines)
+
+
+def _format_nixpkg_ref(attr_path: str) -> str:
+    """Formats a validated Nixpkgs attribute path as a safe pkgs.<attr> expression."""
+    formatted_segments = [
+        seg if NIX_IDENT_SEG_RE.fullmatch(seg) else _nix_escape_str(seg)
+        for seg in attr_path.split(".")
+    ]
+    return "pkgs." + ".".join(formatted_segments)
 
 
 def _format_nix_int_list(items: List[int]) -> str:
@@ -630,9 +642,35 @@ class NixConfigRenderer:
         all_udp_ports: List[int] = []
         all_volume_dirs: List[str] = []
         oci_containers: Dict[str, List[str]] = {}
+        system_packages: List[str] = []
         uses_oci = False
 
         for comp_id in component_ids:
+            if comp_id.startswith("nixpkg:"):
+                attr_path = comp_id[len("nixpkg:") :].strip()
+                if not NIXPKG_ATTR_PATTERN.fullmatch(attr_path):
+                    raise ValueError(f"Invalid Nixpkgs attribute path: '{attr_path}'")
+                system_packages.append(attr_path)
+                rendered_modes[comp_id] = "system-package"
+                continue
+
+            if comp_id.startswith("nixsvc:"):
+                svc_id = comp_id[len("nixsvc:") :].strip()
+                explicit_mod = self.catalog.get_service(svc_id)
+                if explicit_mod is None:
+                    raise FileNotFoundError(
+                        f"NixOS catalog module '{svc_id}' not found."
+                    )
+                lines, secrets, tcp, udp = self._render_catalog_module(
+                    explicit_mod, vars_dict
+                )
+                rendered_modes[comp_id] = "native"
+                sections.extend(lines)
+                all_secrets.extend(secrets)
+                all_tcp_ports.extend(tcp)
+                all_udp_ports.extend(udp)
+                continue
+
             context, variables, secret_var_ids = self._build_component_context(
                 comp_id, vars_dict
             )
@@ -684,6 +722,13 @@ class NixConfigRenderer:
             )
 
         footer: List[str] = []
+        unique_system_packages = sorted(set(system_packages))
+        if unique_system_packages:
+            pkg_lines = ["  environment.systemPackages = ["]
+            for pkg_attr in unique_system_packages:
+                pkg_lines.append(f"    {_format_nixpkg_ref(pkg_attr)}")
+            pkg_lines.append("  ];")
+            footer.extend(pkg_lines)
         unique_vol_dirs = sorted(set(all_volume_dirs))
         if unique_vol_dirs:
             tmpfile_rules = [f"d {d} 0755 root root -" for d in unique_vol_dirs]
@@ -743,4 +788,5 @@ class NixConfigRenderer:
             firewall_udp_ports=sorted(set(all_udp_ports)),
             volume_dirs=unique_vol_dirs,
             oci_containers=oci_containers,
+            system_packages=unique_system_packages,
         )

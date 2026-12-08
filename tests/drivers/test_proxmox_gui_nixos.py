@@ -186,3 +186,26 @@ def test_proxmox_gui_nixos_results_and_event_replay(tmp_path, monkeypatch):
     clr = client.post("/api/results/clear")
     assert clr.status_code == 200
     assert json.loads(nix_file.read_text(encoding="utf-8")) == {}
+
+    pkg_res = client.get("/api/nixos/catalog?kind=packages&q=ripgrep")
+    assert pkg_res.status_code == 200
+    assert json.loads(pkg_res.data)["kind"] == "packages"
+
+    with patch(
+        "drivers.sync_upstream_catalog",
+        return_value={"channel": "nixos-25.11", "packages_count": 50},
+    ):
+        s_ok = client.post(
+            "/api/nixos/catalog/sync",
+            data=json.dumps(["non-dict"]),
+            content_type="application/json",
+        )
+        assert s_ok.status_code == 200
+
+    with patch("drivers.sync_upstream_catalog", side_effect=ValueError("bad channel")):
+        s_400 = client.post("/api/nixos/catalog/sync", json={"channel": "bad!"})
+        assert s_400.status_code == 400
+
+    with patch("drivers.sync_upstream_catalog", side_effect=RuntimeError("boom")):
+        s_500 = client.post("/api/nixos/catalog/sync", json={})
+        assert s_500.status_code == 500

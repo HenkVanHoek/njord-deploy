@@ -1,7 +1,7 @@
 # 📦 NjordDeploy Turnkey Stack: Observability & Privacy Analytics
 
 [![Bundle](https://img.shields.io/badge/Bundle-MSP%20Turnkey%20Bundle-purple.svg)]()
-[![Fleet Health](https://img.shields.io/badge/Proxmox%20Tested-Passing-10b981.svg)](../../docs/test-reports/stacks/observability-analytics.md)
+[![Curated & Verified](https://img.shields.io/badge/Curated%20Stack-Verified%20on%20Proxmox-10b981.svg)](../../docs/test-reports/stacks/observability-analytics.md)
 [![Architecture](https://img.shields.io/badge/Arch-ARM64%20%7C%20AMD64-blue.svg)]()
 [![Container Engine](https://img.shields.io/badge/Engine-Docker%20%7C%20Rootless%20Podman-orange.svg)]()
 [![Privacy](https://img.shields.io/badge/GDPR-100%25%20Sovereign-green.svg)]()
@@ -49,7 +49,7 @@ flowchart TD
 
 ---
 
-## 🧪 Verified Quality & Hypervisor Test Report
+## 🧪 Curated Stack & Verification Report
 
 This turnkey package is verified across 4 hypervisor quadrants (LXC Docker, LXC Podman, VM Docker, VM Podman).
 View the full automated execution report in [docs/test-reports/stacks/observability-analytics.md](../../docs/test-reports/stacks/observability-analytics.md).

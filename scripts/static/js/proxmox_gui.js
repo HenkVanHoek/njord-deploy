@@ -18,6 +18,7 @@
     activePackageFilter: "all", // 'all' | 'msp' | 'media-ai' | 'security' | 'productivity'
     packageSearchQuery: "",
     nixosCatalogItems: [],
+    nixosCatalogKind: "services",
     nixosCatalogTotal: 0,
     nixosCatalogPage: 1,
     nixosCatalogTotalPages: 1,
@@ -95,6 +96,10 @@
     // NixOS Catalog elements
     nixosCatalogSearch: document.getElementById("nixos-catalog-search"),
     nixosSearchClearBtn: document.getElementById("nixos-search-clear-btn"),
+    nixosKindServicesBtn: document.getElementById("nixos-kind-services-btn"),
+    nixosKindPackagesBtn: document.getElementById("nixos-kind-packages-btn"),
+    nixosFlagToggleLabel: document.getElementById("nixos-flag-toggle-label"),
+    nixosSyncCatalogBtn: document.getElementById("nixos-sync-catalog-btn"),
     nixosCategorySelect: document.getElementById("nixos-category-select"),
     nixosIncludeSystemToggle: document.getElementById("nixos-include-system-toggle"),
     nixosCatalogSummary: document.getElementById("nixos-catalog-summary"),
@@ -690,12 +695,17 @@
     if (!elements.nixosCatalogGrid) return;
     try {
       const params = new URLSearchParams({
+        kind: state.nixosCatalogKind,
         q: state.nixosCatalogQuery,
         category: state.nixosCatalogCategory,
-        include_system: state.nixosIncludeSystem ? "true" : "false",
         page: String(state.nixosCatalogPage),
         page_size: "24",
       });
+      if (state.nixosCatalogKind === "services") {
+        params.set("include_system", state.nixosIncludeSystem ? "true" : "false");
+      } else {
+        params.set("include_unfree", state.nixosIncludeSystem ? "false" : "true");
+      }
       const res = await fetch(`/api/nixos/catalog?${params.toString()}`);
       if (!res.ok) return;
       const data = await res.json();
@@ -719,8 +729,10 @@
         state.nixosCatalogCategory = elements.nixosCategorySelect.value;
       }
       if (elements.nixosCatalogSummary) {
+        const labelNoun =
+          state.nixosCatalogKind === "packages" ? "Nixpkgs packages" : "NixOS modules";
         elements.nixosCatalogSummary.textContent =
-          `${state.nixosCatalogTotal} NixOS modules (${escapeHtml(data.source || "options.json")})`;
+          `${state.nixosCatalogTotal} ${labelNoun} (${escapeHtml(data.source || "options.json")})`;
       }
       if (elements.nixosPageInfo) {
         elements.nixosPageInfo.textContent =
@@ -755,10 +767,32 @@
     }
 
     elements.nixosCatalogGrid.innerHTML = state.nixosCatalogItems
-      .map((mod) => {
-        const svcId = mod.service_id || "";
-        const isSelected = state.selectedNixosCatalogIds.has(svcId);
-        const effStatus = mod.nixos_status || "untested";
+      .map((item) => {
+        if (state.nixosCatalogKind === "packages") {
+          const attrPath = item.attr_path || "";
+          const compId = `nixpkg:${attrPath}`;
+          const isSelected = state.selectedNixosCatalogIds.has(compId);
+          return `
+            <div class="component-card nixos-catalog-card ${isSelected ? "selected" : ""}" data-nixos-service-id="${escapeHtml(compId)}">
+              <input type="checkbox" class="component-checkbox nixos-catalog-checkbox" ${isSelected ? "checked" : ""} />
+              <div class="component-info">
+                <div class="component-name">pkgs.${escapeHtml(attrPath)}</div>
+                <div class="nixos-catalog-desc">${escapeHtml(item.description || "Nixpkgs package")}</div>
+                <div class="component-tags">
+                  <span class="tag tag-nixos-native">${escapeHtml(item.category || "CLI")}</span>
+                  <span class="tag tag-category">${escapeHtml(item.version || "nixpkgs")}</span>
+                  ${item.unfree ? '<span class="tag tag-untestable">Unfree</span>' : ""}
+                </div>
+              </div>
+            </div>
+          `;
+        }
+        const svcId = item.service_id || "";
+        const compId = `nixsvc:${svcId}`;
+        const isSelected =
+          state.selectedNixosCatalogIds.has(compId) ||
+          state.selectedNixosCatalogIds.has(svcId);
+        const effStatus = item.nixos_status || "untested";
         const statusCls =
           effStatus === "tested"
             ? "tag-tested"
@@ -771,8 +805,8 @@
             : effStatus === "failed"
             ? "NixOS: Failed"
             : "NixOS: Untested";
-        const secCount = Array.isArray(mod.secret_options)
-          ? mod.secret_options.length
+        const secCount = Array.isArray(item.secret_options)
+          ? item.secret_options.length
           : 0;
         const secBadge =
           secCount > 0
@@ -780,15 +814,15 @@
             : "";
 
         return `
-          <div class="component-card nixos-catalog-card ${isSelected ? "selected" : ""}" data-nixos-service-id="${escapeHtml(svcId)}">
+          <div class="component-card nixos-catalog-card ${isSelected ? "selected" : ""}" data-nixos-service-id="${escapeHtml(compId)}">
             <input type="checkbox" class="component-checkbox nixos-catalog-checkbox" ${isSelected ? "checked" : ""} />
             <div class="component-info">
-              <div class="component-name">${escapeHtml(mod.option_prefix || svcId)}</div>
-              <div class="nixos-catalog-desc">${escapeHtml(mod.description || "NixOS module")}</div>
+              <div class="component-name">${escapeHtml(item.option_prefix || svcId)}</div>
+              <div class="nixos-catalog-desc">${escapeHtml(item.description || "NixOS module")}</div>
               <div class="component-tags">
                 <span class="tag ${statusCls}">${statusLabel}</span>
-                <span class="tag tag-nixos-native">${escapeHtml(mod.category || "Other")}</span>
-                <span class="tag tag-category">${mod.option_count || 0} options</span>
+                <span class="tag tag-nixos-native">${escapeHtml(item.category || "Other")}</span>
+                <span class="tag tag-category">${item.option_count || 0} options</span>
                 ${secBadge}
               </div>
             </div>
@@ -2772,6 +2806,54 @@
         state.selectedNixosCatalogIds.clear();
         renderNixosCatalog();
         updateSelectionUI();
+      });
+    }
+    const switchNixosKind = (nextKind) => {
+      state.nixosCatalogKind = nextKind;
+      state.nixosCatalogPage = 1;
+      state.nixosCatalogCategory = "all";
+      state.nixosIncludeSystem = false;
+      if (elements.nixosIncludeSystemToggle) {
+        elements.nixosIncludeSystemToggle.checked = false;
+      }
+      if (elements.nixosFlagToggleLabel) {
+        elements.nixosFlagToggleLabel.textContent =
+          nextKind === "packages" ? "FOSS only" : "Include system services";
+      }
+      if (elements.nixosKindServicesBtn && elements.nixosKindPackagesBtn) {
+        elements.nixosKindServicesBtn.classList.toggle("active", nextKind === "services");
+        elements.nixosKindPackagesBtn.classList.toggle("active", nextKind === "packages");
+      }
+      fetchNixosCatalog();
+    };
+    if (elements.nixosKindServicesBtn) {
+      elements.nixosKindServicesBtn.addEventListener("click", () =>
+        switchNixosKind("services")
+      );
+    }
+    if (elements.nixosKindPackagesBtn) {
+      elements.nixosKindPackagesBtn.addEventListener("click", () =>
+        switchNixosKind("packages")
+      );
+    }
+    if (elements.nixosSyncCatalogBtn) {
+      elements.nixosSyncCatalogBtn.addEventListener("click", async () => {
+        elements.nixosSyncCatalogBtn.disabled = true;
+        elements.nixosSyncCatalogBtn.textContent = "Syncing...";
+        try {
+          const res = await fetch("/api/nixos/catalog/sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ include_packages: true }),
+          });
+          if (res.ok) {
+            state.nixosCatalogPage = 1;
+            await fetchNixosCatalog();
+          }
+        } finally {
+          elements.nixosSyncCatalogBtn.disabled = false;
+          elements.nixosSyncCatalogBtn.textContent = "🔄 Sync Upstream";
+        }
       });
     }
 

@@ -531,14 +531,14 @@ document.addEventListener('DOMContentLoaded', () => {
                         const nowFormatted = new Date().toLocaleString('nl-NL');
                         const label = document.getElementById('comp-tested-date-label');
                         if (label) label.textContent = nowFormatted;
-                        showAlert(`Component '${componentId}' succesvol gemarkeerd als getest (${testStatus})!`, "success");
+                        showAlert(`Component '${componentId}' succesvol gemarkeerd als geverifieerd (${testStatus})!`, "success");
                         refreshSyncStatusBadge();
                     } else {
-                        showAlert(`Fout bij markeren van component '${componentId}' als getest.`, "danger");
+                        showAlert(`Fout bij markeren van component '${componentId}' als geverifieerd.`, "danger");
                     }
                 } catch (err) {
-                    console.error("Error marking component as tested:", err);
-                    showAlert("Fout bij markeren als getest: " + err.message, "danger");
+                    console.error("Error marking component as verified:", err);
+                    showAlert("Fout bij markeren als geverifieerd: " + err.message, "danger");
                 }
             };
         }
@@ -3235,26 +3235,26 @@ document.addEventListener('DOMContentLoaded', () => {
                         </div>
                     </div>
                     <div class="col-md-3 col-6 mb-3">
-                        <div class="p-3 border rounded bg-glass shadow-sm stat-filter-card" data-filter="tested" style="cursor: pointer;" title="Click to view tested components">
+                        <div class="p-3 border rounded bg-glass shadow-sm stat-filter-card" data-filter="tested" style="cursor: pointer;" title="Click to view curated &amp; verified components">
                             <div class="fs-3 fw-bold text-success">${testedCount}</div>
-                            <div class="text-muted small">Tested &amp; Verified</div>
+                            <div class="text-muted small">Curated &amp; Verified</div>
                         </div>
                     </div>
                     <div class="col-md-3 col-6 mb-3">
-                        <div class="p-3 border rounded bg-glass shadow-sm stat-filter-card" data-filter="in_progress" style="cursor: pointer;" title="Click to view components in progress">
+                        <div class="p-3 border rounded bg-glass shadow-sm stat-filter-card" data-filter="in_progress" style="cursor: pointer;" title="Click to view components in verification">
                             <div class="fs-3 fw-bold text-warning">${inProgressCount}</div>
-                            <div class="text-muted small">In Testing / Progress</div>
+                            <div class="text-muted small">In Verification</div>
                         </div>
                     </div>
                     <div class="col-md-3 col-6 mb-3">
-                        <div class="p-3 border rounded bg-glass shadow-sm stat-filter-card" data-filter="untested" style="cursor: pointer;" title="Click to view untested components">
+                        <div class="p-3 border rounded bg-glass shadow-sm stat-filter-card" data-filter="untested" style="cursor: pointer;" title="Click to view components pending verification">
                             <div class="fs-3 fw-bold text-danger">${untestedCount}</div>
-                            <div class="text-muted small">Untested / Pending</div>
+                            <div class="text-muted small">Pending Verification</div>
                         </div>
                     </div>
                 </div>
 
-                <h6 class="fw-bold mb-2"><i class="bi bi-shield-check me-1 text-success"></i> Test Coverage Progress (${testedPercent}%)</h6>
+                <h6 class="fw-bold mb-2"><i class="bi bi-shield-check me-1 text-success"></i> Curated &amp; Verified Progress (${testedPercent}%)</h6>
                 <div class="progress mb-3" style="height: 20px;">
                     <div class="progress-bar bg-success" role="progressbar" style="width: ${testedPercent}%" aria-valuenow="${testedPercent}" aria-valuemin="0" aria-valuemax="100">
                         ${testedPercent}%
@@ -3345,19 +3345,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (filterType === 'tested') {
                     filtered = components.filter(c => (c.test_status || '').toLowerCase() === 'tested');
-                    titleText = `<i class="bi bi-check-circle-fill me-1 text-success"></i> Tested &amp; Verified Components (${filtered.length})`;
+                    titleText = `<i class="bi bi-check-circle-fill me-1 text-success"></i> Curated &amp; Verified Components (${filtered.length})`;
                 } else if (filterType === 'in_progress') {
                     filtered = components.filter(c => {
                         const st = (c.test_status || '').toLowerCase();
                         return st === 'in_progress' || st === 'beta' || st === 'testing';
                     });
-                    titleText = `<i class="bi bi-hourglass-split me-1 text-warning"></i> In Testing / Progress Components (${filtered.length})`;
+                    titleText = `<i class="bi bi-hourglass-split me-1 text-warning"></i> In Verification Components (${filtered.length})`;
                 } else if (filterType === 'untested') {
                     filtered = components.filter(c => {
                         const st = (c.test_status || '').toLowerCase();
                         return st === 'untested' || !st;
                     });
-                    titleText = `<i class="bi bi-exclamation-circle-fill me-1 text-danger"></i> Untested / Pending Components (${filtered.length})`;
+                    titleText = `<i class="bi bi-exclamation-circle-fill me-1 text-danger"></i> Pending Verification Components (${filtered.length})`;
                 } else if (filterType === 'missing_desc') {
                     filtered = components.filter(c => !c.description || !c.description.trim());
                     titleText = `<i class="bi bi-file-earmark-text-fill me-1 text-warning"></i> Components Missing Description (${filtered.length})`;
@@ -3385,14 +3385,14 @@ document.addEventListener('DOMContentLoaded', () => {
                         item.className = 'list-group-item d-flex justify-content-between align-items-center py-2';
                         const st = (comp.test_status || 'untested').toLowerCase();
                         const statusClass = st === 'tested' ? 'bg-success' : (st === 'beta' || st === 'in_progress' ? 'bg-warning text-dark' : 'bg-danger');
-                        const testedDate = comp.last_tested ? new Date(comp.last_tested).toLocaleDateString('nl-NL') : 'Nog niet getest';
+                        const testedDate = comp.last_tested ? new Date(comp.last_tested).toLocaleDateString('nl-NL') : 'Nog niet geverifieerd';
 
                         item.innerHTML = `
                             <div>
                                 <span class="fw-bold text-light">${comp.name || comp.id}</span>
                                 <small class="text-muted ms-2">(${comp.group || 'general'})</small>
-                                <span class="badge ${statusClass} ms-2" style="font-size: 0.75rem;">${comp.test_status || 'untested'}</span>
-                                <small class="text-muted ms-2"><i class="bi bi-patch-check me-1"></i>Getest: ${testedDate}</small>
+                                <span class="badge ${statusClass} ms-2" style="font-size: 0.75rem;">${st === 'tested' ? 'curated & verified' : (comp.test_status || 'pending')}</span>
+                                <small class="text-muted ms-2"><i class="bi bi-patch-check me-1"></i>Geverifieerd: ${testedDate}</small>
                             </div>
                             <button class="btn btn-sm btn-outline-primary navigate-comp-btn" data-comp-id="${comp.id}">
                                 Open <i class="bi bi-arrow-right-short"></i>

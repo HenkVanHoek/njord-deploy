@@ -1373,12 +1373,15 @@ def create_app() -> Flask:
 
     @app.route("/api/nixos/catalog", methods=["GET"])
     def get_nixos_catalog() -> Response:
-        """Returns searchable, paginated NixOS options.json service modules."""
+        """Returns searchable, paginated NixOS options or Nixpkgs packages."""
         from drivers import NixOSCatalog
 
+        kind = request.args.get("kind", "services").strip().lower()
         query = request.args.get("q", "").strip()
         category = request.args.get("category", "all").strip()
         include_system = request.args.get("include_system", "false").lower() == "true"
+        include_unfree = request.args.get("include_unfree", "true").lower() == "true"
+        include_broken = request.args.get("include_broken", "false").lower() == "true"
         try:
             page = int(request.args.get("page", "1"))
         except ValueError:
@@ -1387,6 +1390,20 @@ def create_app() -> Flask:
             page_size = int(request.args.get("page_size", "24"))
         except ValueError:
             page_size = 24
+
+        catalog = NixOSCatalog()
+        if kind == "packages":
+            payload = catalog.search_packages(
+                query=query,
+                category=category,
+                include_unfree=include_unfree,
+                include_broken=include_broken,
+                page=page,
+                page_size=page_size,
+            )
+            payload["kind"] = "packages"
+            payload["sync_status"] = catalog.get_sync_status()
+            return jsonify(payload)
 
         nix_results_file = project_root / "tests" / "proxmox_nixos_results.json"
         nix_results_map: Dict[str, Any] = {}
@@ -1399,7 +1416,6 @@ def create_app() -> Flask:
             except Exception:  # nosec B110
                 nix_results_map = {}
 
-        catalog = NixOSCatalog()
         payload = catalog.search(
             query=query,
             category=category,
@@ -1415,7 +1431,30 @@ def create_app() -> Flask:
                 if isinstance(entry, dict)
                 else "untested"
             )
+        payload["kind"] = "services"
+        payload["sync_status"] = catalog.get_sync_status()
         return jsonify(payload)
+
+    @app.route("/api/nixos/catalog/sync", methods=["POST"])
+    def sync_nixos_catalog() -> tuple[Response, int] | Response:
+        """Downloads upstream NixOS channel options.json & packages.json index."""
+        from drivers import sync_upstream_catalog
+
+        data = request.get_json(silent=True) or {}
+        if not isinstance(data, dict):
+            data = {}
+        channel = data.get("channel")
+        include_packages = bool(data.get("include_packages", True))
+        try:
+            summary = sync_upstream_catalog(
+                channel=str(channel) if channel else None,
+                include_packages=include_packages,
+            )
+            return jsonify({"status": "success", **summary}), 200
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        except Exception as exc:
+            return jsonify({"error": f"Catalog sync failed: {exc}"}), 500
 
     @app.route("/api/packages", methods=["GET"])
     def get_packages() -> Response:

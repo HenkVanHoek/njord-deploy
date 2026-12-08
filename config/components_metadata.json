@@ -346,7 +346,7 @@
                 "pi-hole"
             ],
             "depends_on": [],
-            "description": "AdGuard Home is a free and open-source network-wide software for blocking ads and tracking. It operates as a DNS server that re-routes tracking domains to a “black hole”, thus preventing your devices from connecting to those servers. It provides a web UI for configuration and monitoring. AdGuard Home is capable of running without root privileges, but for persistent volume access, the container is set to run as root (user: 0:0).",
+            "description": "AdGuard Home is a free and open-source network-wide software for blocking ads and tracking. It operates as a DNS server that re-routes tracking domains to a \u201cblack hole\u201d, thus preventing your devices from connecting to those servers. It provides a web UI for configuration and monitoring. AdGuard Home is capable of running without root privileges, but for persistent volume access, the container is set to run as root (user: 0:0).",
             "docker_service_name": "adguardhome",
             "first_run_info": {
                 "auth_type": "wizard",
@@ -531,6 +531,88 @@
                 "latest_upstream_version": "2.4.0",
                 "registry_type": "dockerhub",
                 "rss_feed": "https://github.com/caronc/apprise-api/releases.atom"
+            }
+        },
+        "arcane": {
+            "component_version": "latest",
+            "conflicts_with": [],
+            "depends_on": [],
+            "description": "Modern, open-source (BSD-3-Clause) self-hosted Docker management UI built with Go and SvelteKit. Manage containers, images, volumes, networks, Compose projects, scheduled updates, and remote agent environments.",
+            "docker_service_name": "arcane",
+            "first_run_info": {
+                "auth_type": "preconfigured",
+                "default_username": "arcane",
+                "doc_url": "https://getarcane.app",
+                "log_token_regex": null,
+                "onboarding_guide": "Open the Arcane web UI and sign in with username 'arcane' and your configured ARCANE_ADMIN_PASSWORD. Change the default admin password and ARCANE_ENCRYPTION_KEY before exposing the service on a network.",
+                "token_label": null
+            },
+            "group": "System Tools",
+            "has_configuration": true,
+            "has_traefik_support": false,
+            "has_ui": true,
+            "image_name": "getarcaneapp/manager",
+            "intent_questions": [],
+            "last_tested": "2026-12-08T12:34:58.181186+00:00",
+            "last_tested_version": "v3.2.1",
+            "last_updated": "2026-12-08T12:34:58.181190+00:00",
+            "name": "Arcane",
+            "package_id": null,
+            "podman_mode": "rootful",
+            "port": 3552,
+            "project_url": "https://getarcane.app/",
+            "protocol": "http",
+            "release_track": {
+                "lts_identifier": null,
+                "otap_role": "production",
+                "track": "standard"
+            },
+            "requires_root": true,
+            "resource_profile": {
+                "cpu": "low",
+                "ram": "low",
+                "recommended_cores": 1,
+                "recommended_ram_mb": 512,
+                "recommended_storage_gb": 5,
+                "storage_type": "persistent"
+            },
+            "staging": {
+                "candidate_version": null,
+                "entered_staging_at": null,
+                "grace_days": 14,
+                "status": "idle",
+                "test_result": "Passed Proxmox LXC DOCKER test (v3.2.1)"
+            },
+            "supported_matrix": {
+                "engines": [
+                    "docker",
+                    "podman"
+                ],
+                "modes": [
+                    "lxc",
+                    "vm"
+                ],
+                "notes": "Multi-arch (AMD64, ARM64, ARMv7, RISC-V). Uses Docker socket or rootful Podman socket (/run/podman/podman.sock with PUID=0/PGID=0)."
+            },
+            "tags": [
+                "docker",
+                "containers",
+                "compose",
+                "management",
+                "portainer-alternative",
+                "devops"
+            ],
+            "test_status": "tested",
+            "traefik_internal_port": 3552,
+            "ui_port_variable": "ARCANE_WEB_PORT",
+            "upstream": {
+                "deprecation_note": null,
+                "github_repo": "getarcaneapp/arcane",
+                "is_deprecated": false,
+                "last_upstream_check": null,
+                "latest_upstream_version": "3.2.1",
+                "registry_type": "dockerhub",
+                "rss_feed": "https://github.com/getarcaneapp/arcane/releases.atom"
             }
         },
         "audiobookshelf": {
@@ -1471,6 +1553,88 @@
                 "latest_upstream_version": "1.5.0",
                 "registry_type": "dockerhub",
                 "rss_feed": "https://github.com/louislam/dockge/releases.atom"
+            }
+        },
+        "dockhand": {
+            "component_version": "latest",
+            "conflicts_with": [],
+            "depends_on": [],
+            "description": "Modern, lightweight self-hosted Docker management UI and Compose stack orchestrator (open-source BSL 1.1 alternative to Portainer) with real-time container monitoring, visual Compose editor, Git deployments, interactive shell/logs, vulnerability scanning, and built-in OIDC/SSO.",
+            "docker_service_name": "dockhand",
+            "first_run_info": {
+                "auth_type": "none",
+                "default_username": null,
+                "doc_url": "https://dockhand.pro/manual",
+                "log_token_regex": null,
+                "onboarding_guide": "Open the Dockhand web UI. Authentication is disabled on first launch - navigate to Settings > Authentication to create an admin account and enable local or OIDC/SSO login protection.",
+                "token_label": null
+            },
+            "group": "System Tools",
+            "has_configuration": true,
+            "has_traefik_support": false,
+            "has_ui": true,
+            "image_name": "fnsys/dockhand",
+            "intent_questions": [],
+            "last_tested": "2026-12-08T12:35:21.824914+00:00",
+            "last_tested_version": "latest",
+            "last_updated": "2026-12-08T12:35:21.824921+00:00",
+            "name": "Dockhand",
+            "package_id": null,
+            "podman_mode": "rootful",
+            "port": 8124,
+            "project_url": "https://dockhand.pro/",
+            "protocol": "http",
+            "release_track": {
+                "lts_identifier": null,
+                "otap_role": "production",
+                "track": "standard"
+            },
+            "requires_root": true,
+            "resource_profile": {
+                "cpu": "low",
+                "ram": "low",
+                "recommended_cores": 1,
+                "recommended_ram_mb": 512,
+                "recommended_storage_gb": 5,
+                "storage_type": "persistent"
+            },
+            "staging": {
+                "candidate_version": null,
+                "entered_staging_at": null,
+                "grace_days": 14,
+                "status": "idle",
+                "test_result": "Passed Proxmox LXC DOCKER test (latest)"
+            },
+            "supported_matrix": {
+                "engines": [
+                    "docker",
+                    "podman"
+                ],
+                "modes": [
+                    "lxc",
+                    "vm"
+                ],
+                "notes": "Multi-arch (AMD64 & ARM64). Mounts /var/run/docker.sock and requires rootful container engine access."
+            },
+            "tags": [
+                "docker",
+                "containers",
+                "compose",
+                "management",
+                "portainer-alternative",
+                "devops"
+            ],
+            "test_status": "tested",
+            "traefik_internal_port": 3000,
+            "ui_port_variable": "DOCKHAND_WEB_PORT",
+            "upstream": {
+                "deprecation_note": null,
+                "github_repo": "Finsys/dockhand",
+                "is_deprecated": false,
+                "last_upstream_check": null,
+                "latest_upstream_version": "1.0.60",
+                "registry_type": "dockerhub",
+                "rss_feed": "https://github.com/Finsys/dockhand/releases.atom"
             }
         },
         "docmost": {

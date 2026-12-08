@@ -1,49 +1,37 @@
 # src/drivers/nixos_catalog.py
-"""Searchable, paginated NixOS options.json catalog (search.nixos.org style)."""
+"""Searchable, paginated NixOS options.json & Nixpkgs catalog."""
 
 import json
 import math
 import os
 import re
+import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from drivers.nixos_schema import DEFAULT_OPTIONS_SUBSET_PATH
+from drivers.nixos_upstream_sync import (
+    CATEGORY_RULES,
+    SECRET_OPTION_RE,
+    SYSTEM_SERVICE_IDS,
+    extract_option_default,
+    extract_option_description,
+    infer_service_category,
+    resolve_catalog_db_path,
+)
 
-SYSTEM_SERVICE_IDS = {
-    "avahi",
-    "dbus",
-    "desktopManager",
-    "displayManager",
-    "journald",
-    "libinput",
-    "logind",
-    "openssh",
-    "pipewire",
-    "printing",
-    "pulseaudio",
-    "thermald",
-    "timesyncd",
-    "udev",
-    "xserver",
-}
-
-CATEGORY_RULES: List[tuple[str, tuple[str, ...]]] = [
-    ("Web & Proxy", ("web-servers", "caddy", "nginx", "traefik", "haproxy")),
-    ("Monitoring", ("monitoring", "grafana", "prometheus", "uptime-kuma", "netdata")),
-    ("Security & DNS", ("security", "vaultwarden", "adguard", "dns", "wireguard")),
-    ("Databases", ("databases", "postgresql", "mysql", "mariadb", "redis")),
-    ("Media", ("multimedia", "jellyfin", "navidrome", "immich", "plex")),
-    ("Dev & Git", ("forgejo", "gitea", "gitlab", "woodpecker", "ci")),
-    ("Home & IoT", ("home-automation", "home-assistant", "mosquitto", "zigbee")),
-    ("Productivity", ("web-apps", "nextcloud", "paperless", "syncthing")),
+__all__ = [
+    "CATEGORY_RULES",
+    "NixOSCatalog",
+    "NixOSOption",
+    "NixOSPackage",
+    "NixOSServiceModule",
+    "SECRET_OPTION_RE",
+    "SYSTEM_SERVICE_IDS",
 ]
 
-SECRET_OPTION_RE = re.compile(
-    r"(passwordFile|tokenFile|secretFile|environmentFile|environmentFiles|keyFile)$",
-    re.IGNORECASE,
-)
+FTS_TOKEN_RE = re.compile(r"[A-Za-z0-9_]+")
 
 
 @dataclass(frozen=True)
@@ -80,9 +68,21 @@ class NixOSServiceModule:
     is_system: bool
     declarations: List[str] = field(default_factory=list)
     options: List[NixOSOption] = field(default_factory=list)
+    option_count_override: Optional[int] = None
+    secret_options_override: Optional[List[str]] = None
 
     def to_dict(self) -> Dict[str, Any]:
         """Serializes service module for API/UI consumption."""
+        option_count = (
+            self.option_count_override
+            if self.option_count_override is not None
+            else len(self.options)
+        )
+        secret_options = (
+            self.secret_options_override
+            if self.secret_options_override is not None
+            else [o.short_name for o in self.options if o.is_secret_file]
+        )
         return {
             "service_id": self.service_id,
             "option_prefix": self.option_prefix,
@@ -90,37 +90,88 @@ class NixOSServiceModule:
             "category": self.category,
             "is_system": self.is_system,
             "declarations": self.declarations,
-            "option_count": len(self.options),
-            "secret_options": [o.short_name for o in self.options if o.is_secret_file],
+            "option_count": option_count,
+            "secret_options": secret_options,
             "options": [o.to_dict() for o in self.options],
         }
 
 
-class NixOSCatalog:
-    """Parses NixOS options.json into searchable, categorized service modules."""
+@dataclass(frozen=True)
+class NixOSPackage:
+    """Represents a single Nixpkgs package for environment.systemPackages."""
 
-    def __init__(self, options_path: Optional[Path] = None):
+    attr_path: str
+    pname: str
+    version: str
+    description: str
+    homepage: str
+    license: str
+    broken: bool = False
+    unfree: bool = False
+    category: str = "CLI & Utilities"
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Serializes package metadata for API/UI consumption."""
+        return {
+            "attr_path": self.attr_path,
+            "pname": self.pname,
+            "version": self.version,
+            "description": self.description,
+            "homepage": self.homepage,
+            "license": self.license,
+            "broken": self.broken,
+            "unfree": self.unfree,
+            "category": self.category,
+            "component_id": f"nixpkg:{self.attr_path}",
+        }
+
+
+def _build_fts_query(raw_query: str) -> str:
+    """Builds safe FTS5 prefix-match query string from user search input."""
+    tokens = FTS_TOKEN_RE.findall(raw_query.strip())
+    if not tokens:
+        return ""
+    return " ".join(f'"{tok}"*' for tok in tokens)
+
+
+class NixOSCatalog:
+    """Queries NixOS options.json modules and synced Nixpkgs SQLite catalogs."""
+
+    def __init__(
+        self,
+        options_path: Optional[Path] = None,
+        db_path: Optional[Path] = None,
+    ):
         env_path = os.environ.get("NJORD_NIXOS_OPTIONS_PATH", "").strip()
+        self.db_path = resolve_catalog_db_path(db_path)
+        self._use_sqlite = False
+        self._modules: Dict[str, NixOSServiceModule] = {}
+
         if options_path is not None:
             self.options_path = Path(options_path)
+            self._modules = self._load_modules()
         elif env_path:
             self.options_path = Path(env_path)
+            self._modules = self._load_modules()
+        elif self.db_path.exists():
+            self.options_path = self.db_path
+            self._use_sqlite = True
         else:
             self.options_path = DEFAULT_OPTIONS_SUBSET_PATH
-        self._modules: Dict[str, NixOSServiceModule] = self._load_modules()
+            self._modules = self._load_modules()
 
     @staticmethod
     def _infer_category(
         service_id: str, declarations: List[str], description: str, is_system: bool
     ) -> str:
         """Infers recognizable category from NixOS module declarations and name."""
-        if is_system:
-            return "System"
-        haystack = " ".join([service_id, *declarations, description]).lower()
-        for cat_name, keywords in CATEGORY_RULES:
-            if any(kw in haystack for kw in keywords):
-                return cat_name
-        return "Other"
+        return infer_service_category(service_id, declarations, description, is_system)
+
+    def _connect_db(self) -> sqlite3.Connection:
+        """Opens a read-only style SQLite connection with Row factory."""
+        conn = sqlite3.connect(str(self.db_path))
+        conn.row_factory = sqlite3.Row
+        return conn
 
     def _load_modules(self) -> Dict[str, NixOSServiceModule]:
         """Loads and groups services.<name>.* options from options.json."""
@@ -133,7 +184,7 @@ class NixOSCatalog:
         if not isinstance(raw, dict):
             raise ValueError("NixOS options.json must be a JSON object.")
 
-        grouped: Dict[str, List[tuple[str, Dict[str, Any]]]] = {}
+        grouped: Dict[str, List[Tuple[str, Dict[str, Any]]]] = {}
         for opt_key, opt_meta in raw.items():
             if not isinstance(opt_key, str) or not opt_key.startswith("services."):
                 continue
@@ -151,7 +202,7 @@ class NixOSCatalog:
         modules: Dict[str, NixOSServiceModule] = {}
         for svc_id, entries in sorted(grouped.items()):
             enable_entry = next(
-                (meta for key, meta in entries if meta["_short"] == "enable"),
+                (meta for _, meta in entries if meta["_short"] == "enable"),
                 None,
             )
             if enable_entry is None:
@@ -163,7 +214,7 @@ class NixOSCatalog:
                 if isinstance(declarations_raw, list)
                 else []
             )
-            description = str(enable_entry.get("description") or "").strip()
+            description = extract_option_description(enable_entry.get("description"))
             is_system = svc_id in SYSTEM_SERVICE_IDS or any(
                 marker in decl
                 for decl in declarations
@@ -181,8 +232,10 @@ class NixOSCatalog:
                         name=opt_key,
                         short_name=short_name,
                         option_type=str(opt_meta.get("type") or "unspecified"),
-                        default=opt_meta.get("default"),
-                        description=str(opt_meta.get("description") or "").strip(),
+                        default=extract_option_default(opt_meta.get("default")),
+                        description=extract_option_description(
+                            opt_meta.get("description")
+                        ),
                         is_secret_file=bool(SECRET_OPTION_RE.search(short_name)),
                     )
                 )
@@ -198,9 +251,169 @@ class NixOSCatalog:
             )
         return modules
 
+    def get_sync_status(self) -> Dict[str, Any]:
+        """Returns upstream sync metadata and indexed counts."""
+        if not self._use_sqlite:
+            return {
+                "synced": False,
+                "channel": "subset",
+                "synced_at": "",
+                "options_count": 0,
+                "service_modules_count": len(self._modules),
+                "packages_count": 0,
+                "source": str(self.options_path.name),
+                "db_path": str(self.db_path),
+            }
+        conn = self._connect_db()
+        try:
+            meta = {
+                row["key"]: row["value"]
+                for row in conn.execute("SELECT key, value FROM catalog_meta")
+            }
+        finally:
+            conn.close()
+        return {
+            "synced": True,
+            "channel": meta.get("channel", "nixos"),
+            "synced_at": meta.get("synced_at", ""),
+            "options_count": int(meta.get("options_count", "0")),
+            "service_modules_count": int(meta.get("service_modules_count", "0")),
+            "packages_count": int(meta.get("packages_count", "0")),
+            "source": meta.get("source", self.db_path.name),
+            "db_path": str(self.db_path),
+        }
+
     def get_service(self, service_id: str) -> Optional[NixOSServiceModule]:
-        """Returns a NixOS service module by ID if present in options.json."""
-        return self._modules.get(service_id)
+        """Returns a NixOS service module by ID if present in options catalog."""
+        if not self._use_sqlite:
+            return self._modules.get(service_id)
+        conn = self._connect_db()
+        try:
+            row = conn.execute(
+                "SELECT * FROM service_modules WHERE service_id = ?", (service_id,)
+            ).fetchone()
+            if row is None:
+                return None
+            opt_rows = conn.execute(
+                "SELECT * FROM options WHERE service_id = ? ORDER BY name",
+                (service_id,),
+            ).fetchall()
+        finally:
+            conn.close()
+
+        options_list = [
+            NixOSOption(
+                name=opt["name"],
+                short_name=opt["short_name"],
+                option_type=opt["option_type"],
+                default=json.loads(opt["default_json"]),
+                description=opt["description"],
+                is_secret_file=bool(opt["is_secret_file"]),
+            )
+            for opt in opt_rows
+        ]
+        return NixOSServiceModule(
+            service_id=row["service_id"],
+            option_prefix=row["option_prefix"],
+            description=row["description"],
+            category=row["category"],
+            is_system=bool(row["is_system"]),
+            declarations=json.loads(row["declarations_json"]),
+            options=options_list,
+        )
+
+    def _search_sqlite_services(
+        self,
+        query: str,
+        category: str,
+        include_system: bool,
+        page: int,
+        page_size: int,
+    ) -> Dict[str, Any]:
+        """Queries synced SQLite service_modules with facets and pagination."""
+        q = query.strip().lower()
+        cat_norm = category.strip().lower() or "all"
+        like_q = f"%{q}%"
+        inc_sys_int = 1 if include_system else 0
+
+        conn = self._connect_db()
+        try:
+            source_row = conn.execute(
+                "SELECT value FROM catalog_meta WHERE key = 'source'"
+            ).fetchone()
+            source = source_row["value"] if source_row else self.db_path.name
+
+            cat_rows = conn.execute(
+                "SELECT category, COUNT(*) AS cnt FROM service_modules "
+                "WHERE (? = 1 OR is_system = 0) "
+                "AND (? = '' OR LOWER(service_id) LIKE ? "
+                "OR LOWER(option_prefix) LIKE ? OR LOWER(description) LIKE ?) "
+                "GROUP BY category ORDER BY category",
+                (inc_sys_int, q, like_q, like_q, like_q),
+            ).fetchall()
+            categories = {row["category"]: row["cnt"] for row in cat_rows}
+
+            total_row = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM service_modules "
+                "WHERE (? = 1 OR is_system = 0) "
+                "AND (? = '' OR LOWER(service_id) LIKE ? "
+                "OR LOWER(option_prefix) LIKE ? OR LOWER(description) LIKE ?) "
+                "AND (? = 'all' OR LOWER(category) = ?)",
+                (inc_sys_int, q, like_q, like_q, like_q, cat_norm, cat_norm),
+            ).fetchone()
+            total = int(total_row["cnt"])
+            safe_size = max(1, min(page_size, 100))
+            total_pages = max(1, math.ceil(total / safe_size))
+            safe_page = max(1, min(page, total_pages))
+            offset = (safe_page - 1) * safe_size
+
+            rows = conn.execute(
+                "SELECT * FROM service_modules "
+                "WHERE (? = 1 OR is_system = 0) "
+                "AND (? = '' OR LOWER(service_id) LIKE ? "
+                "OR LOWER(option_prefix) LIKE ? OR LOWER(description) LIKE ?) "
+                "AND (? = 'all' OR LOWER(category) = ?) "
+                "ORDER BY CASE WHEN LOWER(service_id) = ? THEN 0 ELSE 1 END, "
+                "service_id LIMIT ? OFFSET ?",
+                (
+                    inc_sys_int,
+                    q,
+                    like_q,
+                    like_q,
+                    like_q,
+                    cat_norm,
+                    cat_norm,
+                    q,
+                    safe_size,
+                    offset,
+                ),
+            ).fetchall()
+        finally:
+            conn.close()
+
+        items = [
+            NixOSServiceModule(
+                service_id=row["service_id"],
+                option_prefix=row["option_prefix"],
+                description=row["description"],
+                category=row["category"],
+                is_system=bool(row["is_system"]),
+                declarations=json.loads(row["declarations_json"]),
+                options=[],
+                option_count_override=int(row["option_count"]),
+                secret_options_override=json.loads(row["secret_options_json"]),
+            ).to_dict()
+            for row in rows
+        ]
+        return {
+            "items": items,
+            "total": total,
+            "page": safe_page,
+            "page_size": safe_size,
+            "total_pages": total_pages,
+            "categories": categories,
+            "source": source,
+        }
 
     def search(
         self,
@@ -211,6 +424,15 @@ class NixOSCatalog:
         page_size: int = 24,
     ) -> Dict[str, Any]:
         """Searches, filters by category facet, and paginates NixOS modules."""
+        if self._use_sqlite:
+            return self._search_sqlite_services(
+                query=query,
+                category=category,
+                include_system=include_system,
+                page=page,
+                page_size=page_size,
+            )
+
         q = query.strip().lower()
         cat_norm = category.strip()
 
@@ -253,4 +475,180 @@ class NixOSCatalog:
             "total_pages": total_pages,
             "categories": dict(sorted(categories.items())),
             "source": str(self.options_path.name),
+        }
+
+    def get_package(self, attr_path: str) -> Optional[NixOSPackage]:
+        """Returns a Nixpkgs package record by attribute path if synced."""
+        if not self._use_sqlite:
+            return None
+        conn = self._connect_db()
+        try:
+            row = conn.execute(
+                "SELECT * FROM packages WHERE attr_path = ?", (attr_path,)
+            ).fetchone()
+        finally:
+            conn.close()
+        if row is None:
+            return None
+        return NixOSPackage(
+            attr_path=row["attr_path"],
+            pname=row["pname"],
+            version=row["version"],
+            description=row["description"],
+            homepage=row["homepage"],
+            license=row["license"],
+            broken=bool(row["broken"]),
+            unfree=bool(row["unfree"]),
+            category=row["category"],
+        )
+
+    def search_packages(
+        self,
+        query: str = "",
+        category: str = "all",
+        include_unfree: bool = True,
+        include_broken: bool = False,
+        page: int = 1,
+        page_size: int = 24,
+    ) -> Dict[str, Any]:
+        """Searches, filters, and paginates Nixpkgs packages (~130k+ packages)."""
+        safe_size = max(1, min(page_size, 100))
+        if not self._use_sqlite:
+            return {
+                "items": [],
+                "total": 0,
+                "page": 1,
+                "page_size": safe_size,
+                "total_pages": 1,
+                "categories": {},
+                "source": "not-synced",
+                "synced": False,
+            }
+
+        q = query.strip().lower()
+        fts_query = _build_fts_query(query)
+        cat_norm = category.strip().lower() or "all"
+        inc_broken = 1 if include_broken else 0
+        inc_unfree = 1 if include_unfree else 0
+
+        conn = self._connect_db()
+        try:
+            ch_row = conn.execute(
+                "SELECT value FROM catalog_meta WHERE key = 'channel'"
+            ).fetchone()
+            channel = ch_row["value"] if ch_row else "nixos"
+
+            if fts_query:
+                cat_rows = conn.execute(
+                    "SELECT p.category, COUNT(*) AS cnt "
+                    "FROM packages p "
+                    "JOIN packages_fts ON packages_fts.rowid = p.rowid "
+                    "WHERE packages_fts MATCH ? "
+                    "AND (? = 1 OR p.broken = 0) AND (? = 1 OR p.unfree = 0) "
+                    "GROUP BY p.category ORDER BY p.category",
+                    (fts_query, inc_broken, inc_unfree),
+                ).fetchall()
+                total_row = conn.execute(
+                    "SELECT COUNT(*) AS cnt FROM packages p "
+                    "JOIN packages_fts ON packages_fts.rowid = p.rowid "
+                    "WHERE packages_fts MATCH ? "
+                    "AND (? = 1 OR p.broken = 0) AND (? = 1 OR p.unfree = 0) "
+                    "AND (? = 'all' OR LOWER(p.category) = ?)",
+                    (fts_query, inc_broken, inc_unfree, cat_norm, cat_norm),
+                ).fetchone()
+                total = int(total_row["cnt"])
+                total_pages = max(1, math.ceil(total / safe_size))
+                safe_page = max(1, min(page, total_pages))
+                offset = (safe_page - 1) * safe_size
+                rows = conn.execute(
+                    "SELECT p.* FROM packages p "
+                    "JOIN packages_fts ON packages_fts.rowid = p.rowid "
+                    "WHERE packages_fts MATCH ? "
+                    "AND (? = 1 OR p.broken = 0) AND (? = 1 OR p.unfree = 0) "
+                    "AND (? = 'all' OR LOWER(p.category) = ?) "
+                    "ORDER BY CASE WHEN LOWER(p.attr_path) = ? THEN 0 "
+                    "WHEN LOWER(p.pname) = ? THEN 1 "
+                    "WHEN LOWER(p.attr_path) LIKE ? THEN 2 ELSE 3 END, "
+                    "LENGTH(p.attr_path), p.attr_path LIMIT ? OFFSET ?",
+                    (
+                        fts_query,
+                        inc_broken,
+                        inc_unfree,
+                        cat_norm,
+                        cat_norm,
+                        q,
+                        q,
+                        f"{q}%",
+                        safe_size,
+                        offset,
+                    ),
+                ).fetchall()
+            else:
+                like_q = f"%{q}%"
+                cat_rows = conn.execute(
+                    "SELECT p.category, COUNT(*) AS cnt FROM packages p "
+                    "WHERE (? = 1 OR p.broken = 0) AND (? = 1 OR p.unfree = 0) "
+                    "AND (? = '' OR LOWER(p.attr_path) LIKE ? "
+                    "OR LOWER(p.description) LIKE ?) "
+                    "GROUP BY p.category ORDER BY p.category",
+                    (inc_broken, inc_unfree, q, like_q, like_q),
+                ).fetchall()
+                total_row = conn.execute(
+                    "SELECT COUNT(*) AS cnt FROM packages p "
+                    "WHERE (? = 1 OR p.broken = 0) AND (? = 1 OR p.unfree = 0) "
+                    "AND (? = '' OR LOWER(p.attr_path) LIKE ? "
+                    "OR LOWER(p.description) LIKE ?) "
+                    "AND (? = 'all' OR LOWER(p.category) = ?)",
+                    (inc_broken, inc_unfree, q, like_q, like_q, cat_norm, cat_norm),
+                ).fetchone()
+                total = int(total_row["cnt"])
+                total_pages = max(1, math.ceil(total / safe_size))
+                safe_page = max(1, min(page, total_pages))
+                offset = (safe_page - 1) * safe_size
+                rows = conn.execute(
+                    "SELECT p.* FROM packages p "
+                    "WHERE (? = 1 OR p.broken = 0) AND (? = 1 OR p.unfree = 0) "
+                    "AND (? = '' OR LOWER(p.attr_path) LIKE ? "
+                    "OR LOWER(p.description) LIKE ?) "
+                    "AND (? = 'all' OR LOWER(p.category) = ?) "
+                    "ORDER BY p.attr_path LIMIT ? OFFSET ?",
+                    (
+                        inc_broken,
+                        inc_unfree,
+                        q,
+                        like_q,
+                        like_q,
+                        cat_norm,
+                        cat_norm,
+                        safe_size,
+                        offset,
+                    ),
+                ).fetchall()
+            categories = {row["category"]: row["cnt"] for row in cat_rows}
+        finally:
+            conn.close()
+
+        items = [
+            NixOSPackage(
+                attr_path=row["attr_path"],
+                pname=row["pname"],
+                version=row["version"],
+                description=row["description"],
+                homepage=row["homepage"],
+                license=row["license"],
+                broken=bool(row["broken"]),
+                unfree=bool(row["unfree"]),
+                category=row["category"],
+            ).to_dict()
+            for row in rows
+        ]
+        return {
+            "items": items,
+            "total": total,
+            "page": safe_page,
+            "page_size": safe_size,
+            "total_pages": total_pages,
+            "categories": categories,
+            "source": f"{channel}/packages.json",
+            "synced": True,
         }

@@ -119,13 +119,13 @@ def send_signal_alert(message: str) -> bool:
 
 def get_python_env() -> Dict[str, str]:
     env = os.environ.copy()
-    site_dirs = list((PROJECT_ROOT / ".venv" / "lib").glob("python*/site-packages"))
-    venv_site = str(site_dirs[0]) if site_dirs else ""
-    src_dir = str(PROJECT_ROOT / "src")
-    scripts_dir = str(PROJECT_ROOT / "scripts")
-    parts = [p for p in [venv_site, src_dir, scripts_dir, str(PROJECT_ROOT)] if p]
-    current_pp = env.get("PYTHONPATH", "")
-    env["PYTHONPATH"] = ":".join(parts + ([current_pp] if current_pp else []))
+    venv_bin = PROJECT_ROOT / ".venv" / "bin"
+    if venv_bin.exists():
+        current_path = env.get("PATH", "")
+        env["PATH"] = f"{venv_bin}:{current_path}" if current_path else str(venv_bin)
+    # Do not leak njord-deploy's src/ onto PYTHONPATH for external repo hooks
+    # (e.g. njord-deploy-site pre-push pytest importing its own src.site_app).
+    env.pop("PYTHONPATH", None)
     return env
 
 

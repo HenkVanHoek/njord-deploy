@@ -121,8 +121,36 @@ def test_schema_validates_gc_and_store_optimise_with_mkdefault():
       nix.gc.dates = lib.mkDefault "weekly";
       nix.gc.options = lib.mkDefault "--delete-older-than 14d";
       nix.settings.auto-optimise-store = lib.mkDefault true;
+      environment.systemPackages = [ pkgs.ripgrep ];
     }
     """
     is_valid, invalid = validator.validate_nix_config(gc_nix)
     assert is_valid is True
     assert invalid == []
+
+
+def test_schema_merges_sqlite_synced_options(tmp_path: Path):
+    from drivers.nixos_upstream_sync import build_catalog_db
+
+    db_path = tmp_path / "schema_catalog.db"
+    build_catalog_db(
+        options_data={
+            "services.mastodon.enable": {"type": "boolean"},
+            "services.caddy.enable": {"type": "boolean"},
+        },
+        packages_data=None,
+        db_path=db_path,
+        channel="nixos-25.11",
+    )
+    validator = NixSchemaValidator(db_path=db_path)
+    assert validator.validate_option_path("services.mastodon.enable") is True
+    assert validator.validate_option_path("services.mastodon.bogus") is False
+
+
+def test_schema_env_override_skips_sqlite_merge(tmp_path: Path, monkeypatch):
+    custom = tmp_path / "env_opts.json"
+    custom.write_text(json.dumps({"services.envapp.enable": {"type": "boolean"}}))
+    monkeypatch.setenv("NJORD_NIXOS_OPTIONS_PATH", str(custom))
+    validator = NixSchemaValidator()
+    assert validator.validate_option_path("services.envapp.enable") is True
+    assert validator.validate_option_path("services.caddy.enable") is False

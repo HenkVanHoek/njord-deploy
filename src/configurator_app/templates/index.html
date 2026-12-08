@@ -341,149 +341,232 @@
                     </div>
                 </div>
 
-                <div class="card bg-light mx-auto mb-4 text-start" style="max-width: 500px;" id="discovery-methods-card">
+                <div class="card bg-light mx-auto mb-4 text-start" style="max-width: 560px;" id="discovery-methods-card">
                     <div class="card-body">
-                        <div class="form-check mb-3">
-                            <input class="form-check-input" type="radio" name="scanMethod" id="autoDetectRadio" checked>
-                            <label class="form-check-label fw-bold" for="autoDetectRadio">
-                                {{ _('wizard_method_auto') }}
-                            </label>
-                            <div class="form-text mt-0">{{ _('wizard_method_auto_desc') }}</div>
-                        </div>
-                        <div class="form-check mb-3">
-                            <input class="form-check-input" type="radio" name="scanMethod" id="manualScanRadio">
-                            <label class="form-check-label fw-bold" for="manualScanRadio">
-                                {{ _('wizard_method_manual') }}
-                            </label>
-                            <div class="form-text mt-0 mb-2">{{ _('wizard_method_manual_desc') }}</div>
-                            <input type="text" class="form-control" id="manualSubnetInput" placeholder="e.g. 192.168.1.0/24" aria-label="Manual Subnet IP" disabled>
-                        </div>
-                        <div class="form-check mb-3">
-                            <input class="form-check-input" type="radio" name="scanMethod" id="method_direct_ip" value="direct_ip">
-                            <label class="form-check-label fw-bold" for="method_direct_ip">
-                                {{ _('wizard_method_direct') }}
-                            </label>
-                            <div class="form-text mt-0 mb-2">{{ _('wizard_method_direct_desc') }}</div>
-                            <div class="mt-2 d-none" id="direct_ip_input_container">
-                                <input type="text" class="form-control" name="direct_target_ip" id="direct_target_ip" placeholder="e.g., 100.121.216.150 or b8:27:eb:01:02:03" aria-label="Direct Target IP">
-                            </div>
-                        </div>
-                        <div class="form-check mb-3">
-                            <input class="form-check-input" type="radio" name="scanMethod" id="method_tailscale" value="tailscale" disabled>
-                            <label class="form-check-label fw-bold" for="method_tailscale">
-                                <i class="fa-solid fa-network-wired me-1"></i> {{ _('wizard_method_tailscale') }}
-                                <span class="badge bg-secondary ms-2" id="tailscale-status-badge"><i class="fa-solid fa-circle-notch fa-spin me-1"></i>Checking...</span>
-                            </label>
-                            <div class="form-text mt-0 mb-2">{{ _('wizard_method_tailscale_desc') }}</div>
-                        </div>
-                        <div class="form-check text-start">
-                            <input class="form-check-input" type="radio" name="scanMethod" id="method_proxmox_lxc" value="proxmox_lxc">
-                            <label class="form-check-label fw-bold" for="method_proxmox_lxc">
-                                {{ _('wizard_method_proxmox_lxc') }}
-                            </label>
-                            <div class="form-text mt-0 mb-2">{{ _('wizard_method_proxmox_lxc_desc') }}</div>
-                            <div class="mt-2 d-none" id="proxmox_lxc_input_container">
-                                <div class="alert alert-warning py-2 px-3 small d-none proxmox-unconfigured-alert mb-2">
-                                    <i class="fa-solid fa-triangle-exclamation me-1"></i>
-                                    <span>Proxmox VE is not connected yet.</span>
-                                    <button type="button" class="btn btn-sm btn-link p-0 ms-1 fw-bold text-decoration-none open-proxmox-settings-btn">
-                                        <i class="fa-solid fa-gear me-1"></i>Configure Connection
-                                    </button>
+                        <ul class="nav nav-pills nav-fill mb-3 gap-1" id="discovery-method-tabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active py-2 small fw-semibold" id="tab-discovery-network" data-bs-toggle="pill" data-bs-target="#pane-discovery-network" type="button" role="tab" aria-controls="pane-discovery-network" aria-selected="true">
+                                    <i class="fa-solid fa-wifi me-1"></i> {{ _('wizard_tab_network') }}
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link py-2 small fw-semibold" id="tab-discovery-proxmox-new" data-bs-toggle="pill" data-bs-target="#pane-discovery-proxmox-new" type="button" role="tab" aria-controls="pane-discovery-proxmox-new" aria-selected="false">
+                                    <i class="fa-solid fa-cloud-plus me-1"></i> {{ _('wizard_tab_proxmox_new') }}
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link py-2 small fw-semibold" id="tab-discovery-proxmox-existing" data-bs-toggle="pill" data-bs-target="#pane-discovery-proxmox-existing" type="button" role="tab" aria-controls="pane-discovery-proxmox-existing" aria-selected="false">
+                                    <i class="fa-solid fa-server me-1"></i> {{ _('wizard_tab_proxmox_existing') }}
+                                </button>
+                            </li>
+                        </ul>
+
+                        <div class="tab-content" id="discovery-method-tab-content">
+                            <div class="tab-pane fade show active" id="pane-discovery-network" role="tabpanel" aria-labelledby="tab-discovery-network">
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="radio" name="scanMethod" id="autoDetectRadio" checked>
+                                    <label class="form-check-label fw-bold" for="autoDetectRadio">
+                                        {{ _('wizard_method_auto') }}
+                                    </label>
+                                    <div class="form-text mt-0">{{ _('wizard_method_auto_desc') }}</div>
                                 </div>
-                                <div class="row g-2">
-                                    <div class="col-sm-12">
-                                        <label for="lxc_hostname" class="form-label small mb-1">Container Name (Hostname)</label>
-                                        <input type="text" class="form-control form-control-sm" id="lxc_hostname" placeholder="e.g. JitsiMeet, AdGuardHome" value="">
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="radio" name="scanMethod" id="manualScanRadio">
+                                    <label class="form-check-label fw-bold" for="manualScanRadio">
+                                        {{ _('wizard_method_manual') }}
+                                    </label>
+                                    <div class="form-text mt-0 mb-2">{{ _('wizard_method_manual_desc') }}</div>
+                                    <input type="text" class="form-control" id="manualSubnetInput" placeholder="e.g. 192.168.1.0/24" aria-label="Manual Subnet IP" disabled>
+                                </div>
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="radio" name="scanMethod" id="method_direct_ip" value="direct_ip">
+                                    <label class="form-check-label fw-bold" for="method_direct_ip">
+                                        {{ _('wizard_method_direct') }}
+                                    </label>
+                                    <div class="form-text mt-0 mb-2">{{ _('wizard_method_direct_desc') }}</div>
+                                    <div class="mt-2 d-none" id="direct_ip_input_container">
+                                        <input type="text" class="form-control" name="direct_target_ip" id="direct_target_ip" placeholder="e.g., 100.121.216.150 or b8:27:eb:01:02:03" aria-label="Direct Target IP">
                                     </div>
-                                    <div class="col-sm-6">
-                                        <label for="lxc_cores" class="form-label small mb-1">CPU Cores</label>
-                                        <input type="number" class="form-control form-control-sm" id="lxc_cores" value="2" min="1">
-                                    </div>
-                                    <div class="col-sm-6">
-                                        <label for="lxc_memory" class="form-label small mb-1">RAM (MB)</label>
-                                        <input type="number" class="form-control form-control-sm" id="lxc_memory" value="4096" min="512">
-                                    </div>
-                                    <div class="col-sm-6">
-                                        <label for="lxc_storage_size" class="form-label small mb-1">Storage (GB)</label>
-                                        <input type="number" class="form-control form-control-sm" id="lxc_storage_size" value="20" min="5">
-                                    </div>
-                                    <div class="col-sm-6">
-                                        <label for="lxc_storage_name" class="form-label small mb-1">Storage Pool</label>
-                                        <input type="text" class="form-control form-control-sm" id="lxc_storage_name" value="local-lvm">
-                                    </div>
+                                </div>
+                                <div class="form-check mb-1">
+                                    <input class="form-check-input" type="radio" name="scanMethod" id="method_tailscale" value="tailscale" disabled>
+                                    <label class="form-check-label fw-bold" for="method_tailscale">
+                                        <i class="fa-solid fa-network-wired me-1"></i> {{ _('wizard_method_tailscale') }}
+                                        <span class="badge bg-secondary ms-2" id="tailscale-status-badge"><i class="fa-solid fa-circle-notch fa-spin me-1"></i>Checking...</span>
+                                    </label>
+                                    <div class="form-text mt-0 mb-0">{{ _('wizard_method_tailscale_desc') }}</div>
                                 </div>
                             </div>
-                        </div>
-                        <div class="form-check text-start mb-3">
-                            <input class="form-check-input" type="radio" name="scanMethod" id="method_proxmox_vm" value="proxmox_vm">
-                            <label class="form-check-label fw-bold" for="method_proxmox_vm">
-                                {{ _('wizard_method_proxmox_vm') }}
-                            </label>
-                            <div class="form-text mt-0 mb-2">{{ _('wizard_method_proxmox_vm_desc') }}</div>
-                            <div class="mt-2 d-none" id="proxmox_vm_input_container">
-                                <div class="alert alert-warning py-2 px-3 small d-none proxmox-unconfigured-alert mb-2">
-                                    <i class="fa-solid fa-triangle-exclamation me-1"></i>
-                                    <span>Proxmox VE is not connected yet.</span>
-                                    <button type="button" class="btn btn-sm btn-link p-0 ms-1 fw-bold text-decoration-none open-proxmox-settings-btn">
-                                        <i class="fa-solid fa-gear me-1"></i>Configure Connection
-                                    </button>
-                                </div>
-                                <div class="row g-2">
-                                    <div class="col-sm-6">
-                                        <label for="vm_hostname" class="form-label small mb-1">VM Name (Hostname)</label>
-                                        <input type="text" class="form-control form-control-sm" id="vm_hostname" placeholder="e.g. DebianVM, PiSelfhost" value="">
-                                    </div>
-                                    <div class="col-sm-6">
-                                        <label for="vm_template_select" class="form-label small mb-1">Source VM Template</label>
-                                        <div class="input-group input-group-sm">
-                                            <select class="form-select form-select-sm" id="vm_template_select">
-                                                <option value="">-- Load Templates --</option>
-                                            </select>
-                                            <input type="number" class="form-control form-control-sm" id="vm_template_manual" placeholder="VMID" style="max-width: 80px;">
+
+                            <div class="tab-pane fade" id="pane-discovery-proxmox-new" role="tabpanel" aria-labelledby="tab-discovery-proxmox-new">
+                                <div class="form-check text-start mb-3">
+                                    <input class="form-check-input" type="radio" name="scanMethod" id="method_proxmox_lxc" value="proxmox_lxc">
+                                    <label class="form-check-label fw-bold" for="method_proxmox_lxc">
+                                        {{ _('wizard_method_proxmox_lxc') }}
+                                    </label>
+                                    <div class="form-text mt-0 mb-2">{{ _('wizard_method_proxmox_lxc_desc') }}</div>
+                                    <div class="mt-2 d-none" id="proxmox_lxc_input_container">
+                                        <div class="alert alert-warning py-2 px-3 small d-none proxmox-unconfigured-alert mb-2">
+                                            <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                                            <span>Proxmox VE is not connected yet.</span>
+                                            <button type="button" class="btn btn-sm btn-link p-0 ms-1 fw-bold text-decoration-none open-proxmox-settings-btn">
+                                                <i class="fa-solid fa-gear me-1"></i>Configure Connection
+                                            </button>
+                                        </div>
+                                        <div class="row g-2">
+                                            <div class="col-sm-12">
+                                                <label for="lxc_hostname" class="form-label small mb-1">Container Name (Hostname)</label>
+                                                <input type="text" class="form-control form-control-sm" id="lxc_hostname" placeholder="e.g. JitsiMeet, AdGuardHome" value="">
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label for="lxc_cores" class="form-label small mb-1">CPU Cores</label>
+                                                <input type="number" class="form-control form-control-sm" id="lxc_cores" value="2" min="1">
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label for="lxc_memory" class="form-label small mb-1">RAM (MB)</label>
+                                                <input type="number" class="form-control form-control-sm" id="lxc_memory" value="4096" min="512">
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label for="lxc_storage_size" class="form-label small mb-1">Storage (GB)</label>
+                                                <input type="number" class="form-control form-control-sm" id="lxc_storage_size" value="20" min="5">
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label for="lxc_storage_name" class="form-label small mb-1">Storage Pool</label>
+                                                <input type="text" class="form-control form-control-sm" id="lxc_storage_name" value="local-lvm">
+                                            </div>
                                         </div>
                                     </div>
-                                    <div class="col-sm-6">
-                                        <label for="vm_cores" class="form-label small mb-1">CPU Cores</label>
-                                        <input type="number" class="form-control form-control-sm" id="vm_cores" value="2" min="1">
+                                </div>
+                                <div class="form-check text-start mb-3">
+                                    <input class="form-check-input" type="radio" name="scanMethod" id="method_proxmox_vm" value="proxmox_vm">
+                                    <label class="form-check-label fw-bold" for="method_proxmox_vm">
+                                        {{ _('wizard_method_proxmox_vm') }}
+                                    </label>
+                                    <div class="form-text mt-0 mb-2">{{ _('wizard_method_proxmox_vm_desc') }}</div>
+                                    <div class="mt-2 d-none" id="proxmox_vm_input_container">
+                                        <div class="alert alert-warning py-2 px-3 small d-none proxmox-unconfigured-alert mb-2">
+                                            <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                                            <span>Proxmox VE is not connected yet.</span>
+                                            <button type="button" class="btn btn-sm btn-link p-0 ms-1 fw-bold text-decoration-none open-proxmox-settings-btn">
+                                                <i class="fa-solid fa-gear me-1"></i>Configure Connection
+                                            </button>
+                                        </div>
+                                        <div class="row g-2">
+                                            <div class="col-sm-6">
+                                                <label for="vm_hostname" class="form-label small mb-1">VM Name (Hostname)</label>
+                                                <input type="text" class="form-control form-control-sm" id="vm_hostname" placeholder="e.g. DebianVM, PiSelfhost" value="">
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label for="vm_template_select" class="form-label small mb-1">Source VM Template</label>
+                                                <div class="input-group input-group-sm">
+                                                    <select class="form-select form-select-sm" id="vm_template_select">
+                                                        <option value="">-- Load Templates --</option>
+                                                    </select>
+                                                    <input type="number" class="form-control form-control-sm" id="vm_template_manual" placeholder="VMID" style="max-width: 80px;">
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label for="vm_cores" class="form-label small mb-1">CPU Cores</label>
+                                                <input type="number" class="form-control form-control-sm" id="vm_cores" value="2" min="1">
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label for="vm_memory" class="form-label small mb-1">RAM (MB)</label>
+                                                <input type="number" class="form-control form-control-sm" id="vm_memory" value="4096" min="512">
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label for="vm_storage_name" class="form-label small mb-1">Storage Pool</label>
+                                                <input type="text" class="form-control form-control-sm" id="vm_storage_name" value="local-lvm">
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label for="vm_storage_size" class="form-label small mb-1">Storage Size (GB)</label>
+                                                <input type="number" class="form-control form-control-sm" id="vm_storage_size" value="32" min="10">
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label for="vm_username" class="form-label small mb-1">VM Username</label>
+                                                <input type="text" class="form-control form-control-sm" id="vm_username" value="debian">
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div class="col-sm-6">
-                                        <label for="vm_memory" class="form-label small mb-1">RAM (MB)</label>
-                                        <input type="number" class="form-control form-control-sm" id="vm_memory" value="4096" min="512">
-                                    </div>
-                                    <div class="col-sm-6">
-                                        <label for="vm_storage_name" class="form-label small mb-1">Storage Pool</label>
-                                        <input type="text" class="form-control form-control-sm" id="vm_storage_name" value="local-lvm">
-                                    </div>
-                                    <div class="col-sm-6">
-                                        <label for="vm_username" class="form-label small mb-1">VM Username</label>
-                                        <input type="text" class="form-control form-control-sm" id="vm_username" value="debian">
+                                </div>
+                                <div class="form-check text-start mb-1">
+                                    <input class="form-check-input" type="radio" name="scanMethod" id="method_proxmox_nixos" value="proxmox_nixos">
+                                    <label class="form-check-label fw-bold" for="method_proxmox_nixos">
+                                        <i class="fa-solid fa-snowflake text-info me-1"></i> {{ _('wizard_method_proxmox_nixos') }}
+                                    </label>
+                                    <div class="form-text mt-0 mb-2">{{ _('wizard_method_proxmox_nixos_desc') }}</div>
+                                    <div class="mt-2 d-none" id="proxmox_nixos_input_container">
+                                        <div class="alert alert-warning py-2 px-3 small d-none proxmox-unconfigured-alert mb-2">
+                                            <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                                            <span>Proxmox VE is not connected yet.</span>
+                                            <button type="button" class="btn btn-sm btn-link p-0 ms-1 fw-bold text-decoration-none open-proxmox-settings-btn">
+                                                <i class="fa-solid fa-gear me-1"></i>Configure Connection
+                                            </button>
+                                        </div>
+                                        <div class="row g-2">
+                                            <div class="col-sm-6">
+                                                <label for="nixos_hostname" class="form-label small mb-1">NixOS Hostname</label>
+                                                <input type="text" class="form-control form-control-sm" id="nixos_hostname" placeholder="e.g. njord-nixos" value="">
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label for="nixos_template_select" class="form-label small mb-1">NixOS VM Template</label>
+                                                <div class="input-group input-group-sm">
+                                                    <select class="form-select form-select-sm" id="nixos_template_select">
+                                                        <option value="">-- Load Templates --</option>
+                                                    </select>
+                                                    <input type="number" class="form-control form-control-sm" id="nixos_template_manual" placeholder="915" value="915" style="max-width: 80px;">
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label for="nixos_cores" class="form-label small mb-1">CPU Cores</label>
+                                                <input type="number" class="form-control form-control-sm" id="nixos_cores" value="2" min="1">
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label for="nixos_memory" class="form-label small mb-1">RAM (MB)</label>
+                                                <input type="number" class="form-control form-control-sm" id="nixos_memory" value="4096" min="512">
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label for="nixos_storage_name" class="form-label small mb-1">Storage Pool</label>
+                                                <input type="text" class="form-control form-control-sm" id="nixos_storage_name" value="local-lvm">
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label for="nixos_storage_size" class="form-label small mb-1">Storage Size (GB)</label>
+                                                <input type="number" class="form-control form-control-sm" id="nixos_storage_size" value="32" min="10">
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label for="nixos_username" class="form-label small mb-1">SSH Username</label>
+                                                <input type="text" class="form-control form-control-sm" id="nixos_username" value="root">
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                        <div class="form-check text-start">
-                            <input class="form-check-input" type="radio" name="scanMethod" id="method_proxmox_existing" value="proxmox_existing">
-                            <label class="form-check-label fw-bold" for="method_proxmox_existing">
-                                {{ _('wizard_method_proxmox_existing') }}
-                            </label>
-                            <div class="form-text mt-0 mb-2">{{ _('wizard_method_proxmox_existing_desc') }}</div>
-                            <div class="mt-2 d-none" id="proxmox_existing_container">
-                                <div class="alert alert-warning py-2 px-3 small d-none proxmox-unconfigured-alert mb-2">
-                                    <i class="fa-solid fa-triangle-exclamation me-1"></i>
-                                    <span>Proxmox VE is not connected yet.</span>
-                                    <button type="button" class="btn btn-sm btn-link p-0 ms-1 fw-bold text-decoration-none open-proxmox-settings-btn">
-                                        <i class="fa-solid fa-gear me-1"></i>Configure Connection
-                                    </button>
+
+                            <div class="tab-pane fade" id="pane-discovery-proxmox-existing" role="tabpanel" aria-labelledby="tab-discovery-proxmox-existing">
+                                <div class="form-check text-start mb-1">
+                                    <input class="form-check-input" type="radio" name="scanMethod" id="method_proxmox_existing" value="proxmox_existing">
+                                    <label class="form-check-label fw-bold" for="method_proxmox_existing">
+                                        {{ _('wizard_method_proxmox_existing') }}
+                                    </label>
+                                    <div class="form-text mt-0 mb-2">{{ _('wizard_method_proxmox_existing_desc') }}</div>
+                                    <div class="mt-2 d-none" id="proxmox_existing_container">
+                                        <div class="alert alert-warning py-2 px-3 small d-none proxmox-unconfigured-alert mb-2">
+                                            <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                                            <span>Proxmox VE is not connected yet.</span>
+                                            <button type="button" class="btn btn-sm btn-link p-0 ms-1 fw-bold text-decoration-none open-proxmox-settings-btn">
+                                                <i class="fa-solid fa-gear me-1"></i>Configure Connection
+                                            </button>
+                                        </div>
+                                        <div class="mb-2">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" id="refresh-proxmox-targets-btn">
+                                                <i class="fa-solid fa-sync me-1"></i> Load/Refresh Targets
+                                            </button>
+                                        </div>
+                                        <div class="form-text text-danger d-none mb-2" id="proxmox_targets_error"></div>
+                                        <select class="form-select form-select-sm" id="proxmox_target_select" aria-label="Select Target">
+                                            <option value="">-- Click refresh/load to fetch targets --</option>
+                                        </select>
+                                    </div>
                                 </div>
-                                <div class="mb-2">
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="refresh-proxmox-targets-btn">
-                                        <i class="fa-solid fa-sync me-1"></i> Load/Refresh Targets
-                                    </button>
-                                </div>
-                                <div class="form-text text-danger d-none mb-2" id="proxmox_targets_error"></div>
-                                <select class="form-select form-select-sm" id="proxmox_target_select" aria-label="Select Target">
-                                    <option value="">-- Click refresh/load to fetch targets --</option>
-                                </select>
                             </div>
                         </div>
                     </div>

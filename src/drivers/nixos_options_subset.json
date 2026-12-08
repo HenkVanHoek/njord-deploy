@@ -1,4 +1,9 @@
 {
+  "environment.systemPackages": {
+    "type": "list of package",
+    "default": [],
+    "description": "The set of packages that appear in /run/current-system/sw."
+  },
   "networking.firewall.allowedTCPPorts": {
     "type": "list of 16 bit unsigned integer; between 0 and 65535 (both inclusive)",
     "description": "List of TCP ports on which incoming connections are accepted."

@@ -95,6 +95,8 @@ This document is automatically generated from the project metadata. It lists the
 
 | Service | Description | Project Homepage / Repository |
 |---|---|---|
+| Arcane | Modern, open-source (BSD-3-Clause) self-hosted Docker management UI built with Go and SvelteKit. Manage containers, images, volumes, networks, Compose projects, scheduled updates, and remote agent environments. | [Link](https://getarcane.app/) |
+| Dockhand | Modern, lightweight self-hosted Docker management UI and Compose stack orchestrator (open-source BSL 1.1 alternative to Portainer) with real-time container monitoring, visual Compose editor, Git deployments, interactive shell/logs, vulnerability scanning, and built-in OIDC/SSO. | [Link](https://dockhand.pro/) |
 | Filebrowser | A lightweight web-based file manager allowing users to upload, edit, delete, preview, and share files on server storage volumes. | [Link](https://filebrowser.org/) |
 | Grafana Stack | An open-source visualization and analytics platform that turns metrics and logs into dynamic, interactive dashboards for comprehensive system observability. | [Link](https://grafana.com/) |
 | Portainer | A powerful, user-friendly management UI that simplifies configuring, monitoring, and deploying Docker containers, stacks, and persistent volumes. | [Link](https://www.portainer.io/) |

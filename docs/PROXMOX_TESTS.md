@@ -1,7 +1,7 @@
 # Proxmox Automated Component Testing Report - All Components Master Matrix
 
-**Run Timestamp:** 2026-12-08 07:33:45
-**Execution Profile:** `MATRIX (4 envs)` | **Total Tested:** 499 | **Passed:** 493 | **Skipped:** 5 | **Failed:** 1
+**Run Timestamp:** 2026-12-08 13:35:26
+**Execution Profile:** `MATRIX (4 envs)` | **Total Tested:** 501 | **Passed:** 495 | **Skipped:** 5 | **Failed:** 1
 
 ## Results Table
 
@@ -23,6 +23,7 @@
 | 2026-09-14 09:47:32 | `apprise`             | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 11:02:13 | `apprise`             | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 12:20:56 | `apprise`             | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
+| 2026-12-08 13:34:43 | `arcane`              | `LXC`  | `DOCKER` | 107   | 192.168.178.176 | success    | Running    | OK   | **✅ PASS**     |
 | 2026-10-24 09:29:22 | `audiobookshelf`      | `LXC`  | `DOCKER` | 107   | 192.168.178.94  | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 09:47:51 | `audiobookshelf`      | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 11:02:37 | `audiobookshelf`      | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
@@ -75,6 +76,7 @@
 | 2026-09-14 10:00:26 | `dockge`              | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 11:13:54 | `dockge`              | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 12:31:18 | `dockge`              | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
+| 2026-12-08 13:34:58 | `dockhand`            | `LXC`  | `DOCKER` | 107   | 192.168.178.176 | success    | Running    | OK   | **✅ PASS**     |
 | 2026-12-03 07:19:00 | `docmost`             | `LXC`  | `DOCKER` | 107   | 192.168.178.199 | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 10:01:01 | `docmost`             | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 11:14:27 | `docmost`             | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
@@ -3050,6 +3052,7 @@
 | `apprise`             | `LXC`  | `PODMAN` | `none`          | —                            | ℹ️ NONE          |
 | `apprise`             | `VM`   | `DOCKER` | `none`          | —                            | ℹ️ NONE          |
 | `apprise`             | `VM`   | `PODMAN` | `none`          | —                            | ℹ️ NONE          |
+| `arcane`              | `LXC`  | `DOCKER` | `preconfigured` | *Preconfigured in variables* | ℹ️ PRECONFIGURED |
 | `audiobookshelf`      | `LXC`  | `DOCKER` | `wizard`        | *Onboarding Wizard*          | ℹ️ WIZARD        |
 | `audiobookshelf`      | `LXC`  | `PODMAN` | `wizard`        | *Onboarding Wizard*          | ℹ️ WIZARD        |
 | `audiobookshelf`      | `VM`   | `DOCKER` | `wizard`        | *Onboarding Wizard*          | ℹ️ WIZARD        |
@@ -3102,6 +3105,7 @@
 | `dockge`              | `LXC`  | `PODMAN` | `wizard`        | *Onboarding Wizard*          | ℹ️ WIZARD        |
 | `dockge`              | `VM`   | `DOCKER` | `wizard`        | *Onboarding Wizard*          | ℹ️ WIZARD        |
 | `dockge`              | `VM`   | `PODMAN` | `wizard`        | *Onboarding Wizard*          | ℹ️ WIZARD        |
+| `dockhand`            | `LXC`  | `DOCKER` | `none`          | —                            | ℹ️ NONE          |
 | `docmost`             | `LXC`  | `DOCKER` | `wizard`        | *Onboarding Wizard*          | ℹ️ WIZARD        |
 | `docmost`             | `LXC`  | `PODMAN` | `wizard`        | *Onboarding Wizard*          | ℹ️ WIZARD        |
 | `docmost`             | `VM`   | `DOCKER` | `wizard`        | *Onboarding Wizard*          | ℹ️ WIZARD        |

@@ -213,7 +213,7 @@
         </div>
       </div>
 
-      <!-- NixOS Catalog (search.nixos.org/options style) View Content -->
+      <!-- NixOS Catalog (search.nixos.org/options & nixpkgs) View Content -->
       <div id="nixos-catalog-view" class="selector-view-content" style="display: none;">
         <div class="search-toolbar">
           <div class="search-box-wrapper">
@@ -222,19 +222,24 @@
               type="text"
               id="nixos-catalog-search"
               class="search-input"
-              placeholder="Search NixOS services.* (e.g. caddy, immich, postgres, forgejo)..."
+              placeholder="Search NixOS services.* or nixpkgs (e.g. caddy, postgresql, ripgrep)..."
               autocomplete="off"
             />
             <button type="button" id="nixos-search-clear-btn" class="search-clear-btn" title="Clear search">✕</button>
           </div>
           <div class="nixos-catalog-facets">
+            <div class="segmented-control" style="margin-right: 0.4rem;">
+              <button type="button" id="nixos-kind-services-btn" class="segmented-btn active">Services</button>
+              <button type="button" id="nixos-kind-packages-btn" class="segmented-btn">Nixpkgs (100k+)</button>
+            </div>
             <select id="nixos-category-select" class="text-input config-select" aria-label="NixOS Category">
               <option value="all">All Categories</option>
             </select>
             <label class="nixos-system-toggle">
               <input type="checkbox" id="nixos-include-system-toggle" />
-              <span>Include system services</span>
+              <span id="nixos-flag-toggle-label">Include system services</span>
             </label>
+            <button type="button" id="nixos-sync-catalog-btn" class="btn-secondary">🔄 Sync Upstream</button>
           </div>
         </div>
 

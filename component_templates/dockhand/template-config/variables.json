@@ -1,0 +1,19 @@
+{
+    "variables": [
+        {
+            "default": "8124",
+            "description": "Port for the Dockhand web interface.",
+            "id": "DOCKHAND_WEB_PORT",
+            "label": "Dockhand Web Port",
+            "required": "always",
+            "type": "port"
+        },
+        {
+            "default": "Etc/UTC",
+            "description": "Timezone for the Dockhand container (e.g., Europe/Amsterdam, Europe/Berlin, America/New_York).",
+            "id": "TZ",
+            "label": "Timezone",
+            "type": "text"
+        }
+    ]
+}

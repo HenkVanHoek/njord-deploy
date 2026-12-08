@@ -1,4 +1,13 @@
 {
+  "caddy": {
+    "details": "All NixOS invariants and service checks passed.",
+    "ip": "192.168.178.129",
+    "last_tested": "2026-12-08T11:33:15.194368+00:00",
+    "report_file": "PROXMOX_NIXOS_caddy_20261208_113315.md",
+    "scenario": "combined-caddy-plus-vaultwarden",
+    "status": "tested",
+    "vmid": 107
+  },
   "immich": {
     "details": "All NixOS invariants and service checks passed.",
     "ip": "192.168.178.139",
@@ -20,6 +29,15 @@
     "ip": "192.168.178.173",
     "last_tested": "2026-12-07T21:44:56.166983+00:00",
     "scenario": "nextcloud",
+    "status": "tested",
+    "vmid": 107
+  },
+  "vaultwarden": {
+    "details": "All NixOS invariants and service checks passed.",
+    "ip": "192.168.178.129",
+    "last_tested": "2026-12-08T11:33:15.194368+00:00",
+    "report_file": "PROXMOX_NIXOS_vaultwarden_20261208_113315.md",
+    "scenario": "combined-caddy-plus-vaultwarden",
     "status": "tested",
     "vmid": 107
   }
