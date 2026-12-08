@@ -8,7 +8,7 @@ import re
 import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from drivers.nixos_schema import DEFAULT_OPTIONS_SUBSET_PATH
 from drivers.nixos_upstream_sync import (
@@ -32,6 +32,43 @@ __all__ = [
 ]
 
 FTS_TOKEN_RE = re.compile(r"[A-Za-z0-9_]+")
+VERIFIED_NIXSVC_IDS = frozenset(
+    {
+        "adguardhome",
+        "caddy",
+        "onlyoffice",
+        "postgresql",
+        "samba-wsdd",
+        "smartd",
+        "uptime-kuma",
+    }
+)
+HARDWARE_DECLARATION_RE = re.compile(
+    r"(?:^|/)(?:hardware|video|audio|printing|power|smartd|input|scanning)/",
+    re.IGNORECASE,
+)
+DEFAULT_VERIFIED_NIXSVC_PATH = (
+    Path(__file__).resolve().parents[2] / "config" / "verified_nixos_services.json"
+)
+
+
+def load_verified_nixsvc_ids(verified_path: Optional[Path] = None) -> Set[str]:
+    """Loads curated/tested NixOS service IDs merged with base verified set."""
+    verified: Set[str] = set(VERIFIED_NIXSVC_IDS)
+    target = verified_path or DEFAULT_VERIFIED_NIXSVC_PATH
+    if target.exists():
+        # noinspection PyBroadException
+        try:
+            payload = json.loads(target.read_text(encoding="utf-8"))
+            raw_list = (
+                payload.get("verified", [])
+                if isinstance(payload, dict)
+                else (payload if isinstance(payload, list) else [])
+            )
+            verified.update(str(item).strip() for item in raw_list if str(item).strip())
+        except Exception:  # nosec B110
+            pass
+    return verified
 
 
 @dataclass(frozen=True)
@@ -70,6 +107,7 @@ class NixOSServiceModule:
     options: List[NixOSOption] = field(default_factory=list)
     option_count_override: Optional[int] = None
     secret_options_override: Optional[List[str]] = None
+    verified_override: Optional[bool] = None
 
     def get_required_options(self) -> List[NixOSOption]:
         """Returns top-level mandatory options lacking a non-null default."""
@@ -81,6 +119,18 @@ class NixOSServiceModule:
             and opt.default is None
             and not opt.option_type.startswith("null or ")
         ]
+
+    @property
+    def is_verified(self) -> bool:
+        """Whether this NixOS module has a verified/tuned NjordDeploy profile."""
+        if self.verified_override is not None:
+            return self.verified_override
+        return self.service_id in VERIFIED_NIXSVC_IDS
+
+    @property
+    def is_hardware_dependent(self) -> bool:
+        """Whether this module targets physical hardware/host peripherals."""
+        return any(HARDWARE_DECLARATION_RE.search(decl) for decl in self.declarations)
 
     def to_dict(self) -> Dict[str, Any]:
         """Serializes service module for API/UI consumption."""
@@ -100,6 +150,8 @@ class NixOSServiceModule:
             "description": self.description,
             "category": self.category,
             "is_system": self.is_system,
+            "is_verified": self.is_verified,
+            "is_hardware_dependent": self.is_hardware_dependent,
             "declarations": self.declarations,
             "option_count": option_count,
             "secret_options": secret_options,
@@ -152,11 +204,13 @@ class NixOSCatalog:
         self,
         options_path: Optional[Path] = None,
         db_path: Optional[Path] = None,
+        verified_path: Optional[Path] = None,
     ):
         env_path = os.environ.get("NJORD_NIXOS_OPTIONS_PATH", "").strip()
         self.db_path = resolve_catalog_db_path(db_path)
         self._use_sqlite = False
         self._modules: Dict[str, NixOSServiceModule] = {}
+        self._verified_ids: Set[str] = load_verified_nixsvc_ids(verified_path)
 
         if options_path is not None:
             self.options_path = Path(options_path)
@@ -294,10 +348,16 @@ class NixOSCatalog:
             "db_path": str(self.db_path),
         }
 
+    def _apply_verified_flag(self, mod: NixOSServiceModule) -> NixOSServiceModule:
+        """Applies verified status override from curated registry."""
+        mod.verified_override = mod.service_id in self._verified_ids
+        return mod
+
     def get_service(self, service_id: str) -> Optional[NixOSServiceModule]:
         """Returns a NixOS service module by ID if present in options catalog."""
         if not self._use_sqlite:
-            return self._modules.get(service_id)
+            found = self._modules.get(service_id)
+            return self._apply_verified_flag(found) if found is not None else None
         conn = self._connect_db()
         try:
             row = conn.execute(
@@ -323,14 +383,16 @@ class NixOSCatalog:
             )
             for opt in opt_rows
         ]
-        return NixOSServiceModule(
-            service_id=row["service_id"],
-            option_prefix=row["option_prefix"],
-            description=row["description"],
-            category=row["category"],
-            is_system=bool(row["is_system"]),
-            declarations=json.loads(row["declarations_json"]),
-            options=options_list,
+        return self._apply_verified_flag(
+            NixOSServiceModule(
+                service_id=row["service_id"],
+                option_prefix=row["option_prefix"],
+                description=row["description"],
+                category=row["category"],
+                is_system=bool(row["is_system"]),
+                declarations=json.loads(row["declarations_json"]),
+                options=options_list,
+            )
         )
 
     def _search_sqlite_services(
@@ -338,6 +400,7 @@ class NixOSCatalog:
         query: str,
         category: str,
         include_system: bool,
+        verified_only: bool,
         page: int,
         page_size: int,
     ) -> Dict[str, Any]:
@@ -353,6 +416,40 @@ class NixOSCatalog:
                 "SELECT value FROM catalog_meta WHERE key = 'source'"
             ).fetchone()
             source = source_row["value"] if source_row else self.db_path.name
+
+            if verified_only:
+                raw_rows = conn.execute(
+                    "SELECT * FROM service_modules "
+                    "WHERE (? = 1 OR is_system = 0) ORDER BY service_id",
+                    (inc_sys_int,),
+                ).fetchall()
+                verified_mods = [
+                    self._apply_verified_flag(
+                        NixOSServiceModule(
+                            service_id=row["service_id"],
+                            option_prefix=row["option_prefix"],
+                            description=row["description"],
+                            category=row["category"],
+                            is_system=bool(row["is_system"]),
+                            declarations=json.loads(row["declarations_json"]),
+                            options=[],
+                            option_count_override=int(row["option_count"]),
+                            secret_options_override=json.loads(
+                                row["secret_options_json"]
+                            ),
+                        )
+                    )
+                    for row in raw_rows
+                    if row["service_id"] in self._verified_ids
+                ]
+                return self._paginate_memory_modules(
+                    mods=verified_mods,
+                    q=q,
+                    cat_norm=cat_norm,
+                    page=page,
+                    page_size=page_size,
+                    source=source,
+                )
 
             cat_rows = conn.execute(
                 "SELECT category, COUNT(*) AS cnt FROM service_modules "
@@ -403,16 +500,18 @@ class NixOSCatalog:
             conn.close()
 
         items = [
-            NixOSServiceModule(
-                service_id=row["service_id"],
-                option_prefix=row["option_prefix"],
-                description=row["description"],
-                category=row["category"],
-                is_system=bool(row["is_system"]),
-                declarations=json.loads(row["declarations_json"]),
-                options=[],
-                option_count_override=int(row["option_count"]),
-                secret_options_override=json.loads(row["secret_options_json"]),
+            self._apply_verified_flag(
+                NixOSServiceModule(
+                    service_id=row["service_id"],
+                    option_prefix=row["option_prefix"],
+                    description=row["description"],
+                    category=row["category"],
+                    is_system=bool(row["is_system"]),
+                    declarations=json.loads(row["declarations_json"]),
+                    options=[],
+                    option_count_override=int(row["option_count"]),
+                    secret_options_override=json.loads(row["secret_options_json"]),
+                )
             ).to_dict()
             for row in rows
         ]
@@ -426,50 +525,33 @@ class NixOSCatalog:
             "source": source,
         }
 
-    def search(
-        self,
-        query: str = "",
-        category: str = "all",
-        include_system: bool = False,
-        page: int = 1,
-        page_size: int = 24,
+    @staticmethod
+    def _paginate_memory_modules(
+        mods: List[NixOSServiceModule],
+        q: str,
+        cat_norm: str,
+        page: int,
+        page_size: int,
+        source: str,
     ) -> Dict[str, Any]:
-        """Searches, filters by category facet, and paginates NixOS modules."""
-        if self._use_sqlite:
-            return self._search_sqlite_services(
-                query=query,
-                category=category,
-                include_system=include_system,
-                page=page,
-                page_size=page_size,
-            )
-
-        q = query.strip().lower()
-        cat_norm = category.strip()
-
-        base_items = [
-            mod for mod in self._modules.values() if include_system or not mod.is_system
-        ]
-
+        """Filters by query/category and paginates in-memory NixOS modules."""
         if q:
-            base_items = [
+            mods = [
                 mod
-                for mod in base_items
+                for mod in mods
                 if q in mod.service_id.lower()
                 or q in mod.option_prefix.lower()
                 or q in mod.description.lower()
             ]
 
         categories: Dict[str, int] = {}
-        for mod in base_items:
+        for mod in mods:
             categories[mod.category] = categories.get(mod.category, 0) + 1
 
-        if cat_norm and cat_norm.lower() != "all":
-            filtered = [
-                mod for mod in base_items if mod.category.lower() == cat_norm.lower()
-            ]
+        if cat_norm and cat_norm != "all":
+            filtered = [mod for mod in mods if mod.category.lower() == cat_norm]
         else:
-            filtered = base_items
+            filtered = mods
 
         safe_size = max(1, min(page_size, 100))
         total = len(filtered)
@@ -485,8 +567,47 @@ class NixOSCatalog:
             "page_size": safe_size,
             "total_pages": total_pages,
             "categories": dict(sorted(categories.items())),
-            "source": str(self.options_path.name),
+            "source": source,
         }
+
+    def search(
+        self,
+        query: str = "",
+        category: str = "all",
+        include_system: bool = False,
+        verified_only: bool = False,
+        page: int = 1,
+        page_size: int = 24,
+    ) -> Dict[str, Any]:
+        """Searches, filters by category facet, and paginates NixOS modules."""
+        if self._use_sqlite:
+            return self._search_sqlite_services(
+                query=query,
+                category=category,
+                include_system=include_system,
+                verified_only=verified_only,
+                page=page,
+                page_size=page_size,
+            )
+
+        q = query.strip().lower()
+        cat_norm = category.strip().lower()
+
+        base_items = [
+            self._apply_verified_flag(mod)
+            for mod in self._modules.values()
+            if (include_system or not mod.is_system)
+            and (not verified_only or mod.service_id in self._verified_ids)
+        ]
+
+        return self._paginate_memory_modules(
+            mods=base_items,
+            q=q,
+            cat_norm=cat_norm,
+            page=page,
+            page_size=page_size,
+            source=str(self.options_path.name),
+        )
 
     def get_package(self, attr_path: str) -> Optional[NixOSPackage]:
         """Returns a Nixpkgs package record by attribute path if synced."""

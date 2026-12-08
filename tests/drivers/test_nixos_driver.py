@@ -514,3 +514,38 @@ def test_nixos_service_links_population(tmp_path: Path):
         "http://192.168.178.166:7575",
         "http://192.168.178.166:8123",
     ]
+
+
+def test_driver_logs_warnings_and_failed_systemd_diagnostics(tmp_path: Path):
+    from drivers.nixos_schema import NixSchemaValidator
+    from drivers.nixos_upstream_sync import build_catalog_db
+
+    db_path = tmp_path / "diag_catalog.db"
+    build_catalog_db(
+        options_data={
+            "services.hwtool.enable": {
+                "type": "boolean",
+                "declarations": ["nixos/modules/services/hardware/hwtool.nix"],
+            },
+        },
+        packages_data=None,
+        db_path=db_path,
+    )
+    reader = _make_reader(tmp_path)
+    ssh_diag = _make_mock_ssh(
+        cmd_results={
+            "nixos-rebuild test": (1, "failed"),
+            "systemctl --failed": (0, "hwtool.service loaded failed failed hwtool"),
+        }
+    )
+    logs: list[str] = []
+    ok = NixOSTargetDriver(
+        component_reader=reader,
+        schema_validator=NixSchemaValidator(db_path=db_path),
+        ssh_factory=lambda **kw: ssh_diag,
+    ).deploy({"ip": "10.0.0.50"}, [{"id": "nixsvc:hwtool"}], {}, logs.append)
+    assert ok is False
+    assert any(m.startswith("WARNING:") and "hardware/devices" in m for m in logs)
+    assert any("DIAGNOSTIC: Failed systemd units" in m for m in logs)
+    cmds = [c[0][0] for c in ssh_diag.execute_command.call_args_list]
+    assert any("journalctl -u hwtool.service" in c for c in cmds)

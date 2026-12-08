@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from drivers import NixOSCatalog
+from drivers.nixos_catalog import NixOSServiceModule
 
 
 def test_nixos_catalog_loads_default_subset_and_filters_system_services():
@@ -100,6 +101,10 @@ def test_nixos_catalog_sqlite_services_and_packages(tmp_path: Path):
                 "declarations": ["nixos/modules/services/web-servers/caddy.nix"],
             },
             "services.caddy.email": {"type": "string", "default": ""},
+            "services.forgejo.enable": {
+                "type": "boolean",
+                "description": "Forgejo git forge",
+            },
             "services.xserver.enable": {
                 "type": "boolean",
                 "description": "X window server",
@@ -150,6 +155,18 @@ def test_nixos_catalog_sqlite_services_and_packages(tmp_path: Path):
     mod = catalog.get_service("caddy")
     assert mod is not None
     assert len(mod.options) == 2
+    assert mod.to_dict()["is_verified"] is True
+    assert mod.to_dict()["is_hardware_dependent"] is False
+    hw_mod = NixOSServiceModule(
+        service_id="fprintd",
+        option_prefix="services.fprintd",
+        description="Fingerprint daemon",
+        category="Hardware",
+        is_system=False,
+        declarations=["nixos/modules/services/hardware/fprintd.nix"],
+    )
+    assert hw_mod.to_dict()["is_hardware_dependent"] is True
+    assert hw_mod.to_dict()["is_verified"] is False
     assert catalog.get_service("missing") is None
 
     pkg = catalog.get_package("ripgrep")
@@ -167,3 +184,22 @@ def test_nixos_catalog_sqlite_services_and_packages(tmp_path: Path):
     assert no_unfree["total"] == 0
     with_broken = catalog.search_packages(include_broken=True)
     assert with_broken["total"] == 3
+
+    # Verified registry loading (list, corrupt fallback) & SQLite verified_only
+    from drivers.nixos_catalog import load_verified_nixsvc_ids
+
+    reg_list = tmp_path / "verified_list.json"
+    reg_list.write_text('["forgejo", ""]', encoding="utf-8")
+    assert "forgejo" in load_verified_nixsvc_ids(reg_list)
+
+    reg_bad = tmp_path / "verified_bad.json"
+    reg_bad.write_text("{corrupt-json", encoding="utf-8")
+    assert "caddy" in load_verified_nixsvc_ids(reg_bad)
+
+    cat_reg = NixOSCatalog(db_path=db_path, verified_path=reg_list)
+    ver_res = cat_reg.search(verified_only=True)
+    assert "caddy" in {m["service_id"] for m in ver_res["items"]}
+    assert "forgejo" in {m["service_id"] for m in ver_res["items"]}
+
+    subset_ver = NixOSCatalog(verified_path=reg_list).search(verified_only=True)
+    assert "caddy" in {m["service_id"] for m in subset_ver["items"]}

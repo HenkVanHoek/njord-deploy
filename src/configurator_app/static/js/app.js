@@ -1407,6 +1407,10 @@
                                 <input class="form-check-input" type="checkbox" id="${pfx}-flag-toggle">
                                 <label class="form-check-label" for="${pfx}-flag-toggle">${flagLabel}</label>
                             </div>
+                            ${!isPkg ? `<div class="form-check form-check-inline mb-0 small">
+                                <input class="form-check-input" type="checkbox" id="${pfx}-verified-toggle">
+                                <label class="form-check-label" for="${pfx}-verified-toggle">Verified only</label>
+                            </div>` : ''}
                         </div>
                     </div>
                     <div class="card p-2 mb-3">
@@ -1888,13 +1892,14 @@
                 const initNixosCatalogPane = (kind) => {
                     const isPkg = kind === 'packages';
                     const pfx = isPkg ? 'nixpkg' : 'nixsvc';
-                    const nixState = { query: '', category: 'all', flag: false, page: 1, totalPages: 1, items: [] };
+                    const nixState = { query: '', category: 'all', flag: false, verifiedOnly: false, page: 1, totalPages: 1, items: [] };
                     let searchTimer = null;
 
                     const grid = document.getElementById(`${pfx}-grid`);
                     const searchEl = /** @type {HTMLInputElement | null} */ (document.getElementById(`${pfx}-search`));
                     const catEl = /** @type {HTMLSelectElement | null} */ (document.getElementById(`${pfx}-category`));
                     const flagEl = /** @type {HTMLInputElement | null} */ (document.getElementById(`${pfx}-flag-toggle`));
+                    const verifiedEl = /** @type {HTMLInputElement | null} */ (document.getElementById(`${pfx}-verified-toggle`));
                     const summaryEl = document.getElementById(`${pfx}-summary`);
                     const statusEl = document.getElementById(`${pfx}-status-line`);
                     const pageInfoEl = document.getElementById(`${pfx}-page-info`);
@@ -1919,11 +1924,18 @@
                             const cardCls = isSelected ? 'card h-100 nixos-item-card border-info shadow-sm' : 'card h-100 nixos-item-card';
                             const btnCls = isSelected ? 'btn btn-info text-dark btn-sm w-100 mt-2 fw-semibold' : 'btn btn-outline-info btn-sm w-100 mt-2';
                             const btnLabel = isSelected ? '<i class="fa-solid fa-check me-1"></i>Selected' : 'Select';
+                            const verifiedBadge = item.is_verified
+                                ? '<span class="badge bg-success-subtle text-success border border-success-subtle me-1">Verified</span>'
+                                : '';
+                            const hwBadge = item.is_hardware_dependent
+                                ? '<span class="badge bg-warning-subtle text-warning border border-warning-subtle me-1" title="May require physical hardware or host device support on VMs">Hardware/Host</span>'
+                                : '';
                             const metaBadges = isPkg
                                 ? `<span class="badge bg-secondary bg-opacity-50 border border-secondary-subtle text-light me-1">${escapeHTML(item.version || 'nixpkgs')}</span>`
                                   + `<span class="badge bg-primary-subtle text-primary border border-primary-subtle me-1">${escapeHTML(item.category || 'CLI')}</span>`
                                   + (item.unfree ? '<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Unfree</span>' : '')
-                                : `<span class="badge bg-primary-subtle text-primary border border-primary-subtle me-1">${escapeHTML(item.category || 'Other')}</span>`
+                                : verifiedBadge + hwBadge
+                                  + `<span class="badge bg-primary-subtle text-primary border border-primary-subtle me-1">${escapeHTML(item.category || 'Other')}</span>`
                                   + `<span class="badge bg-secondary bg-opacity-50 border border-secondary-subtle text-light">${Number(item.option_count || 0)} opts</span>`;
 
                             return `
@@ -1956,6 +1968,9 @@
                             params.set('include_unfree', nixState.flag ? 'false' : 'true');
                         } else {
                             params.set('include_system', nixState.flag ? 'true' : 'false');
+                            if (nixState.verifiedOnly) {
+                                params.set('verified_only', 'true');
+                            }
                         }
                         try {
                             const data = await fetchAPI(`/api/nixos/catalog?${params.toString()}`);
@@ -2014,6 +2029,13 @@
                     if (flagEl) {
                         flagEl.addEventListener('change', () => {
                             nixState.flag = flagEl.checked;
+                            nixState.page = 1;
+                            loadPane();
+                        });
+                    }
+                    if (verifiedEl) {
+                        verifiedEl.addEventListener('change', () => {
+                            nixState.verifiedOnly = verifiedEl.checked;
                             nixState.page = 1;
                             loadPane();
                         });
@@ -2762,9 +2784,13 @@
                         if (outputPre) outputPre.textContent = previewData.nix_content || '';
                         if (secretsDiv) {
                             const secPaths = Array.isArray(previewData.secret_paths) ? previewData.secret_paths : [];
-                            secretsDiv.textContent = secPaths.length > 0
+                            const warningsList = Array.isArray(previewData.warnings) ? previewData.warnings : [];
+                            const secSummary = secPaths.length > 0
                                 ? `SFTP Secrets (0600 root:root): ${secPaths.join(', ')}`
                                 : 'No SFTP secret files required for current selection.';
+                            secretsDiv.textContent = warningsList.length > 0
+                                ? `WARNINGS: ${warningsList.join(' | ')} — ${secSummary}`
+                                : secSummary;
                         }
                     } catch (err) {
                         if (container) container.classList.remove('d-none');

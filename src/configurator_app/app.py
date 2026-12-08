@@ -1254,6 +1254,7 @@ def create_app(test_config=None):
                         "secret_paths": [s.remote_path for s in result.secret_files],
                         "firewall_tcp_ports": result.firewall_tcp_ports,
                         "firewall_udp_ports": result.firewall_udp_ports,
+                        "warnings": result.warnings,
                     }
                 ),
                 200,
@@ -1270,6 +1271,7 @@ def create_app(test_config=None):
         query = request.args.get("q", "").strip()
         category = request.args.get("category", "all").strip()
         include_system = request.args.get("include_system", "false").lower() == "true"
+        verified_only = request.args.get("verified_only", "false").lower() == "true"
         include_unfree = request.args.get("include_unfree", "true").lower() == "true"
         include_broken = request.args.get("include_broken", "false").lower() == "true"
         try:
@@ -1296,6 +1298,7 @@ def create_app(test_config=None):
                 query=query,
                 category=category,
                 include_system=include_system,
+                verified_only=verified_only,
                 page=page,
                 page_size=page_size,
             )

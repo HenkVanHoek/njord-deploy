@@ -549,6 +549,8 @@ def test_renderer_uses_sqlite_catalog_from_schema_validator(tmp_path: Path):
                 "type": "port",
                 "default": "null",
             },
+            "services.smartd.enable": {"type": "boolean"},
+            "services.smartd.extraOptions": {"type": "list of string"},
             "services.customx.enable": {"type": "boolean"},
             "services.customx.graylogServer": {"type": "string"},
         },
@@ -559,7 +561,7 @@ def test_renderer_uses_sqlite_catalog_from_schema_validator(tmp_path: Path):
     validator = NixSchemaValidator(db_path=db_path)
     renderer = NixConfigRenderer(component_reader=reader, schema_validator=validator)
     res = renderer.render_components(
-        ["nixsvc:onlyoffice", "nixsvc:customx"],
+        ["nixsvc:onlyoffice", "nixsvc:smartd", "nixsvc:customx"],
         global_vars={
             "NIXSVC__customx__graylogServer": "logs.example.com",
             "NIXOS_ALLOW_UNFREE": "false",
@@ -567,8 +569,10 @@ def test_renderer_uses_sqlite_catalog_from_schema_validator(tmp_path: Path):
     )
     assert res.rendered_components == {
         "nixsvc:onlyoffice": "native",
+        "nixsvc:smartd": "native",
         "nixsvc:customx": "native",
     }
+    assert 'services.smartd.extraOptions = [ "--quit=never" ];' in res.nix_content
     assert "services.onlyoffice.enable = true;" in res.nix_content
     assert (
         "services.onlyoffice.securityNonceFile = "
@@ -604,3 +608,49 @@ def test_renderer_uses_sqlite_catalog_from_schema_validator(tmp_path: Path):
         component_reader=reader, schema_validator=explicit_val, catalog=explicit_cat
     )
     assert r_explicit_cat.catalog is explicit_cat
+
+
+def test_openfirewall_auto_default_hardware_and_port_conflict_warnings(tmp_path: Path):
+    from drivers.nixos_schema import NixSchemaValidator
+    from drivers.nixos_upstream_sync import build_catalog_db
+
+    db_path = tmp_path / "prevent_catalog.db"
+    build_catalog_db(
+        options_data={
+            "services.onlyoffice.enable": {"type": "boolean"},
+            "services.onlyoffice.securityNonceFile": {"type": "string"},
+            "services.jellyfin.enable": {"type": "boolean"},
+            "services.jellyfin.openFirewall": {"type": "boolean", "default": "false"},
+            "services.hwtool.enable": {
+                "type": "boolean",
+                "declarations": ["nixos/modules/services/hardware/hwtool.nix"],
+            },
+        },
+        packages_data=None,
+        db_path=db_path,
+    )
+    reader = _make_reader(
+        tmp_path,
+        metadata={"components": {"portainer": {"component_version": "lts"}}},
+        templates={
+            "portainer": {
+                "docker-compose.template.yml": """
+services:
+  portainer:
+    image: portainer/portainer-ce:lts
+    ports:
+      - "9443:9443"
+      - "8000:8000"
+"""
+            }
+        },
+    )
+    renderer = NixConfigRenderer(
+        component_reader=reader, schema_validator=NixSchemaValidator(db_path=db_path)
+    )
+    res = renderer.render_components(
+        ["nixsvc:onlyoffice", "nixsvc:jellyfin", "nixsvc:hwtool", "portainer"]
+    )
+    assert "services.jellyfin.openFirewall = true;" in res.nix_content
+    assert any("physical hardware/devices" in w for w in res.warnings)
+    assert any("TCP port 8000" in w for w in res.warnings)

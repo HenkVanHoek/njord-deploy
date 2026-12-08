@@ -10,7 +10,12 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 import yaml
 from jinja2 import Template
 
-from drivers.nixos_catalog import SECRET_OPTION_RE, NixOSCatalog, NixOSServiceModule
+from drivers.nixos_catalog import (
+    HARDWARE_DECLARATION_RE,
+    SECRET_OPTION_RE,
+    NixOSCatalog,
+    NixOSServiceModule,
+)
 from drivers.nixos_schema import NixSchemaValidationError, NixSchemaValidator
 
 logger = logging.getLogger(__name__)
@@ -26,6 +31,11 @@ NJORDNIX_CREDENTIAL_DIR = "/etc/njordnix/secrets"
 NJORDNIX_SERVICE_CREDENTIAL_DIR = "/etc/njordnix/service-secrets"
 DEFAULT_DATA_ROOT = "/var/lib/njordnix"
 _CATALOG_DEFAULT_TCP_PORTS: Dict[str, List[int]] = {"onlyoffice": [80]}
+_CATALOG_INTERNAL_PORTS: Dict[str, List[int]] = {"onlyoffice": [8000]}
+_CATALOG_SAFE_DEFAULTS: Dict[str, Dict[str, Any]] = {
+    "onlyoffice": {"enableExampleServer": True, "examplePort": 3002},
+    "smartd": {"extraOptions": ["--quit=never"]},
+}
 
 
 @dataclass(frozen=True)
@@ -53,6 +63,7 @@ class NixRenderResult:
     volume_dirs: List[str] = field(default_factory=list)
     oci_containers: Dict[str, List[str]] = field(default_factory=dict)
     system_packages: List[str] = field(default_factory=list)
+    warnings: List[str] = field(default_factory=list)
 
 
 def _sanitize_identifier(raw: str) -> str:
@@ -362,12 +373,11 @@ class NixConfigRenderer:
                     svc_overrides[opt_key] = g_val
 
         all_opt_names = {o.short_name for o in module.options}
-        if svc_id == "onlyoffice" and (
-            "enableExampleServer" in all_opt_names and "examplePort" in all_opt_names
-        ):
-            svc_overrides.setdefault("enableExampleServer", True)
-            if svc_overrides.get("enableExampleServer"):
-                svc_overrides.setdefault("examplePort", 3002)
+        if "openFirewall" in all_opt_names:
+            svc_overrides.setdefault("openFirewall", True)
+        for def_key, def_val in _CATALOG_SAFE_DEFAULTS.get(svc_id, {}).items():
+            if def_key in all_opt_names:
+                svc_overrides.setdefault(def_key, def_val)
 
         for req_opt in module.get_required_options():
             if req_opt.short_name in svc_overrides:
@@ -721,6 +731,8 @@ class NixConfigRenderer:
         all_volume_dirs: List[str] = []
         oci_containers: Dict[str, List[str]] = {}
         system_packages: List[str] = []
+        render_warnings: List[str] = []
+        reserved_internal_ports: Dict[int, str] = {}
         uses_oci = False
 
         for comp_id in component_ids:
@@ -742,6 +754,16 @@ class NixConfigRenderer:
                 lines, secrets, tcp, udp = self._render_catalog_module(
                     explicit_mod, vars_dict
                 )
+                for iport in _CATALOG_INTERNAL_PORTS.get(svc_id, []):
+                    reserved_internal_ports[iport] = f"nixsvc:{svc_id}"
+                if svc_id not in _CATALOG_SAFE_DEFAULTS and any(
+                    HARDWARE_DECLARATION_RE.search(decl)
+                    for decl in explicit_mod.declarations
+                ):
+                    render_warnings.append(
+                        f"NixOS module 'services.{svc_id}' targets physical "
+                        "hardware/devices and may fail on a virtualized VM."
+                    )
                 rendered_modes[comp_id] = "native"
                 sections.extend(lines)
                 all_secrets.extend(secrets)
@@ -889,13 +911,23 @@ class NixConfigRenderer:
         if not is_valid:
             raise NixSchemaValidationError(invalid_opts)
 
+        unique_tcp = sorted(set(all_tcp_ports))
+        for p in unique_tcp:
+            owner_svc = reserved_internal_ports.get(p)
+            if owner_svc:
+                render_warnings.append(
+                    f"Port conflict detected: exposed container/service TCP port {p} "
+                    f"collides with internal port used by '{owner_svc}'."
+                )
+
         return NixRenderResult(
             nix_content=nix_content,
             secret_files=all_secrets,
             rendered_components=rendered_modes,
-            firewall_tcp_ports=sorted(set(all_tcp_ports)),
+            firewall_tcp_ports=unique_tcp,
             firewall_udp_ports=sorted(set(all_udp_ports)),
             volume_dirs=unique_vol_dirs,
             oci_containers=oci_containers,
             system_packages=unique_system_packages,
+            warnings=render_warnings,
         )

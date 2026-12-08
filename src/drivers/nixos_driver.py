@@ -245,6 +245,33 @@ class NixOSTargetDriver(TargetDriver):
         )
         return False
 
+    @staticmethod
+    def _log_failed_systemd_units(
+        ssh: SSHManager,
+        log_callback: Callable[[str], None],
+    ) -> None:
+        """Captures failed systemd units and journal tails on rebuild error."""
+        _, failed_out = ssh.execute_command(
+            "systemctl --failed --no-legend --plain --no-pager",
+            lambda _msg: None,
+        )
+        failed_lines = [
+            line.strip()
+            for line in (failed_out or "").splitlines()
+            if line.strip() and line.strip() != "ok"
+        ]
+        if not failed_lines:
+            return
+        log_callback(
+            "DIAGNOSTIC: Failed systemd units on target:\n"
+            + "\n".join(failed_lines[:5])
+        )
+        first_unit = failed_lines[0].split()[0]
+        ssh.execute_command(
+            f"journalctl -u {shlex.quote(first_unit)} -n 12 --no-pager",
+            log_callback,
+        )
+
     def deploy(
         self,
         device: Dict[str, Any],
@@ -268,6 +295,8 @@ class NixOSTargetDriver(TargetDriver):
             f"component(s): {', '.join(component_ids)}"
         )
         render_result = self.renderer.render_components(component_ids, global_vars)
+        for warning in render_result.warnings:
+            log_callback(f"WARNING: {warning}")
 
         ip = str(device.get("ip") or "")
         username = str(device.get("username") or "root")
@@ -325,6 +354,7 @@ class NixOSTargetDriver(TargetDriver):
             log_callback("INFO: Running 'nixos-rebuild test' on target...")
             test_code, _ = ssh.execute_command("nixos-rebuild test", log_callback)
             if test_code != 0:
+                self._log_failed_systemd_units(ssh, log_callback)
                 log_callback(
                     f"ERROR: 'nixos-rebuild test' failed with exit code {test_code}. "
                     "Aborting before 'nixos-rebuild switch'."
@@ -348,6 +378,7 @@ class NixOSTargetDriver(TargetDriver):
             log_callback("INFO: Running 'nixos-rebuild switch' on target...")
             switch_code, _ = ssh.execute_command("nixos-rebuild switch", log_callback)
             if switch_code != 0:
+                self._log_failed_systemd_units(ssh, log_callback)
                 log_callback(
                     f"ERROR: 'nixos-rebuild switch' failed (exit {switch_code})."
                 )

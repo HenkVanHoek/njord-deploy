@@ -9,9 +9,12 @@ import pytest
 
 from managers.component_reader import ComponentReader
 from scripts.proxmox_nixos_test_runner import (
+    NixScenarioResult,
+    build_curated_nixos_queue,
     build_proxmox_client,
     parse_args,
     run_nixos_test_suite,
+    save_verified_nixos_registry,
     verify_nixos_invariants,
     wait_for_ssh,
     wait_for_task,
@@ -313,3 +316,65 @@ def test_nixos_failure_diagnostics_and_combined_flag(tmp_path: Path):
     assert res[0].passed is False
     assert res[0].vmid == 998
     assert res[0].ip == "10.99.0.31"
+
+
+def test_curated_nixos_queue_and_registry_persistence(tmp_path: Path):
+    from drivers.nixos_catalog import NixOSCatalog
+    from drivers.nixos_upstream_sync import build_catalog_db
+
+    meta_file = tmp_path / "meta.json"
+    meta_file.write_text(
+        json.dumps(
+            {
+                "components": {
+                    "caddy": {},
+                    "vaultwarden": {},
+                    "smartd": {},
+                    "hwmod": {},
+                    "reqmod": {},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    reader = ComponentReader(metadata_path=meta_file, templates_path=tmp_path)
+    db_path = tmp_path / "queue_catalog.db"
+    build_catalog_db(
+        options_data={
+            "services.caddy.enable": {"type": "boolean"},
+            "services.vaultwarden.enable": {"type": "boolean"},
+            "services.smartd.enable": {"type": "boolean"},
+            "services.hwmod.enable": {
+                "type": "boolean",
+                "declarations": ["nixos/modules/services/hardware/hwmod.nix"],
+            },
+            "services.reqmod.enable": {"type": "boolean"},
+            "services.reqmod.domain": {"type": "string"},
+        },
+        packages_data=None,
+        db_path=db_path,
+    )
+    cat = NixOSCatalog(db_path=db_path)
+    queue, skipped = build_curated_nixos_queue(
+        catalog=cat,
+        reader=reader,
+        verified_ids={"caddy"},
+        limit=2,
+        include_hardware=False,
+    )
+    assert queue == ["nixsvc:smartd", "nixsvc:vaultwarden"]
+    assert ("caddy", "already_verified") in skipped
+    assert ("hwmod", "hardware_dependent") in skipped
+    assert ("reqmod", "requires_options:domain") in skipped
+
+    reg_path = tmp_path / "verified.json"
+    save_verified_nixos_registry(
+        [
+            NixScenarioResult("s1", ["nixsvc:vaultwarden"], True, "ok"),
+            NixScenarioResult("s2", ["nixsvc:broken"], False, "fail"),
+        ],
+        registry_path=reg_path,
+    )
+    saved = json.loads(reg_path.read_text(encoding="utf-8"))
+    assert "vaultwarden" in saved["verified"]
+    assert "broken" not in saved["verified"]

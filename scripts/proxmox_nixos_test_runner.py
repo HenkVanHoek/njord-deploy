@@ -19,7 +19,7 @@ import urllib.parse
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from dotenv import load_dotenv
 
@@ -28,6 +28,11 @@ sys.path.insert(0, str(project_root))
 sys.path.insert(0, str(project_root / "src"))
 
 from drivers import NixOSTargetDriver  # noqa: E402
+from drivers.nixos_catalog import (  # noqa: E402
+    DEFAULT_VERIFIED_NIXSVC_PATH,
+    NixOSCatalog,
+    load_verified_nixsvc_ids,
+)
 from managers.component_reader import ComponentReader  # noqa: E402
 from managers.ssh_manager import SSHManager  # noqa: E402
 from utils.proxmox_client import ProxmoxClient  # noqa: E402
@@ -73,6 +78,69 @@ DEFAULT_MATRIX: List[Tuple[str, List[str], Dict[str, Any]]] = [
         },
     ),
 ]
+
+CORE_INFRA_NIXSVC_IDS: Tuple[str, ...] = (
+    "adguardhome",
+    "caddy",
+    "cockpit",
+    "fail2ban",
+    "mariadb",
+    "nfs-server",
+    "nginx",
+    "onlyoffice",
+    "openssh",
+    "postgresql",
+    "redis",
+    "samba",
+    "samba-wsdd",
+    "smartd",
+    "unbound",
+    "uptime-kuma",
+)
+
+
+def build_curated_nixos_queue(
+    catalog: NixOSCatalog,
+    reader: ComponentReader,
+    verified_ids: Optional[Set[str]] = None,
+    limit: int = 20,
+    include_hardware: bool = False,
+) -> Tuple[List[str], List[Tuple[str, str]]]:
+    """Builds prioritized nixsvc:<id> batch test queue from core + curated apps."""
+    known_verified = (
+        verified_ids if verified_ids is not None else load_verified_nixsvc_ids()
+    )
+    candidates: List[str] = list(CORE_INFRA_NIXSVC_IDS)
+    curated_ids = sorted(reader.get_all_components().keys())
+    for cid in curated_ids:
+        if cid not in candidates:
+            candidates.append(cid)
+
+    queue: List[str] = []
+    skipped: List[Tuple[str, str]] = []
+    for sid in candidates:
+        mod = catalog.get_service(sid)
+        if mod is None:
+            continue
+        if sid in known_verified:
+            skipped.append((sid, "already_verified"))
+            continue
+        if mod.is_hardware_dependent and not include_hardware and sid != "smartd":
+            skipped.append((sid, "hardware_dependent"))
+            continue
+        non_sec_reqs = [
+            opt.short_name
+            for opt in mod.get_required_options()
+            if not opt.is_secret_file
+        ]
+        if non_sec_reqs:
+            skipped.append((sid, f"requires_options:{','.join(non_sec_reqs)}"))
+            continue
+        queue.append(f"nixsvc:{sid}")
+        if limit > 0 and len(queue) >= limit:
+            break
+
+    return queue, skipped
 
 
 @dataclass
@@ -606,6 +674,32 @@ def save_nixos_results(
     return target
 
 
+def save_verified_nixos_registry(
+    results: List[NixScenarioResult],
+    registry_path: Optional[Path] = None,
+) -> Path:
+    """Persists newly passed nixsvc:* services into verified_nixos_services.json."""
+    target = registry_path or DEFAULT_VERIFIED_NIXSVC_PATH
+    existing_ids = load_verified_nixsvc_ids(target)
+    for res in results:
+        if not res.passed:
+            continue
+        for cid in res.components:
+            if cid.startswith("nixsvc:"):
+                svc_id = cid[len("nixsvc:") :].strip()
+                if svc_id:
+                    existing_ids.add(svc_id)
+
+    payload = {
+        "verified": sorted(existing_ids),
+        "source": "proxmox_nixos_test_runner",
+        "last_updated": datetime.now(timezone.utc).isoformat(),
+    }
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    return target
+
+
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     """Parses CLI arguments for the NixOS Proxmox test runner."""
     parser = argparse.ArgumentParser(
@@ -643,36 +737,87 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         action="store_true",
         help="Bundle all --components into one combined nixos-rebuild scenario.",
     )
+    parser.add_argument(
+        "--curated-batch",
+        action="store_true",
+        help="Auto-build test queue from core infra + curated app NixOS matches.",
+    )
+    parser.add_argument(
+        "--batch-limit",
+        type=int,
+        default=20,
+        help="Maximum services to run in --curated-batch mode (default 20).",
+    )
+    parser.add_argument(
+        "--include-hardware",
+        action="store_true",
+        help="Include hardware-dependent modules when building --curated-batch.",
+    )
+    parser.add_argument(
+        "--update-verified",
+        action="store_true",
+        help="Merge passing nixsvc:* modules into config/verified_nixos_services.json.",
+    )
+    parser.add_argument(
+        "--dry-run-queue",
+        action="store_true",
+        help="Print --curated-batch queue and skipped items without starting a VM.",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: Optional[List[str]] = None) -> int:  # pragma: no cover
     """CLI entrypoint."""
     args = parse_args(argv)
-    client, node, env_tpl_id = build_proxmox_client()
-    template_id = args.template_id or env_tpl_id
+    comp_reader = ComponentReader(
+        metadata_path=project_root / "config" / "components_metadata.json",
+        templates_path=project_root / "component_templates",
+    )
 
-    if args.components.strip():
+    if args.curated_batch:
+        catalog = NixOSCatalog()
+        queue, skipped = build_curated_nixos_queue(
+            catalog=catalog,
+            reader=comp_reader,
+            limit=args.batch_limit,
+            include_hardware=args.include_hardware,
+        )
+        if args.dry_run_queue:
+            print(f"Queue ({len(queue)}): {', '.join(queue)}")
+            print(f"Skipped ({len(skipped)}): {skipped}")
+            return 0
+        scenarios: List[Tuple[str, List[str], Dict[str, Any]]] = [
+            (cid.replace(":", "-"), [cid], {}) for cid in queue
+        ]
+    elif args.components.strip():
         comp_ids = [c.strip() for c in args.components.split(",") if c.strip()]
         if args.combined:
-            scenarios: List[Tuple[str, List[str], Dict[str, Any]]] = [
-                ("custom", comp_ids, {})
-            ]
+            scenarios = [("custom", comp_ids, {})]
         else:
             scenarios = [(cid, [cid], {}) for cid in comp_ids]
     else:
         scenarios = DEFAULT_MATRIX
+
+    if not scenarios:
+        print("No scenarios to run (queue empty).")
+        return 0
+
+    client, node, env_tpl_id = build_proxmox_client()
+    template_id = args.template_id or env_tpl_id
 
     results = run_nixos_test_suite(
         client=client,
         node=node,
         template_id=template_id,
         scenarios=scenarios,
-        test_only=args.test_only,
+        test_only=args.test_only or args.curated_batch,
         keep_vm=args.keep_vm,
         timeout=args.timeout,
+        reader=comp_reader,
     )
     save_nixos_results(results)
+    if args.update_verified:
+        save_verified_nixos_registry(results)
 
     print("\n=== NixOS Proxmox Test Matrix Summary ===")
     all_passed = True

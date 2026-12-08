@@ -97,6 +97,11 @@ def test_nixos_catalog_endpoint(nixos_client, tmp_path: Path):
     data = json.loads(res.data)
     assert data["total"] == 1
     assert data["items"][0]["service_id"] == "caddy"
+    assert data["items"][0]["is_verified"] is True
+
+    res_ver = nixos_client.get("/api/nixos/catalog?verified_only=true")
+    assert res_ver.status_code == 200
+    assert all(item["is_verified"] for item in json.loads(res_ver.data)["items"])
 
     # Invalid numeric query params gracefully default
     res_bad = nixos_client.get(
