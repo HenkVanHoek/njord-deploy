@@ -236,6 +236,8 @@
     let managedDeviceCache = {};
     /** @type {string[]} */
     let selectedComponentsCache = [];
+    /** @type {boolean} */
+    let defaultServicesInitialized = false;
     /** @type {Set<string>} */
     let selectedNixosCatalogIds = new Set();
     /** @type {Map<string, any>} */
@@ -259,6 +261,7 @@
     const clearAllWizardState = () => {
         managedDeviceCache = {};
         selectedComponentsCache = [];
+        defaultServicesInitialized = false;
         selectedNixosCatalogIds = new Set();
         selectedNixosItemsMap = new Map();
         allSoftwareCache = [];
@@ -1076,7 +1079,7 @@
         const escapedId = escapeHTML(component.id);
         const escapedName = escapeHTML(component.name);
         const escapedDesc = escapeHTML(component.description);
-        const isChecked = selectedComponentsCache.includes(component.id) || component.default;
+        const isChecked = selectedComponentsCache.includes(component.id);
 
         let iconClass = "fa-solid fa-cubes text-secondary";
         const lowerId = component.id.toLowerCase();
@@ -1184,6 +1187,18 @@
             const packages = softwareData.available_packages || {};
             const groups = groupsData.groups;
             const allGroupedComponents = new Set(Object.values(groups).flatMap(g => Array.isArray(g) ? g : g.components));
+            const isExistingTarget = Object.values(managedDeviceCache).some(d => d && d.existing_target === true);
+            const defaultCompIds = allSoftwareCache.filter(c => c.default).map(c => c.id);
+            if (!defaultServicesInitialized) {
+                defaultServicesInitialized = true;
+                if (!isExistingTarget) {
+                    defaultCompIds.forEach(id => {
+                        if (!selectedComponentsCache.includes(id)) {
+                            selectedComponentsCache.push(id);
+                        }
+                    });
+                }
+            }
 
             let tabNavHTML = '<div class="nav flex-column nav-pills" id="v-pills-tab" role="tablist" aria-orientation="vertical">';
             let tabContentHTML = '<div class="tab-content" id="v-pills-tabContent">';
@@ -1484,10 +1499,75 @@
                         <h2 class="h4 mb-1"><i class="fa-solid fa-store me-2 text-primary"></i>Applications Marketplace</h2>
                         <p class="text-muted small mb-0">${hasNixosTarget ? 'Choose from NjordDeploy Curated &amp; Verified stacks, declarative NixOS Services, or 130,000+ Nixpkgs packages.' : 'Browse categories or search across all available services and stacks.'}</p>
                     </div>
+                    <div class="card p-2 px-3 mb-3 border-secondary" id="step2-selection-summary-card">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div class="d-flex flex-wrap align-items-center gap-1" id="step2-selected-chips"></div>
+                            ${defaultCompIds.length > 0 ? `
+                            <div class="form-check form-switch mb-0 small">
+                                <input class="form-check-input" type="checkbox" id="toggle-default-services-switch" style="cursor: pointer;">
+                                <label class="form-check-label fw-semibold" for="toggle-default-services-switch" style="cursor: pointer;">
+                                    Pre-select Default Utilities (${escapeHTML(defaultCompIds.map(id => allSoftwareCache.find(c => c.id === id)?.name || id).join(' & '))})
+                                </label>
+                                <span class="text-muted d-block" style="font-size: 0.75rem;">Disable when installing onto an existing server where these already run.</span>
+                            </div>` : ''}
+                        </div>
+                    </div>
                     ${catalogBodyHtml}
                     <div id="step3-action-area"></div>
                 </div>
             `;
+
+            const paneRefreshers = [];
+            const setCuratedCardVisual = (compId, isSelected) => {
+                const cb = /** @type {HTMLInputElement | null} */ (document.getElementById(`comp-${compId}`));
+                const card = document.querySelector(`.component-card[data-component-id="${compId}"]`);
+                if (cb) cb.checked = isSelected;
+                if (card) {
+                    const btn = card.querySelector('.btn-select-software');
+                    if (isSelected) {
+                        card.classList.add('border-success');
+                        if (btn) {
+                            btn.className = 'btn btn-success btn-select-software mt-3 w-100';
+                            btn.innerHTML = '<i class="fa-solid fa-check me-2"></i>Selected';
+                        }
+                    } else {
+                        card.classList.remove('border-success');
+                        if (btn) {
+                            btn.className = 'btn btn-outline-primary btn-select-software mt-3 w-100';
+                            btn.innerHTML = 'Select';
+                        }
+                    }
+                }
+            };
+
+            const syncStep2SummaryBar = () => {
+                const curatedCheckedIds = Array.from(document.querySelectorAll('#v-pills-tabContent .form-check-input:not(.package-checkbox):checked'))
+                    .map(el => (/** @type {HTMLInputElement} */ (el)).value);
+                selectedComponentsCache = Array.from(new Set([...curatedCheckedIds, ...Array.from(selectedNixosCatalogIds)]));
+
+                const defaultSwitch = /** @type {HTMLInputElement | null} */ (document.getElementById('toggle-default-services-switch'));
+                if (defaultSwitch && defaultCompIds.length > 0) {
+                    defaultSwitch.checked = defaultCompIds.every(id => selectedComponentsCache.includes(id));
+                }
+
+                const chipsEl = document.getElementById('step2-selected-chips');
+                if (chipsEl) {
+                    if (selectedComponentsCache.length === 0) {
+                        chipsEl.innerHTML = '<span class="small text-muted"><i class="fa-solid fa-circle-info me-1"></i>No services selected yet.</span>';
+                    } else {
+                        const labelHtml = '<span class="small fw-semibold text-muted me-1">Selected:</span>';
+                        const chipsHtml = selectedComponentsCache.map(cid => {
+                            const meta = allSoftwareCache.find(c => c.id === cid) || selectedNixosItemsMap.get(cid);
+                            const label = meta ? meta.name : cid;
+                            const badgeCls = (cid.startsWith('nixsvc:') || cid.startsWith('nixpkg:'))
+                                ? 'badge bg-info text-dark d-inline-flex align-items-center gap-1'
+                                : 'badge bg-success text-white d-inline-flex align-items-center gap-1';
+                            return `<span class="${badgeCls}" style="cursor: pointer;" data-remove-comp-id="${escapeHTML(cid)}" title="Click to skip/remove from this deployment">${escapeHTML(label)} <i class="fa-solid fa-xmark"></i></span>`;
+                        }).join('');
+                        chipsEl.innerHTML = labelHtml + chipsHtml;
+                    }
+                }
+            };
 
             // Interactive Selection Logic for Cards
             document.querySelectorAll('.component-card').forEach(card => {
@@ -1535,6 +1615,7 @@
                     }
 
                     updatePackageCheckboxes();
+                    syncStep2SummaryBar();
                 });
             });
 
@@ -1551,27 +1632,7 @@
 
                     // Update all associated component cards
                     compIds.forEach(id => {
-                        const compCheckbox = /** @type {HTMLInputElement} */ (document.getElementById(`comp-${id}`));
-                        const compCard = document.querySelector(`.component-card[data-component-id="${id}"]`);
-                        if (compCheckbox) {
-                            compCheckbox.checked = checkbox.checked;
-                            if (compCard) {
-                                const compBtn = compCard.querySelector('.btn-select-software');
-                                if (checkbox.checked) {
-                                    compCard.classList.add('border-success');
-                                    if (compBtn) {
-                                        compBtn.className = 'btn btn-success btn-select-software mt-3 w-100';
-                                        compBtn.innerHTML = '<i class="fa-solid fa-check me-2"></i>Selected';
-                                    }
-                                } else {
-                                    compCard.classList.remove('border-success');
-                                    if (compBtn) {
-                                        compBtn.className = 'btn btn-outline-primary btn-select-software mt-3 w-100';
-                                        compBtn.innerHTML = 'Select';
-                                    }
-                                }
-                            }
-                        }
+                        setCuratedCardVisual(id, checkbox.checked);
                     });
 
                     // Update package card visual state
@@ -1590,6 +1651,7 @@
                             button.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles me-1"></i>Select 1-Click Bundle';
                         }
                     }
+                    syncStep2SummaryBar();
                 });
             });
 
@@ -1762,6 +1824,38 @@
                 pill.textContent = String(count);
                 pill.classList.toggle('d-none', count === 0);
             };
+
+            const defaultToggleEl = /** @type {HTMLInputElement | null} */ (document.getElementById('toggle-default-services-switch'));
+            if (defaultToggleEl) {
+                defaultToggleEl.addEventListener('change', () => {
+                    const enable = defaultToggleEl.checked;
+                    defaultCompIds.forEach(cid => setCuratedCardVisual(cid, enable));
+                    updatePackageCheckboxes();
+                    updateCuratedSelectionPill();
+                    syncStep2SummaryBar();
+                });
+            }
+
+            const step2ChipsContainer = document.getElementById('step2-selected-chips');
+            if (step2ChipsContainer) {
+                step2ChipsContainer.addEventListener('click', (evt) => {
+                    const chip = (/** @type {HTMLElement | null} */ (evt.target))?.closest('[data-remove-comp-id]');
+                    if (!chip) return;
+                    const compId = chip.getAttribute('data-remove-comp-id');
+                    if (!compId) return;
+                    if (compId.startsWith('nixsvc:') || compId.startsWith('nixpkg:')) {
+                        selectedNixosCatalogIds.delete(compId);
+                        selectedNixosItemsMap.delete(compId);
+                        paneRefreshers.forEach(fn => fn());
+                    } else {
+                        setCuratedCardVisual(compId, false);
+                        updatePackageCheckboxes();
+                        updateCuratedSelectionPill();
+                    }
+                    syncStep2SummaryBar();
+                });
+            }
+            syncStep2SummaryBar();
 
             if (hasNixosTarget) {
                 document.querySelectorAll('.component-card, .package-card').forEach(c => {
@@ -1951,6 +2045,7 @@
                             });
                             renderCards();
                             updateNixosTabPills(null);
+                            syncStep2SummaryBar();
                         });
                     }
                     if (grid) {
@@ -1977,8 +2072,13 @@
                             }
                             renderCards();
                             updateNixosTabPills(null);
+                            syncStep2SummaryBar();
                         });
                     }
+                    paneRefreshers.push(() => {
+                        renderCards();
+                        updateNixosTabPills(null);
+                    });
                     paneLoaders.push(() => {
                         nixState.page = 1;
                         return loadPane();
@@ -2131,8 +2231,10 @@
     };
 
     const renderStep4_ConfigureServices = async () => {
-        const curatedChecked = Array.from(document.querySelectorAll('#v-pills-tabContent .form-check-input:not(.package-checkbox):checked')).map(input => (/** @type {HTMLInputElement} */ (input)).value);
-        selectedComponentsCache = Array.from(new Set([...curatedChecked, ...Array.from(selectedNixosCatalogIds)]));
+        if (document.getElementById('v-pills-tabContent')) {
+            const curatedChecked = Array.from(document.querySelectorAll('#v-pills-tabContent .form-check-input:not(.package-checkbox):checked')).map(input => (/** @type {HTMLInputElement} */ (input)).value);
+            selectedComponentsCache = Array.from(new Set([...curatedChecked, ...Array.from(selectedNixosCatalogIds)]));
+        }
         // Option B: Visual progress bar at 75%
         toggleProgressBarVisibility(true, 75);
         if (wizardHeader) {
@@ -2208,6 +2310,13 @@
                 const activeClass = isFirstItem ? 'active' : '';
                 navPillsHTML += `<button class="nav-link text-start ${activeClass}" data-bs-toggle="pill" data-bs-target="#${tabId}" type="button">${escapeHTML(fullComponentData.name)}</button>`;
                 tabContentHTML += `<div class="tab-pane fade show ${activeClass}" id="${tabId}" data-comp-id="${escapedCompId}" role="tabpanel">`;
+                tabContentHTML += `
+                    <div class="d-flex flex-wrap justify-content-between align-items-center border-bottom pb-2 mb-3 gap-2">
+                        <span class="fw-semibold">${escapeHTML(fullComponentData.name)}</span>
+                        <button type="button" class="btn btn-outline-warning btn-sm btn-skip-service" data-comp-id="${escapedCompId}" title="Do not install or reconfigure this service in this deployment">
+                            <i class="fa-solid fa-forward-step me-1"></i>Skip Service (Already Installed)
+                        </button>
+                    </div>`;
 
                 if (componentWithVars?.variables?.length > 0) {
                     componentWithVars.variables.forEach(v => {
@@ -2298,6 +2407,31 @@
             }
 
             addRealTimeValidation();
+
+            document.querySelectorAll('.btn-skip-service').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const skipId = btn.getAttribute('data-comp-id');
+                    if (!skipId) return;
+                    document.querySelectorAll('#variables-container [name]:not(:disabled)').forEach(input => {
+                        const el = /** @type {HTMLInputElement|HTMLSelectElement} */ (input);
+                        finalVariablesCache[el.name] = el.value;
+                    });
+                    componentsToCleanCache = Array.from(document.querySelectorAll('.clean-install-checkbox:checked'))
+                        .map(cb => (/** @type {HTMLElement} */ (cb)).dataset.compId)
+                        .filter(id => id && id !== skipId);
+                    componentsToRestartCache = Array.from(document.querySelectorAll('.restart-checkbox:checked'))
+                        .map(cb => (/** @type {HTMLElement} */ (cb)).dataset.compId)
+                        .filter(id => id && id !== skipId);
+                    selectedComponentsCache = selectedComponentsCache.filter(id => id !== skipId);
+                    selectedNixosCatalogIds.delete(skipId);
+                    selectedNixosItemsMap.delete(skipId);
+                    if (selectedComponentsCache.length === 0) {
+                        await renderStep3_SelectSoftware();
+                    } else {
+                        await renderStep4_ConfigureServices();
+                    }
+                });
+            });
         } catch (error) {
             console.error('Error fetching variables:', error);
             wizardBody.innerHTML = `<p class="text-center text-danger">An error occurred while loading configuration options: ${escapeHTML(error.message)}</p>`;
@@ -4154,7 +4288,8 @@
                         hostname: target.name,
                         username: (target.type === 'lxc' || looksNixosName) ? 'root' : '',
                         password: '',
-                        target_type: looksNixosName ? 'nixos' : 'standard'
+                        target_type: looksNixosName ? 'nixos' : 'standard',
+                        existing_target: true
                     };
 
                     // Auto-probe OS details via SSH key so existing NixOS targets are detected immediately
