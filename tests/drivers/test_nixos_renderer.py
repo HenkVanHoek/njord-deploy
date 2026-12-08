@@ -531,6 +531,14 @@ def test_renderer_uses_sqlite_catalog_from_schema_validator(tmp_path: Path):
                 "type": "string",
                 "default": "localhost",
             },
+            "services.onlyoffice.enableExampleServer": {
+                "type": "boolean",
+                "default": "false",
+            },
+            "services.onlyoffice.examplePort": {
+                "type": "port",
+                "default": "null",
+            },
             "services.customx.enable": {"type": "boolean"},
             "services.customx.graylogServer": {"type": "string"},
         },
@@ -553,18 +561,20 @@ def test_renderer_uses_sqlite_catalog_from_schema_validator(tmp_path: Path):
     }
     assert "services.onlyoffice.enable = true;" in res.nix_content
     assert (
-        'services.onlyoffice.securityNonceFile = "/etc/njordnix/service-secrets/nginx/'
-        in res.nix_content
+        "services.onlyoffice.securityNonceFile = "
+        '"/etc/njordnix/service-secrets/onlyoffice/' in res.nix_content
     )
+    assert "services.onlyoffice.enableExampleServer = true;" in res.nix_content
+    assert "services.onlyoffice.examplePort = 3002;" in res.nix_content
     assert 'services.customx.graylogServer = "logs.example.com";' in res.nix_content
     assert "nixpkgs.config.allowUnfree" not in res.nix_content
     assert 80 in res.firewall_tcp_ports
     assert len(res.secret_files) == 1
-    assert res.secret_files[0].group == "nginx"
+    assert res.secret_files[0].group == "onlyoffice"
     assert res.secret_files[0].mode == "0640"
     assert (
-        "z /etc/njordnix/service-secrets/nginx/onlyoffice_securityNonceFile "
-        "0640 root nginx -" in res.nix_content
+        "z /etc/njordnix/service-secrets/onlyoffice/onlyoffice_securityNonceFile "
+        "0640 root onlyoffice -" in res.nix_content
     )
     assert res.secret_files[0].content.startswith('set $secure_link_secret "')
 

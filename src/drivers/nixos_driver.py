@@ -99,15 +99,26 @@ class NixOSTargetDriver(TargetDriver):
             return False
 
         quoted_path = shlex.quote(secret.remote_path)
-        perm_cmd = f"chown root:root {quoted_path} && chmod 0600 {quoted_path}"
+        if secret.group == "root":
+            perm_cmd = f"chown root:root {quoted_path} && chmod 0600 {quoted_path}"
+        else:
+            quoted_grp = shlex.quote(secret.group)
+            quoted_mode = shlex.quote(secret.mode)
+            perm_cmd = (
+                f"if getent group {quoted_grp} >/dev/null 2>&1; then "
+                f"chown root:{quoted_grp} {quoted_path} && "
+                f"chmod {quoted_mode} {quoted_path}; "
+                f"else chown root:root {quoted_path} && chmod 0600 {quoted_path}; fi"
+            )
         exit_code, _ = ssh.execute_command(perm_cmd, log_callback)
         if exit_code != 0:
             log_callback(
-                f"ERROR: Failed to enforce 0600 root:root on '{secret.remote_path}'."
+                f"ERROR: Failed to set {secret.mode} on '{secret.remote_path}'."
             )
             return False
         log_callback(
-            f"INFO: Secret '{secret.remote_path}' deployed with mode 0600 (root:root)."
+            f"INFO: Secret '{secret.remote_path}' deployed with mode "
+            f"{secret.mode} ({secret.owner}:{secret.group})."
         )
         return True
 
@@ -181,7 +192,7 @@ class NixOSTargetDriver(TargetDriver):
                 if unit not in units:
                     units.append(unit)
         if "services.onlyoffice.enable = true;" in render_result.nix_content or any(
-            sec.group == "nginx" for sec in render_result.secret_files
+            sec.group in ("nginx", "onlyoffice") for sec in render_result.secret_files
         ):
             units.append("nginx.service")
         if "services.onlyoffice.enable = true;" in render_result.nix_content:

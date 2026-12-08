@@ -353,6 +353,14 @@ class NixConfigRenderer:
                 if opt_key and opt_key not in svc_overrides and g_val not in ("", None):
                     svc_overrides[opt_key] = g_val
 
+        all_opt_names = {o.short_name for o in module.options}
+        if svc_id == "onlyoffice" and (
+            "enableExampleServer" in all_opt_names and "examplePort" in all_opt_names
+        ):
+            svc_overrides.setdefault("enableExampleServer", True)
+            if svc_overrides.get("enableExampleServer"):
+                svc_overrides.setdefault("examplePort", 3002)
+
         for req_opt in module.get_required_options():
             if req_opt.short_name in svc_overrides:
                 continue
@@ -387,7 +395,7 @@ class NixConfigRenderer:
                 if not raw_val:
                     continue
                 is_nonce = clean_key.lower() == "securitynoncefile"
-                sec_group = "nginx" if is_nonce else "root"
+                sec_group = "onlyoffice" if is_nonce else "root"
                 sec_mode = "0640" if is_nonce else "0600"
                 sec_path = self._secret_remote_path(svc_id, clean_key, group=sec_group)
                 if is_nonce and "secure_link_secret" not in raw_val:
