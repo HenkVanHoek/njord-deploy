@@ -1,6 +1,6 @@
 # Proxmox Automated Component Testing Report - All Components Master Matrix
 
-**Run Timestamp:** 2026-12-07 07:19:14
+**Run Timestamp:** 2026-12-08 07:33:45
 **Execution Profile:** `MATRIX (4 envs)` | **Total Tested:** 499 | **Passed:** 493 | **Skipped:** 5 | **Failed:** 1
 
 ## Results Table
@@ -11,7 +11,7 @@
 | 2026-09-14 09:46:40 | `actual-budget`       | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 11:00:22 | `actual-budget`       | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 12:19:28 | `actual-budget`       | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
-| 2026-12-03 07:17:57 | `adguard-home`        | `LXC`  | `DOCKER` | 107   | 192.168.178.199 | success    | Running    | OK   | **✅ PASS**     |
+| 2026-12-08 07:17:12 | `adguard-home`        | `LXC`  | `DOCKER` | 107   | 192.168.178.199 | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 09:47:00 | `adguard-home`        | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 11:01:39 | `adguard-home`        | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 12:20:13 | `adguard-home`        | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
@@ -55,7 +55,7 @@
 | 2026-09-14 09:51:11 | `conduit`             | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | N/A  | **✅ PASS**     |
 | 2026-09-14 11:11:53 | `conduit`             | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | N/A  | **✅ PASS**     |
 | 2026-09-14 12:28:08 | `conduit`             | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | N/A  | **✅ PASS**     |
-| 2026-10-09 07:17:55 | `cyberchef`           | `LXC`  | `DOCKER` | 107   | 192.168.178.199 | success    | Running    | OK   | **✅ PASS**     |
+| 2026-12-08 07:19:36 | `cyberchef`           | `LXC`  | `DOCKER` | 107   | 192.168.178.199 | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 09:51:26 | `cyberchef`           | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 11:12:10 | `cyberchef`           | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 12:28:25 | `cyberchef`           | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
@@ -95,7 +95,7 @@
 | 2026-09-14 10:02:44 | `esphome`             | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 11:16:26 | `esphome`             | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 12:34:15 | `esphome`             | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
-| 2026-11-08 07:27:39 | `etherpad`            | `LXC`  | `DOCKER` | 107   | 192.168.178.55  | success    | Running    | OK   | **✅ PASS**     |
+| 2026-12-08 07:21:02 | `etherpad`            | `LXC`  | `DOCKER` | 107   | 192.168.178.199 | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 10:03:17 | `etherpad`            | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 11:17:01 | `etherpad`            | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 12:34:56 | `etherpad`            | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
@@ -167,7 +167,7 @@
 | 2026-09-14 10:11:21 | `homarr`              | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 11:32:26 | `homarr`              | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 12:45:21 | `homarr`              | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
-| 2026-12-03 07:25:09 | `homeassistant`       | `LXC`  | `DOCKER` | 107   | 192.168.178.199 | success    | Running    | OK   | **✅ PASS**     |
+| 2026-12-08 07:22:53 | `homeassistant`       | `LXC`  | `DOCKER` | 107   | 192.168.178.199 | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 10:11:55 | `homeassistant`       | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 11:34:09 | `homeassistant`       | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 12:46:09 | `homeassistant`       | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
@@ -179,7 +179,7 @@
 | 2026-09-14 10:13:22 | `homepage`            | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 11:35:56 | `homepage`            | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 12:47:57 | `homepage`            | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
-| 2026-09-14 09:06:36 | `homer`               | `LXC`  | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
+| 2026-12-08 07:25:10 | `homer`               | `LXC`  | `DOCKER` | 107   | 192.168.178.199 | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 10:13:44 | `homer`               | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 11:36:22 | `homer`               | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 12:48:23 | `homer`               | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
@@ -204,7 +204,7 @@
 | 2026-09-14 10:16:42 | `kavita`              | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 11:38:59 | `kavita`              | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 12:52:14 | `kavita`              | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
-| 2026-11-05 14:29:39 | `komga`               | `LXC`  | `DOCKER` | 107   | 192.168.178.102 | success    | Running    | OK   | **✅ PASS**     |
+| 2026-12-08 07:26:34 | `komga`               | `LXC`  | `DOCKER` | 107   | 192.168.178.199 | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 10:17:22 | `komga`               | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 11:39:40 | `komga`               | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 12:53:03 | `komga`               | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
@@ -308,7 +308,7 @@
 | 2026-09-14 10:29:51 | `ollama`              | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | N/A  | **✅ PASS**     |
 | 2026-09-14 11:53:03 | `ollama`              | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | N/A  | **✅ PASS**     |
 | 2026-09-14 13:13:27 | `ollama`              | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | N/A  | **✅ PASS**     |
-| 2026-11-27 09:15:59 | `open-webui`          | `LXC`  | `DOCKER` | 107   | 192.168.178.199 | success    | Running    | OK   | **✅ PASS**     |
+| 2026-12-08 07:28:18 | `open-webui`          | `LXC`  | `DOCKER` | 107   | 192.168.178.199 | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 10:31:04 | `open-webui`          | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 11:54:14 | `open-webui`          | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 13:14:47 | `open-webui`          | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
@@ -389,7 +389,7 @@
 | 2026-09-14 10:43:42 | `scrutiny`            | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 12:05:13 | `scrutiny`            | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 13:27:38 | `scrutiny`            | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
-| 2026-09-18 16:54:35 | `scrypted`            | `LXC`  | `DOCKER` | 106   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
+| 2026-12-08 07:31:17 | `scrypted`            | `LXC`  | `DOCKER` | 107   | 192.168.178.199 | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 10:44:09 | `scrypted`            | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 12:05:43 | `scrypted`            | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 13:28:14 | `scrypted`            | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
@@ -414,7 +414,7 @@
 | 2026-09-14 12:08:08 | `silverbullet`        | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 13:30:59 | `silverbullet`        | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-12-04 12:40:19 | `snapotter`           | `LXC`  | `DOCKER` | 107   | 192.168.178.172 | success    | Running    | OK   | **✅ PASS**     |
-| 2026-11-03 07:58:55 | `sonarr`              | `LXC`  | `DOCKER` | 107   | 192.168.178.156 | success    | Running    | OK   | **✅ PASS**     |
+| 2026-12-08 07:33:17 | `sonarr`              | `LXC`  | `DOCKER` | 107   | 192.168.178.199 | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 10:46:51 | `sonarr`              | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 12:08:43 | `sonarr`              | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 13:31:50 | `sonarr`              | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
@@ -446,7 +446,7 @@
 | 2026-09-14 10:51:05 | `teslamate`           | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 12:11:48 | `teslamate`           | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 13:36:47 | `teslamate`           | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
-| 2026-10-31 08:59:41 | `traefik`             | `LXC`  | `DOCKER` | 107   | 192.168.178.142 | skipped    | Stopped    | N/A  | **⚠️ SKIPPED** |
+| 2026-12-08 07:18:30 | `traefik`             | `LXC`  | `DOCKER` | 107   | 192.168.178.199 | skipped    | Stopped    | N/A  | **⚠️ SKIPPED** |
 | 2026-09-14 10:51:32 | `traefik`             | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | skipped    | Stopped    | N/A  | **⚠️ SKIPPED** |
 | 2026-09-14 12:12:18 | `traefik`             | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 13:37:18 | `traefik`             | `VM`   | `PODMAN` | 104   | 10.99.0.199     | skipped    | Stopped    | N/A  | **⚠️ SKIPPED** |
@@ -1425,13 +1425,6 @@
 - **VM ID:** 104 | **IP:** `10.99.0.199`
 
 ![homepage Web UI](images/test_screenshots/homepage_vm_podman_20260914_124820.png)
-
-### Component: `homer` (LXC + DOCKER)
-- **Web UI Endpoint:** [http://10.99.0.199:8085](http://10.99.0.199:8085)
-- **Target Mode:** `LXC` | **Engine:** `DOCKER`
-- **VM ID:** 104 | **IP:** `10.99.0.199`
-
-![homer Web UI](images/test_screenshots/homer_lxc_docker_20260914_090648.png)
 
 ### Component: `homer` (LXC + PODMAN)
 - **Web UI Endpoint:** [http://10.99.0.199:8085](http://10.99.0.199:8085)
@@ -2461,13 +2454,6 @@
 - **VM ID:** 104 | **IP:** `10.99.0.199`
 
 ![scrutiny Web UI](images/test_screenshots/scrutiny_vm_podman_20260914_132811.png)
-
-### Component: `scrypted` (LXC + DOCKER)
-- **Web UI Endpoint:** [https://10.99.0.199:10443](https://10.99.0.199:10443)
-- **Target Mode:** `LXC` | **Engine:** `DOCKER`
-- **VM ID:** 106 | **IP:** `10.99.0.199`
-
-![scrypted Web UI](images/test_screenshots/scrypted_lxc_docker_20260918_165515.png)
 
 ### Component: `scrypted` (LXC + PODMAN)
 - **Web UI Endpoint:** [https://10.99.0.199:10443](https://10.99.0.199:10443)

@@ -7,6 +7,26 @@
     "type": "list of 16 bit unsigned integer; between 0 and 65535 (both inclusive)",
     "description": "List of UDP ports on which incoming connections are accepted."
   },
+  "nix.gc.automatic": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to automatically run the Nix garbage collector on a schedule."
+  },
+  "nix.gc.dates": {
+    "type": "string",
+    "default": "03:15",
+    "description": "Systemd calendar expression for automated Nix garbage collection."
+  },
+  "nix.gc.options": {
+    "type": "string",
+    "default": "",
+    "description": "Extra CLI options passed to nix-collect-garbage."
+  },
+  "nix.settings.auto-optimise-store": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether Nix automatically hard-links identical files in the store."
+  },
   "services.adguardhome.enable": {
     "type": "boolean",
     "default": false,

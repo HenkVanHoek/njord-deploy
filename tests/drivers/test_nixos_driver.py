@@ -130,9 +130,10 @@ def test_deploy_success_secrets_and_two_phase_rebuild(tmp_path: Path):
         and "chmod 0600 /etc/njordnix/secrets/vaultwarden_ADMIN_TOKEN_HASH" in c
         for c in cmds
     )
+    dry_idx = cmds.index("nixos-rebuild dry-build")
     test_idx = cmds.index("nixos-rebuild test")
     switch_idx = cmds.index("nixos-rebuild switch")
-    assert test_idx < switch_idx
+    assert dry_idx < test_idx < switch_idx
     assert all(
         "configuration.nix" not in str(c) or "Imported once" in str(c) for c in cmds
     )
@@ -297,3 +298,54 @@ def test_deployment_manager_nixos_dispatch(tmp_path: Path, monkeypatch):
     )
     assert tasks_fail["t_fail"]["status"] == "failed"
     assert isinstance(NixConfigRenderer(reader), NixConfigRenderer)
+
+
+def test_deploy_dry_build_failure_local_warning_and_skip(tmp_path: Path):
+    reader = _make_reader(tmp_path)
+
+    # 1. dry-build failure aborts before nixos-rebuild test or switch
+    ssh_dry_fail = _make_mock_ssh(
+        cmd_results={"nixos-rebuild dry-build": (1, "error: undefined variable")}
+    )
+    fail_logs: list[str] = []
+    ok_fail = NixOSTargetDriver(
+        component_reader=reader,
+        ssh_factory=lambda **kw: ssh_dry_fail,
+    ).deploy({"ip": "10.0.0.50"}, [{"id": "caddy"}], {}, fail_logs.append)
+    assert ok_fail is False
+    fail_cmds = [call[0][0] for call in ssh_dry_fail.execute_command.call_args_list]
+    assert "nixos-rebuild dry-build" in fail_cmds
+    assert "nixos-rebuild test" not in fail_cmds
+    assert "nixos-rebuild switch" not in fail_cmds
+    assert any("Aborting before 'nixos-rebuild test'" in msg for msg in fail_logs)
+
+    # 2. dry-build detecting local derivation builds logs a warning and proceeds
+    ssh_local_build = _make_mock_ssh(
+        cmd_results={
+            "nixos-rebuild dry-build": (0, "these 2 derivations will be built:")
+        }
+    )
+    warn_logs: list[str] = []
+    ok_warn = NixOSTargetDriver(
+        component_reader=reader,
+        ssh_factory=lambda **kw: ssh_local_build,
+    ).deploy({"ip": "10.0.0.50"}, [{"id": "caddy"}], {}, warn_logs.append)
+    assert ok_warn is True
+    assert any("require local compilation" in msg for msg in warn_logs)
+
+    # 3. NIXOS_SKIP_DRY_BUILD skips nixos-rebuild dry-build cleanly
+    ssh_skip = _make_mock_ssh()
+    skip_logs: list[str] = []
+    ok_skip = NixOSTargetDriver(
+        component_reader=reader,
+        ssh_factory=lambda **kw: ssh_skip,
+    ).deploy(
+        {"ip": "10.0.0.50"},
+        [{"id": "caddy"}],
+        {"NIXOS_SKIP_DRY_BUILD": "true"},
+        skip_logs.append,
+    )
+    assert ok_skip is True
+    skip_cmds = [call[0][0] for call in ssh_skip.execute_command.call_args_list]
+    assert "nixos-rebuild dry-build" not in skip_cmds
+    assert "nixos-rebuild test" in skip_cmds

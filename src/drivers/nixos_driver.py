@@ -30,8 +30,9 @@ class NixOSTargetDriver(TargetDriver):
       ``/etc/nixos/njordnix-apps.nix``.
     - Never places secrets in Nix files; pushes them via SFTP to
       ``/etc/njordnix/secrets/<component>_<key>`` with mode ``0600`` (``root:root``).
-    - Always executes ``nixos-rebuild test`` first and proceeds to
-      ``nixos-rebuild switch`` only on exit code 0 (unless ``test_only=True``).
+    - Runs ``nixos-rebuild dry-build`` pre-check first, then ``nixos-rebuild test``,
+      and proceeds to ``nixos-rebuild switch`` only on exit code 0 (unless
+      ``test_only=True``).
     """
 
     def __init__(
@@ -120,6 +121,46 @@ class NixOSTargetDriver(TargetDriver):
             return False
         return True
 
+    @staticmethod
+    def _run_dry_build_precheck(
+        ssh: SSHManager,
+        global_vars: Dict[str, Any],
+        log_callback: Callable[[str], None],
+    ) -> bool:
+        """Runs nixos-rebuild dry-build to catch eval errors and local builds."""
+        raw_skip = global_vars.get("NIXOS_SKIP_DRY_BUILD", False)
+        skip_dry_build = (
+            raw_skip.strip().lower() in ("1", "true", "yes", "on")
+            if isinstance(raw_skip, str)
+            else bool(raw_skip)
+        )
+        if skip_dry_build:
+            log_callback("INFO: Skipping 'nixos-rebuild dry-build' pre-check.")
+            return True
+
+        log_callback("INFO: Running 'nixos-rebuild dry-build' pre-check on target...")
+        dry_code, dry_output = ssh.execute_command(
+            "nixos-rebuild dry-build", log_callback
+        )
+        if dry_code != 0:
+            log_callback(
+                f"ERROR: 'nixos-rebuild dry-build' failed with exit code "
+                f"{dry_code}. Aborting before 'nixos-rebuild test'."
+            )
+            return False
+
+        if isinstance(dry_output, str) and "will be built" in dry_output:
+            log_callback(
+                "WARNING: 'nixos-rebuild dry-build' succeeded, but one or more "
+                "derivations require local compilation."
+            )
+        else:
+            log_callback(
+                "INFO: 'nixos-rebuild dry-build' succeeded "
+                "(evaluation & cache check OK)."
+            )
+        return True
+
     def deploy(
         self,
         device: Dict[str, Any],
@@ -192,6 +233,9 @@ class NixOSTargetDriver(TargetDriver):
                 log_callback(
                     f"ERROR: Failed to set permissions on {self.managed_nix_path}."
                 )
+                return False
+
+            if not self._run_dry_build_precheck(ssh, global_vars, log_callback):
                 return False
 
             log_callback("INFO: Running 'nixos-rebuild test' on target...")

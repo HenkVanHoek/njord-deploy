@@ -431,3 +431,51 @@ services:
         "POSTGRES_PASSWORD",
         "DATABASE_PASS",
     }.issubset(secret_keys)
+
+
+def test_render_auto_gc_defaults_overrides_and_opt_out(tmp_path: Path):
+    """Covers lib.mkDefault GC settings, sanitized overrides, and opt-out."""
+    reader = _make_reader(
+        tmp_path,
+        metadata={"components": {"caddy": {}}},
+        templates={"caddy": {}},
+    )
+    renderer = NixConfigRenderer(component_reader=reader)
+
+    default_res = renderer.render_components(["caddy"])
+    assert "nix.gc.automatic = lib.mkDefault true;" in default_res.nix_content
+    assert 'nix.gc.dates = lib.mkDefault "weekly";' in default_res.nix_content
+    assert (
+        'nix.gc.options = lib.mkDefault "--delete-older-than 14d";'
+        in default_res.nix_content
+    )
+    assert (
+        "nix.settings.auto-optimise-store = lib.mkDefault true;"
+        in default_res.nix_content
+    )
+
+    custom_res = renderer.render_components(
+        ["caddy"],
+        global_vars={"NIXOS_GC_RETENTION": "30d", "NIXOS_GC_DATES": "daily"},
+    )
+    assert 'nix.gc.dates = lib.mkDefault "daily";' in custom_res.nix_content
+    assert (
+        'nix.gc.options = lib.mkDefault "--delete-older-than 30d";'
+        in custom_res.nix_content
+    )
+
+    sanitized_res = renderer.render_components(
+        ["caddy"],
+        global_vars={"NIXOS_GC_RETENTION": "14d;rm", "NIXOS_GC_DATES": "bad;cmd"},
+    )
+    assert 'nix.gc.dates = lib.mkDefault "weekly";' in sanitized_res.nix_content
+    assert (
+        'nix.gc.options = lib.mkDefault "--delete-older-than 14d";'
+        in sanitized_res.nix_content
+    )
+
+    disabled_res = renderer.render_components(
+        ["caddy"], global_vars={"NIXOS_AUTO_GC": "false"}
+    )
+    assert "nix.gc.automatic" not in disabled_res.nix_content
+    assert "auto-optimise-store" not in disabled_res.nix_content

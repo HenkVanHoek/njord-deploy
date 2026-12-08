@@ -110,3 +110,19 @@ def test_schema_unterminated_comments_and_strings_and_error_class():
     err = NixSchemaValidationError(["services.foo.bar"])
     assert err.invalid_options == ["services.foo.bar"]
     assert "services.foo.bar" in str(err)
+
+
+def test_schema_validates_gc_and_store_optimise_with_mkdefault():
+    validator = NixSchemaValidator()
+    gc_nix = """
+    { config, pkgs, lib, ... }:
+    {
+      nix.gc.automatic = lib.mkDefault true;
+      nix.gc.dates = lib.mkDefault "weekly";
+      nix.gc.options = lib.mkDefault "--delete-older-than 14d";
+      nix.settings.auto-optimise-store = lib.mkDefault true;
+    }
+    """
+    is_valid, invalid = validator.validate_nix_config(gc_nix)
+    assert is_valid is True
+    assert invalid == []

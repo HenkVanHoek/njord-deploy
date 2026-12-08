@@ -1,6 +1,6 @@
 # status: "tested"
-# last_tested_version: "1.0.1"
-# platform_notes: "Tested on Proxmox LXC: docker (1.0.1, 2026-12-03), podman (v0.107.79, 2026-09-14); Proxmox VM: docker (v0.107.79, 2026-09-14), podman (v0.107.79, 2026-09-14)."
+# last_tested_version: "1.0.2"
+# platform_notes: "Tested on Proxmox LXC: docker (1.0.2, 2026-12-08), podman (v0.107.79, 2026-09-14); Proxmox VM: docker (v0.107.79, 2026-09-14), podman (v0.107.79, 2026-09-14)."
 # breaking_changes: none
 services:
   adguardhome:

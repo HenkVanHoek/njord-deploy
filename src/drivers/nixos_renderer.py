@@ -93,6 +93,9 @@ class NixConfigRenderer:
     ``virtualisation.oci-containers.containers.<name>`` with Podman as default.
     """
 
+    _GC_RETENTION_PATTERN = re.compile(r"^[0-9]+[dhms]$")
+    _GC_DATES_PATTERN = re.compile(r"^[A-Za-z0-9_.*:/,\-\s]+$")
+
     def __init__(
         self,
         component_reader: Any,
@@ -579,6 +582,40 @@ class NixConfigRenderer:
 
         return lines, secrets, tcp_ports, udp_ports, volume_dirs, container_names
 
+    @staticmethod
+    def _build_gc_footer_lines(vars_dict: Dict[str, Any]) -> List[str]:
+        """Builds conflict-safe lib.mkDefault Nix GC and store-optimise lines."""
+        raw_enabled = vars_dict.get("NIXOS_AUTO_GC", True)
+        enabled = (
+            raw_enabled.strip().lower() not in ("0", "false", "no", "off")
+            if isinstance(raw_enabled, str)
+            else bool(raw_enabled)
+        )
+        if not enabled:
+            return []
+
+        raw_retention = str(vars_dict.get("NIXOS_GC_RETENTION") or "14d").strip()
+        retention = (
+            raw_retention
+            if NixConfigRenderer._GC_RETENTION_PATTERN.fullmatch(raw_retention)
+            else "14d"
+        )
+        raw_dates = str(vars_dict.get("NIXOS_GC_DATES") or "weekly").strip()
+        dates = (
+            raw_dates
+            if raw_dates and NixConfigRenderer._GC_DATES_PATTERN.fullmatch(raw_dates)
+            else "weekly"
+        )
+        return [
+            "  nix.gc.automatic = lib.mkDefault true;",
+            f"  nix.gc.dates = lib.mkDefault {_nix_escape_str(dates)};",
+            (
+                "  nix.gc.options = lib.mkDefault "
+                f"{_nix_escape_str(f'--delete-older-than {retention}')};"
+            ),
+            "  nix.settings.auto-optimise-store = lib.mkDefault true;",
+        ]
+
     def render_components(
         self,
         component_ids: List[str],
@@ -664,6 +701,7 @@ class NixConfigRenderer:
                 "  networking.firewall.allowedUDPPorts = "
                 f"{_format_nix_int_list(all_udp_ports)};"
             )
+        footer.extend(self._build_gc_footer_lines(vars_dict))
         footer.append("}")
 
         nix_content = "\n".join(header + sections + footer) + "\n"
