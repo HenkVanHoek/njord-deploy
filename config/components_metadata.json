@@ -536,6 +536,7 @@
         "arcane": {
             "component_version": "latest",
             "conflicts_with": [],
+            "default": true,
             "depends_on": [],
             "description": "Modern, open-source (BSD-3-Clause) self-hosted Docker management UI built with Go and SvelteKit. Manage containers, images, volumes, networks, Compose projects, scheduled updates, and remote agent environments.",
             "docker_service_name": "arcane",
@@ -555,7 +556,7 @@
             "intent_questions": [],
             "last_tested": "2026-12-08T12:34:58.181186+00:00",
             "last_tested_version": "v3.2.1",
-            "last_updated": "2026-12-08T12:34:58.181190+00:00",
+            "last_updated": "2026-12-08T20:22:06.169013+00:00",
             "name": "Arcane",
             "package_id": null,
             "podman_mode": "rootful",
@@ -6313,7 +6314,7 @@
         "portainer": {
             "component_version": "lts",
             "conflicts_with": [],
-            "default": true,
+            "default": false,
             "depends_on": [],
             "description": "A powerful, user-friendly management UI that simplifies configuring, monitoring, and deploying Docker containers, stacks, and persistent volumes.",
             "first_run_info": {
@@ -6332,7 +6333,7 @@
             "intent_questions": [],
             "last_tested": "2026-10-08T06:28:51.805715+00:00",
             "last_tested_version": "lts",
-            "last_updated": "2026-10-08T06:28:51.805730+00:00",
+            "last_updated": "2026-12-08T20:22:06.164729+00:00",
             "name": "Portainer",
             "package_id": null,
             "podman_mode": "rootful",

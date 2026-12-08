@@ -1450,7 +1450,7 @@
                 <div class="alert alert-info mt-4 p-3 text-start" role="alert">
                     <i class="fa-solid fa-circle-info me-2 text-primary"></i>
                     <strong>Recommended Utilities:</strong> For a complete management experience, we highly recommend selecting
-                    <strong>Portainer</strong> / <strong>Dockhand</strong> / <strong>Arcane</strong> (for container management),
+                    <strong>Arcane</strong> (open-source) / <strong>Dockhand</strong> / <strong>Portainer</strong> (for container management),
                     <strong>FileBrowser</strong> (for visual file editing), and
                     <strong>Homarr</strong> (as a central dashboard for all your services).
                 </div>`;

@@ -162,12 +162,20 @@ class NixConfigRenderer:
             "STORAGE_BASE_PATH": DEFAULT_DATA_ROOT,
             "CONTAINER_ENGINE": self.oci_backend,
             "TARGET_MODE": "vm",
+            "component_id": component_id,
             "component_version": "latest",
+            "image_name": "",
             "traefik_labels_yaml": "",
         }
         details = self.reader.get_component_details(component_id)
-        if isinstance(details, dict) and details.get("component_version"):
-            context["component_version"] = details["component_version"]
+        if isinstance(details, dict):
+            context["component_version"] = (
+                details.get("component_version")
+                or details.get("default_version")
+                or context["component_version"]
+            )
+            if details.get("image_name"):
+                context["image_name"] = details["image_name"]
 
         secret_var_ids: Set[str] = set()
         dotenv_map = global_vars.get("DOTENV", {})

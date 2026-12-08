@@ -120,10 +120,20 @@ services:
 """
     reader = _make_reader(
         tmp_path,
-        metadata={"components": {"myapp": {"component_version": "1.2.3"}}},
+        metadata={
+            "components": {
+                "myapp": {
+                    "component_version": "1.2.3",
+                    "image_name": "ghcr.io/example/app",
+                }
+            }
+        },
         templates={
             "myapp": {
-                "docker-compose.template.yml": compose_tpl,
+                "docker-compose.template.yml": compose_tpl.replace(
+                    "ghcr.io/example/app:{{ component_version }}",
+                    "{{ image_name }}:{{ component_version }}",
+                ),
                 "template-config/variables.json": json.dumps(
                     {
                         "variables": [
