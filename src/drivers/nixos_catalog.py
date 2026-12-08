@@ -71,6 +71,17 @@ class NixOSServiceModule:
     option_count_override: Optional[int] = None
     secret_options_override: Optional[List[str]] = None
 
+    def get_required_options(self) -> List[NixOSOption]:
+        """Returns top-level mandatory options lacking a non-null default."""
+        return [
+            opt
+            for opt in self.options
+            if opt.short_name != "enable"
+            and "." not in opt.short_name
+            and opt.default is None
+            and not opt.option_type.startswith("null or ")
+        ]
+
     def to_dict(self) -> Dict[str, Any]:
         """Serializes service module for API/UI consumption."""
         option_count = (

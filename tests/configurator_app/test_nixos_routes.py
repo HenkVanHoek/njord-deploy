@@ -91,7 +91,7 @@ def test_nixos_preview_success_and_validation_errors(nixos_client):
     assert "error" in json.loads(bad_comp.data)
 
 
-def test_nixos_catalog_endpoint(nixos_client):
+def test_nixos_catalog_endpoint(nixos_client, tmp_path: Path):
     res = nixos_client.get("/api/nixos/catalog?q=caddy&page=1&page_size=10")
     assert res.status_code == 200
     data = json.loads(res.data)
@@ -189,6 +189,33 @@ def test_nixos_catalog_endpoint(nixos_client):
         )
         assert analyze_res.status_code == 200
         mock_ns_cls.assert_called_once_with(username="root", password="")
+
+    from drivers.nixos_upstream_sync import build_catalog_db
+
+    db_file = tmp_path / "test_req_vars_nixos.db"
+    build_catalog_db(
+        options_data={
+            "services.graydemo.enable": {"type": "boolean"},
+            "services.graydemo.graylogServer": {
+                "type": "string",
+                "description": "Graylog server host",
+            },
+        },
+        packages_data=None,
+        db_path=db_file,
+    )
+    with patch.dict("os.environ", {"NJORD_NIXOS_CATALOG_DB": str(db_file)}):
+        req_res = nixos_client.post(
+            "/get-required-variables",
+            json={"selected_components": ["nixsvc:graydemo"]},
+        )
+        assert req_res.status_code == 200
+        req_data = json.loads(req_res.data)["components"]
+        assert "nixsvc:graydemo" in req_data
+        assert (
+            req_data["nixsvc:graydemo"]["variables"][0]["id"]
+            == "NIXSVC__graydemo__graylogServer"
+        )
 
 
 def test_create_proxmox_nixos_vm_and_discovery_tabs(nixos_client, monkeypatch):

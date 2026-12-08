@@ -3,13 +3,14 @@
 
 import logging
 import re
+import secrets as _secrets
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 import yaml
 from jinja2 import Template
 
-from drivers.nixos_catalog import NixOSCatalog, NixOSServiceModule
+from drivers.nixos_catalog import SECRET_OPTION_RE, NixOSCatalog, NixOSServiceModule
 from drivers.nixos_schema import NixSchemaValidationError, NixSchemaValidator
 
 logger = logging.getLogger(__name__)
@@ -329,13 +330,33 @@ class NixConfigRenderer:
         """Stage A2: renders a dynamic NixOS options.json service module."""
         svc_id = module.service_id
         overrides_map = global_vars.get("NIXOS_OPTIONS", {})
-        svc_overrides = (
-            overrides_map.get(svc_id, {})
+        svc_overrides: Dict[str, Any] = (
+            dict(overrides_map.get(svc_id, {}))
             if isinstance(overrides_map, dict)
             and isinstance(overrides_map.get(svc_id), dict)
             else {}
         )
-        secret_opt_names = {o.short_name for o in module.options if o.is_secret_file}
+        var_prefix = f"NIXSVC__{svc_id}__"
+        for g_key, g_val in global_vars.items():
+            if isinstance(g_key, str) and g_key.startswith(var_prefix):
+                opt_key = g_key[len(var_prefix) :].strip()
+                if opt_key and opt_key not in svc_overrides and g_val not in ("", None):
+                    svc_overrides[opt_key] = g_val
+
+        for req_opt in module.get_required_options():
+            if req_opt.short_name in svc_overrides:
+                continue
+            is_sec = req_opt.is_secret_file or bool(
+                SECRET_OPTION_RE.search(req_opt.short_name)
+            )
+            if is_sec:
+                svc_overrides[req_opt.short_name] = _secrets.token_urlsafe(24)
+
+        secret_opt_names = {
+            o.short_name
+            for o in module.options
+            if o.is_secret_file or SECRET_OPTION_RE.search(o.short_name)
+        }
         lines = [
             f"  # NixOS catalog module: {module.option_prefix}",
             f"  {module.option_prefix}.enable = true;",
@@ -347,13 +368,24 @@ class NixConfigRenderer:
             clean_key = str(opt_key).strip()
             if not clean_key or clean_key == "enable":
                 continue
-            if clean_key in secret_opt_names or SECRET_KEY_PATTERN.search(clean_key):
+            if (
+                clean_key in secret_opt_names
+                or SECRET_KEY_PATTERN.search(clean_key)
+                or SECRET_OPTION_RE.search(clean_key)
+            ):
                 raw_val = str(opt_val or "")
                 if not raw_val:
                     continue
                 sec_path = self._secret_remote_path(svc_id, clean_key)
-                is_env_file = "environmentfile" in clean_key.lower()
-                content = raw_val if is_env_file and "=" in raw_val else f"{raw_val}\n"
+                if (
+                    clean_key.lower() == "securitynoncefile"
+                    and "secure_link_secret" not in raw_val
+                ):
+                    content = f'set $secure_link_secret "{raw_val}";\n'
+                elif "environmentfile" in clean_key.lower() and "=" in raw_val:
+                    content = raw_val
+                else:
+                    content = f"{raw_val}\n"
                 secrets.append(
                     NixSecretFile(
                         component_id=svc_id,
@@ -601,7 +633,17 @@ class NixConfigRenderer:
 
     @staticmethod
     def _build_gc_footer_lines(vars_dict: Dict[str, Any]) -> List[str]:
-        """Builds conflict-safe lib.mkDefault Nix GC and store-optimise lines."""
+        """Builds conflict-safe lib.mkDefault Nix GC, store, and unfree lines."""
+        lines: List[str] = []
+        raw_unfree = vars_dict.get("NIXOS_ALLOW_UNFREE", True)
+        allow_unfree = (
+            raw_unfree.strip().lower() not in ("0", "false", "no", "off")
+            if isinstance(raw_unfree, str)
+            else bool(raw_unfree)
+        )
+        if allow_unfree:
+            lines.append("  nixpkgs.config.allowUnfree = lib.mkDefault true;")
+
         raw_enabled = vars_dict.get("NIXOS_AUTO_GC", True)
         enabled = (
             raw_enabled.strip().lower() not in ("0", "false", "no", "off")
@@ -609,7 +651,7 @@ class NixConfigRenderer:
             else bool(raw_enabled)
         )
         if not enabled:
-            return []
+            return lines
 
         raw_retention = str(vars_dict.get("NIXOS_GC_RETENTION") or "14d").strip()
         retention = (
@@ -623,15 +665,18 @@ class NixConfigRenderer:
             if raw_dates and NixConfigRenderer._GC_DATES_PATTERN.fullmatch(raw_dates)
             else "weekly"
         )
-        return [
-            "  nix.gc.automatic = lib.mkDefault true;",
-            f"  nix.gc.dates = lib.mkDefault {_nix_escape_str(dates)};",
-            (
-                "  nix.gc.options = lib.mkDefault "
-                f"{_nix_escape_str(f'--delete-older-than {retention}')};"
-            ),
-            "  nix.settings.auto-optimise-store = lib.mkDefault true;",
-        ]
+        lines.extend(
+            [
+                "  nix.gc.automatic = lib.mkDefault true;",
+                f"  nix.gc.dates = lib.mkDefault {_nix_escape_str(dates)};",
+                (
+                    "  nix.gc.options = lib.mkDefault "
+                    f"{_nix_escape_str(f'--delete-older-than {retention}')};"
+                ),
+                "  nix.settings.auto-optimise-store = lib.mkDefault true;",
+            ]
+        )
+        return lines
 
     def render_components(
         self,

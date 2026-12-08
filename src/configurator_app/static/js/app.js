@@ -2199,14 +2199,15 @@
 
             selectedComponentsCache.forEach(compId => {
                 const componentWithVars = components[compId];
-                const fullComponentData = allSoftwareCache.find(c => c.id === compId);
+                const fullComponentData = allSoftwareCache.find(c => c.id === compId) || selectedNixosItemsMap.get(compId) || (componentWithVars ? {id: compId, name: componentWithVars.name || compId} : null);
                 if (!fullComponentData || (!componentWithVars && !fullComponentData.post_install_restart_option)) return;
+                const isCuratedComp = allSoftwareCache.some(c => c.id === compId);
 
                 const escapedCompId = escapeHTML(compId);
-                const tabId = `v-pills-${escapedCompId}`;
+                const tabId = `v-pills-${escapedCompId.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
                 const activeClass = isFirstItem ? 'active' : '';
                 navPillsHTML += `<button class="nav-link text-start ${activeClass}" data-bs-toggle="pill" data-bs-target="#${tabId}" type="button">${escapeHTML(fullComponentData.name)}</button>`;
-                tabContentHTML += `<div class="tab-pane fade show ${activeClass}" id="${tabId}" role="tabpanel">`;
+                tabContentHTML += `<div class="tab-pane fade show ${activeClass}" id="${tabId}" data-comp-id="${escapedCompId}" role="tabpanel">`;
 
                 if (componentWithVars?.variables?.length > 0) {
                     componentWithVars.variables.forEach(v => {
@@ -2220,17 +2221,19 @@
                 const savedCleanChecked = componentsToCleanCache.includes(compId) ? 'checked' : '';
                 const savedRestartChecked = componentsToRestartCache.includes(compId) ? 'checked' : '';
 
-                tabContentHTML += `
-                    <hr>
-                    <div class="form-check mt-3">
-                        <input class="form-check-input clean-install-checkbox" type="checkbox" id="clean-install-checkbox-${escapedCompId}" data-comp-id="${escapedCompId}" ${savedCleanChecked}>
-                        <label class="form-check-label" for="clean-install-checkbox-${escapedCompId}">
-                            <strong>Perform a clean reinstallation</strong>
-                        </label>
-                        <div class="form-text small">
-                            This will permanently delete all existing data and settings for this service before deploying.
-                        </div>
-                    </div>`;
+                if (isCuratedComp) {
+                    tabContentHTML += `
+                        <hr>
+                        <div class="form-check mt-3">
+                            <input class="form-check-input clean-install-checkbox" type="checkbox" id="clean-install-checkbox-${escapedCompId}" data-comp-id="${escapedCompId}" ${savedCleanChecked}>
+                            <label class="form-check-label" for="clean-install-checkbox-${escapedCompId}">
+                                <strong>Perform a clean reinstallation</strong>
+                            </label>
+                            <div class="form-text small">
+                                This will permanently delete all existing data and settings for this service before deploying.
+                            </div>
+                        </div>`;
+                }
 
                 if (fullComponentData.post_install_restart_option) {
                     tabContentHTML += `

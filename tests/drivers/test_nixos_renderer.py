@@ -510,6 +510,7 @@ def test_render_explicit_nixsvc_and_nixpkg_entries(tmp_path: Path):
 
 
 def test_renderer_uses_sqlite_catalog_from_schema_validator(tmp_path: Path):
+    from drivers.nixos_catalog import NixOSCatalog
     from drivers.nixos_schema import NixSchemaValidator
     from drivers.nixos_upstream_sync import build_catalog_db
 
@@ -519,7 +520,17 @@ def test_renderer_uses_sqlite_catalog_from_schema_validator(tmp_path: Path):
             "services.onlyoffice.enable": {
                 "type": "boolean",
                 "description": "OnlyOffice document server",
-            }
+            },
+            "services.onlyoffice.securityNonceFile": {
+                "type": "string",
+                "description": "Nonce config file",
+            },
+            "services.onlyoffice.hostname": {
+                "type": "string",
+                "default": "localhost",
+            },
+            "services.customx.enable": {"type": "boolean"},
+            "services.customx.graylogServer": {"type": "string"},
         },
         packages_data=None,
         db_path=db_path,
@@ -527,6 +538,40 @@ def test_renderer_uses_sqlite_catalog_from_schema_validator(tmp_path: Path):
     reader = _make_reader(tmp_path, metadata={"components": {}}, templates={})
     validator = NixSchemaValidator(db_path=db_path)
     renderer = NixConfigRenderer(component_reader=reader, schema_validator=validator)
-    res = renderer.render_components(["nixsvc:onlyoffice"])
-    assert res.rendered_components == {"nixsvc:onlyoffice": "native"}
+    res = renderer.render_components(
+        ["nixsvc:onlyoffice", "nixsvc:customx"],
+        global_vars={
+            "NIXSVC__customx__graylogServer": "logs.example.com",
+            "NIXOS_ALLOW_UNFREE": "false",
+        },
+    )
+    assert res.rendered_components == {
+        "nixsvc:onlyoffice": "native",
+        "nixsvc:customx": "native",
+    }
     assert "services.onlyoffice.enable = true;" in res.nix_content
+    assert (
+        'services.onlyoffice.securityNonceFile = "/etc/njordnix/secrets/'
+        in res.nix_content
+    )
+    assert 'services.customx.graylogServer = "logs.example.com";' in res.nix_content
+    assert "nixpkgs.config.allowUnfree" not in res.nix_content
+    assert len(res.secret_files) == 1
+    assert res.secret_files[0].content.startswith('set $secure_link_secret "')
+
+    # Covers explicit catalog= and explicit options_path validator paths
+    custom_opts = tmp_path / "explicit_opts.json"
+    custom_opts.write_text(
+        '{"services.customapp.enable": {"type": "boolean"}}', encoding="utf-8"
+    )
+    explicit_val = NixSchemaValidator(options_path=custom_opts)
+    r_explicit_opts = NixConfigRenderer(
+        component_reader=reader, schema_validator=explicit_val
+    )
+    assert r_explicit_opts.catalog.get_service("customapp") is not None
+
+    explicit_cat = NixOSCatalog(options_path=custom_opts)
+    r_explicit_cat = NixConfigRenderer(
+        component_reader=reader, schema_validator=explicit_val, catalog=explicit_cat
+    )
+    assert r_explicit_cat.catalog is explicit_cat

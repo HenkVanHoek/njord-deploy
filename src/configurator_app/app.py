@@ -2995,6 +2995,35 @@ def create_app(test_config=None):
             components_for_ui = {}
 
             for component_id in selected_components:
+                if isinstance(component_id, str) and component_id.startswith("nixsvc:"):
+                    from drivers import NixOSCatalog
+
+                    svc_id = component_id.split(":", 1)[1].strip()
+                    catalog_mod = NixOSCatalog().get_service(svc_id)
+                    if catalog_mod is not None:
+                        nix_vars = [
+                            {
+                                "id": f"NIXSVC__{svc_id}__{opt.short_name}",
+                                "label": opt.name,
+                                "description": (
+                                    opt.description
+                                    or f"NixOS option {opt.name} ({opt.option_type})"
+                                ),
+                                "type": "password" if opt.is_secret_file else "text",
+                                "default": "",
+                                "required": (
+                                    "optional" if opt.is_secret_file else "always"
+                                ),
+                            }
+                            for opt in catalog_mod.get_required_options()
+                            if not opt.is_secret_file
+                        ]
+                        if nix_vars:
+                            components_for_ui[component_id] = {
+                                "name": catalog_mod.option_prefix,
+                                "variables": nix_vars,
+                            }
+                    continue
                 component_data = all_components_dict.get(component_id)
                 if component_data:
                     vars_list = component_data.get("variables") or component_data.get(

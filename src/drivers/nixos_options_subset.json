@@ -12,6 +12,11 @@
     "type": "list of 16 bit unsigned integer; between 0 and 65535 (both inclusive)",
     "description": "List of UDP ports on which incoming connections are accepted."
   },
+  "nixpkgs.config.allowUnfree": {
+    "type": "boolean",
+    "default": false,
+    "description": "Whether to allow unfree packages (e.g. corefonts for OnlyOffice)."
+  },
   "nix.gc.automatic": {
     "type": "boolean",
     "default": false,
