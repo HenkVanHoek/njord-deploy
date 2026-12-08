@@ -157,6 +157,7 @@ services:
     assert res.rendered_components == {"myapp": "oci-containers"}
     assert 'virtualisation.oci-containers.backend = "podman";' in res.nix_content
     assert "virtualisation.podman.dockerSocket.enable = true;" in res.nix_content
+    assert "L+ /run/docker.sock - - - - /run/podman/podman.sock" in res.nix_content
     assert "virtualisation.oci-containers.containers.my_app = {" in res.nix_content
     assert 'image = "ghcr.io/example/app:1.2.3";' in res.nix_content
     assert 'PUBLIC_MODE = "production";' in res.nix_content
@@ -552,12 +553,19 @@ def test_renderer_uses_sqlite_catalog_from_schema_validator(tmp_path: Path):
     }
     assert "services.onlyoffice.enable = true;" in res.nix_content
     assert (
-        'services.onlyoffice.securityNonceFile = "/etc/njordnix/secrets/'
+        'services.onlyoffice.securityNonceFile = "/etc/njordnix/service-secrets/nginx/'
         in res.nix_content
     )
     assert 'services.customx.graylogServer = "logs.example.com";' in res.nix_content
     assert "nixpkgs.config.allowUnfree" not in res.nix_content
+    assert 80 in res.firewall_tcp_ports
     assert len(res.secret_files) == 1
+    assert res.secret_files[0].group == "nginx"
+    assert res.secret_files[0].mode == "0640"
+    assert (
+        "z /etc/njordnix/service-secrets/nginx/onlyoffice_securityNonceFile "
+        "0640 root nginx -" in res.nix_content
+    )
     assert res.secret_files[0].content.startswith('set $secure_link_secret "')
 
     # Covers explicit catalog= and explicit options_path validator paths

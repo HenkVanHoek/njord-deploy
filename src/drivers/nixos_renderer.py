@@ -23,17 +23,22 @@ COMPOSE_ENV_VAR_PATTERN = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?-)([^}]
 NIXPKG_ATTR_PATTERN = re.compile(r"^[A-Za-z0-9_+'-]+(?:\.[A-Za-z0-9_+'-]+)*$")
 NIX_IDENT_SEG_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_'-]*$")
 NJORDNIX_CREDENTIAL_DIR = "/etc/njordnix/secrets"
+NJORDNIX_SERVICE_CREDENTIAL_DIR = "/etc/njordnix/service-secrets"
 DEFAULT_DATA_ROOT = "/var/lib/njordnix"
+_CATALOG_DEFAULT_TCP_PORTS: Dict[str, List[int]] = {"onlyoffice": [80]}
 
 
 @dataclass(frozen=True)
 class NixSecretFile:
-    """Represents a secret file deployed via SFTP with 0600 root:root."""
+    """Represents a secret file deployed via SFTP under /etc/njordnix/secrets."""
 
     component_id: str
     key: str
     remote_path: str
     content: str
+    owner: str = "root"
+    group: str = "root"
+    mode: str = "0600"
 
 
 @dataclass
@@ -218,10 +223,15 @@ class NixConfigRenderer:
         return context, variables, secret_var_ids
 
     @staticmethod
-    def _secret_remote_path(component_id: str, key: str) -> str:
-        """Builds the strict /etc/njordnix/secrets/<component>_<key> path."""
+    def _secret_remote_path(component_id: str, key: str, group: str = "root") -> str:
+        """Builds remote SFTP path under NjordNix secret directories."""
         safe_comp = _sanitize_identifier(component_id)
         safe_key = _sanitize_identifier(key)
+        if group != "root":
+            safe_group = _sanitize_identifier(group)
+            return (
+                f"{NJORDNIX_SERVICE_CREDENTIAL_DIR}/{safe_group}/{safe_comp}_{safe_key}"
+            )
         return f"{NJORDNIX_CREDENTIAL_DIR}/{safe_comp}_{safe_key}"
 
     @staticmethod
@@ -362,7 +372,7 @@ class NixConfigRenderer:
             f"  {module.option_prefix}.enable = true;",
         ]
         secrets: List[NixSecretFile] = []
-        tcp_ports: List[int] = []
+        tcp_ports: List[int] = list(_CATALOG_DEFAULT_TCP_PORTS.get(svc_id, []))
 
         for opt_key, opt_val in sorted(svc_overrides.items()):
             clean_key = str(opt_key).strip()
@@ -376,11 +386,11 @@ class NixConfigRenderer:
                 raw_val = str(opt_val or "")
                 if not raw_val:
                     continue
-                sec_path = self._secret_remote_path(svc_id, clean_key)
-                if (
-                    clean_key.lower() == "securitynoncefile"
-                    and "secure_link_secret" not in raw_val
-                ):
+                is_nonce = clean_key.lower() == "securitynoncefile"
+                sec_group = "nginx" if is_nonce else "root"
+                sec_mode = "0640" if is_nonce else "0600"
+                sec_path = self._secret_remote_path(svc_id, clean_key, group=sec_group)
+                if is_nonce and "secure_link_secret" not in raw_val:
                     content = f'set $secure_link_secret "{raw_val}";\n'
                 elif "environmentfile" in clean_key.lower() and "=" in raw_val:
                     content = raw_val
@@ -392,6 +402,8 @@ class NixConfigRenderer:
                         key=clean_key,
                         remote_path=sec_path,
                         content=content,
+                        group=sec_group,
+                        mode=sec_mode,
                     )
                 )
                 rendered_val = (
@@ -765,15 +777,20 @@ class NixConfigRenderer:
             "{ config, pkgs, lib, ... }:",
             "{",
         ]
+        podman_docker_socket = (
+            uses_oci
+            and self.oci_backend == "podman"
+            and any(
+                "/var/run/docker.sock" in line or "/run/docker.sock" in line
+                for line in sections
+            )
+        )
         if uses_oci:
             header.append(
                 f"  virtualisation.oci-containers.backend = "
                 f"{_nix_escape_str(self.oci_backend)};"
             )
-            if self.oci_backend == "podman" and any(
-                "/var/run/docker.sock" in line or "/run/docker.sock" in line
-                for line in sections
-            ):
+            if podman_docker_socket:
                 header.append("  virtualisation.podman.dockerSocket.enable = true;")
 
         footer: List[str] = []
@@ -785,8 +802,29 @@ class NixConfigRenderer:
             pkg_lines.append("  ];")
             footer.extend(pkg_lines)
         unique_vol_dirs = sorted(set(all_volume_dirs))
-        if unique_vol_dirs:
-            tmpfile_rules = [f"d {d} 0755 root root -" for d in unique_vol_dirs]
+        tmpfile_rules: List[str] = [f"d {d} 0755 root root -" for d in unique_vol_dirs]
+        if podman_docker_socket:
+            tmpfile_rules.append("L+ /run/docker.sock - - - - /run/podman/podman.sock")
+        delegated_groups: Set[str] = set()
+        for secret in all_secrets:
+            if secret.group != "root":
+                if not delegated_groups:
+                    tmpfile_rules.append(
+                        f"d {NJORDNIX_SERVICE_CREDENTIAL_DIR} 0711 root root -"
+                    )
+                if secret.group not in delegated_groups:
+                    delegated_groups.add(secret.group)
+                    safe_grp = _sanitize_identifier(secret.group)
+                    tmpfile_rules.append(
+                        f"d {NJORDNIX_SERVICE_CREDENTIAL_DIR}/{safe_grp} "
+                        f"0750 {secret.owner} {secret.group} -"
+                    )
+            if secret.group != "root" or secret.mode != "0600":
+                tmpfile_rules.append(
+                    f"z {secret.remote_path} {secret.mode} "
+                    f"{secret.owner} {secret.group} -"
+                )
+        if tmpfile_rules:
             footer.append(
                 "  systemd.tmpfiles.rules = "
                 f"{_format_nix_str_list(tmpfile_rules, indent=2)};"

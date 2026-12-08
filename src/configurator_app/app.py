@@ -3466,7 +3466,12 @@ def create_app(test_config=None):
                 )
 
             # Prevent shell injection by validating container name characters
-            if not re.match(r"^[a-zA-Z0-9_-]+$", container_name):
+            target_type = str(data.get("target_type") or "standard").strip().lower()
+            is_nixos_target = target_type == "nixos"
+            name_pattern = (
+                r"^[a-zA-Z0-9_.:-]+$" if is_nixos_target else r"^[a-zA-Z0-9_-]+$"
+            )
+            if not re.match(name_pattern, container_name):
                 return jsonify({"error": "Invalid container name format."}), 400
 
             import shlex
@@ -3479,7 +3484,7 @@ def create_app(test_config=None):
                 username=username,
                 password=password,
                 allow_auto_add=True,
-                load_system_keys=False,
+                load_system_keys=is_nixos_target,
             )
             connected = False
             msg = ""
@@ -3493,38 +3498,57 @@ def create_app(test_config=None):
             if not connected:
                 return jsonify({"error": f"Failed to connect to host: {msg}"}), 400
 
-            # Determine command using ContainerEngine
-            from utils.container_engine import ContainerEngine
-
-            engine = ContainerEngine()
-            if engine.is_docker:
-                exit_code_group, _ = ssh.execute_command(
-                    "docker ps", lambda x: None, check_exit_code=False
-                )
-                if exit_code_group == 0:
+            if is_nixos_target:
+                if container_name.startswith("nixsvc:"):
+                    svc_name = container_name[len("nixsvc:") :].strip()
+                    quoted_svc = shlex.quote(f"{svc_name}*")
+                    nginx_arg = "-u nginx " if svc_name == "onlyoffice" else ""
                     cmd = (
-                        f"CID=$(docker ps -a --filter name={container_name} "
-                        f"--format '{{{{.ID}}}}' | head -n 1); "
-                        f'if [ -n "$CID" ]; then docker logs --tail 200 "$CID"; '
-                        f"else docker logs --tail 200 {container_name}; fi"
+                        f"journalctl -u {quoted_svc} {nginx_arg}"
+                        "-n 150 --no-pager 2>&1"
                     )
                 else:
-                    quoted_password = shlex.quote(password)
+                    clean_ctr = container_name.removeprefix("njorddeploy-")
+                    quoted_ctr = shlex.quote(clean_ctr)
+                    quoted_unit = shlex.quote(f"podman-{clean_ctr}")
                     cmd = (
-                        f"echo {quoted_password} | "
-                        f'sudo -S sh -c "CID=\\$(docker ps -a '
-                        f"--filter name={container_name} --format '{{{{.ID}}}}' "
-                        f'| head -n 1); if [ -n \\"\\$CID\\" ]; then '
-                        f'docker logs --tail 200 \\"\\$CID\\"; '
-                        f'else docker logs --tail 200 {container_name}; fi"'
+                        f"podman logs --tail 200 {quoted_ctr} 2>&1 || "
+                        f"journalctl -u {quoted_unit} -n 150 --no-pager 2>&1"
                     )
             else:
-                cmd = (
-                    f"CID=$(podman ps -a --filter name={container_name} "
-                    f"--format '{{{{.ID}}}}' | head -n 1); "
-                    f'if [ -n "$CID" ]; then podman logs --tail 200 "$CID"; '
-                    f"else podman logs --tail 200 {container_name}; fi"
-                )
+                # Determine command using ContainerEngine
+                from utils.container_engine import ContainerEngine
+
+                engine = ContainerEngine()
+                if engine.is_docker:
+                    exit_code_group, _ = ssh.execute_command(
+                        "docker ps", lambda x: None, check_exit_code=False
+                    )
+                    if exit_code_group == 0:
+                        cmd = (
+                            f"CID=$(docker ps -a --filter name={container_name} "
+                            f"--format '{{{{.ID}}}}' | head -n 1); "
+                            f'if [ -n "$CID" ]; then docker logs --tail 200 "$CID"; '
+                            f"else docker logs --tail 200 {container_name}; fi"
+                        )
+                    else:
+                        quoted_password = shlex.quote(password)
+                        cmd = (
+                            f"echo {quoted_password} | "
+                            f'sudo -S sh -c "CID=\\$(docker ps -a '
+                            f"--filter name={container_name} "
+                            f"--format '{{{{.ID}}}}' "
+                            f'| head -n 1); if [ -n \\"\\$CID\\" ]; then '
+                            f'docker logs --tail 200 \\"\\$CID\\"; '
+                            f'else docker logs --tail 200 {container_name}; fi"'
+                        )
+                else:
+                    cmd = (
+                        f"CID=$(podman ps -a --filter name={container_name} "
+                        f"--format '{{{{.ID}}}}' | head -n 1); "
+                        f'if [ -n "$CID" ]; then podman logs --tail 200 "$CID"; '
+                        f"else podman logs --tail 200 {container_name}; fi"
+                    )
 
             log_lines = []
 

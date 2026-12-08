@@ -349,3 +349,168 @@ def test_deploy_dry_build_failure_local_warning_and_skip(tmp_path: Path):
     skip_cmds = [call[0][0] for call in ssh_skip.execute_command.call_args_list]
     assert "nixos-rebuild dry-build" not in skip_cmds
     assert "nixos-rebuild test" in skip_cmds
+
+
+def test_verify_activated_services_recovery_and_failure(tmp_path: Path):
+    reader = _make_reader(tmp_path)
+    templates_dir = reader.templates_path / "vaultwarden"
+    (templates_dir / "docker-compose.template.yml").write_text(
+        """
+services:
+  vaultwarden:
+    image: vaultwarden/server:latest
+    ports:
+      - "8088:80"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+""",
+        encoding="utf-8",
+    )
+
+    from drivers.nixos_schema import NixSchemaValidator
+    from drivers.nixos_upstream_sync import build_catalog_db
+
+    db_path = tmp_path / "verify_catalog.db"
+    build_catalog_db(
+        options_data={
+            "services.onlyoffice.enable": {"type": "boolean"},
+            "services.onlyoffice.securityNonceFile": {"type": "string"},
+        },
+        packages_data=None,
+        db_path=db_path,
+    )
+    validator = NixSchemaValidator(db_path=db_path)
+
+    # 1. Self-heal succeeds when first is-active fails then second succeeds
+    calls = {"is_active": 0}
+    ssh_heal = _make_mock_ssh()
+
+    def _exec_heal(command, log_callback, check_exit_code=True):
+        if "systemctl is-active" in command:
+            calls["is_active"] += 1
+            return (3, "inactive") if calls["is_active"] == 1 else (0, "active")
+        return (0, "ok")
+
+    ssh_heal.execute_command.side_effect = _exec_heal
+    logs_heal: list[str] = []
+    ok_heal = NixOSTargetDriver(
+        component_reader=reader,
+        schema_validator=validator,
+        ssh_factory=lambda **kw: ssh_heal,
+    ).deploy(
+        {"ip": "10.0.0.50"},
+        [{"id": "vaultwarden"}, {"id": "nixsvc:onlyoffice"}],
+        {},
+        logs_heal.append,
+        test_only=True,
+    )
+    assert ok_heal is True
+    heal_cmds = [c[0][0] for c in ssh_heal.execute_command.call_args_list]
+    assert any("systemctl restart podman.socket" in c for c in heal_cmds)
+    assert any("onlyoffice-docservice.service" in c for c in heal_cmds)
+
+    # 2. Aborts before switch when units remain inactive after test
+    ssh_test_unhealthy = _make_mock_ssh(
+        cmd_results={"systemctl is-active": (3, "failed")}
+    )
+    logs_test_fail: list[str] = []
+    ok_test_fail = NixOSTargetDriver(
+        component_reader=reader,
+        schema_validator=validator,
+        ssh_factory=lambda **kw: ssh_test_unhealthy,
+    ).deploy(
+        {"ip": "10.0.0.50"},
+        [{"id": "vaultwarden"}],
+        {},
+        logs_test_fail.append,
+        test_only=False,
+    )
+    assert ok_test_fail is False
+    assert any("Aborting before 'nixos-rebuild switch'" in m for m in logs_test_fail)
+
+    # 3. Fails after switch if units fail during final switch activation
+    switch_calls = {"is_active": 0}
+    ssh_switch_unhealthy = _make_mock_ssh()
+
+    def _exec_switch_unhealthy(command, log_callback, check_exit_code=True):
+        if "systemctl is-active" in command:
+            switch_calls["is_active"] += 1
+            return (0, "active") if switch_calls["is_active"] == 1 else (3, "failed")
+        return (0, "ok")
+
+    ssh_switch_unhealthy.execute_command.side_effect = _exec_switch_unhealthy
+    logs_sw_fail: list[str] = []
+    ok_sw_fail = NixOSTargetDriver(
+        component_reader=reader,
+        schema_validator=validator,
+        ssh_factory=lambda **kw: ssh_switch_unhealthy,
+    ).deploy(
+        {"ip": "10.0.0.50"},
+        [{"id": "vaultwarden"}],
+        {},
+        logs_sw_fail.append,
+        test_only=False,
+    )
+    assert ok_sw_fail is False
+    assert any("failed to reach active state" in m for m in logs_sw_fail)
+
+
+def test_nixos_service_links_population(tmp_path: Path):
+    meta_file = tmp_path / "components_metadata.json"
+    meta_file.write_text(
+        json.dumps(
+            {
+                "components": {
+                    "portainer": {
+                        "name": "Portainer",
+                        "protocol": "https",
+                        "ui_port_variable": "PORTAINER_WEB_PORT",
+                    },
+                    "homarr": {
+                        "name": "Homarr",
+                        "protocol": "http",
+                        "ui_port_variable": "HOMARR_WEB_PORT",
+                    },
+                    "literal": {
+                        "name": "Literal",
+                        "ui_port_variable": "8123",
+                    },
+                    "noport": {"name": "NoPort"},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    tpl_dir = tmp_path / "templates"
+    (tpl_dir / "homarr" / "template-config").mkdir(parents=True)
+    (tpl_dir / "homarr" / "template-config" / "variables.json").write_text(
+        json.dumps({"variables": [{"id": "HOMARR_WEB_PORT", "default": "7575"}]}),
+        encoding="utf-8",
+    )
+    reader = ComponentReader(metadata_path=meta_file, templates_path=tpl_dir)
+    dm = DeploymentManager(component_manager=reader)
+    dm.tasks["t_links"] = {"status": "completed", "logs": [], "service_links": []}
+    dm._populate_nixos_service_links(
+        task_id="t_links",
+        host_ip="192.168.178.166",
+        selected_components_data=[
+            "invalid-item",
+            {"id": "nixpkg:htop"},
+            {"id": "nixsvc:onlyoffice", "name": "OnlyOffice"},
+            {"id": "nixsvc:onlyoffice", "name": "OnlyOfficeDup"},
+            {"id": "nixsvc:unknown"},
+            {"id": "portainer", "name": "Portainer"},
+            {"id": "portainer", "name": "PortainerDup"},
+            {"id": "homarr"},
+            {"id": "literal"},
+            {"id": "noport"},
+        ],
+        global_vars={"PORTAINER_WEB_PORT": "9443"},
+    )
+    urls = [entry["url"] for entry in dm.tasks["t_links"]["service_links"]]
+    assert urls == [
+        "http://192.168.178.166:80",
+        "https://192.168.178.166:9443",
+        "http://192.168.178.166:7575",
+        "http://192.168.178.166:8123",
+    ]

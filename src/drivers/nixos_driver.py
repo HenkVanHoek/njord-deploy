@@ -8,7 +8,9 @@ from typing import Any, Callable, Dict, List, Optional
 
 from drivers.nixos_renderer import (
     NJORDNIX_CREDENTIAL_DIR,
+    NJORDNIX_SERVICE_CREDENTIAL_DIR,
     NixConfigRenderer,
+    NixRenderResult,
     NixSecretFile,
 )
 from drivers.nixos_schema import NixSchemaValidator
@@ -70,9 +72,12 @@ class NixOSTargetDriver(TargetDriver):
 
     @staticmethod
     def _validate_secret_path(secret_path: str) -> None:
-        """Ensures secrets are stored strictly under /etc/njordnix/secrets/."""
-        prefix = f"{NJORDNIX_CREDENTIAL_DIR}/"
-        if not secret_path.startswith(prefix) or ".." in secret_path:
+        """Ensures secrets reside strictly under NjordNix secret directories."""
+        allowed_prefixes = (
+            f"{NJORDNIX_CREDENTIAL_DIR}/",
+            f"{NJORDNIX_SERVICE_CREDENTIAL_DIR}/",
+        )
+        if not secret_path.startswith(allowed_prefixes) or ".." in secret_path:
             raise ValueError(f"Unsafe secret file path: '{secret_path}'")
 
     def _deploy_secret(
@@ -83,6 +88,9 @@ class NixOSTargetDriver(TargetDriver):
     ) -> bool:
         """Uploads a single secret via SFTP and enforces 0600 root:root."""
         self._validate_secret_path(secret.remote_path)
+        parent_dir = shlex.quote(str(Path(secret.remote_path).parent))
+        if secret.group != "root":
+            ssh.execute_command(f"mkdir -p {parent_dir}", log_callback)
         ok, msg = ssh.upload_content(secret.content.encode("utf-8"), secret.remote_path)
         if not ok:
             log_callback(
@@ -111,9 +119,11 @@ class NixOSTargetDriver(TargetDriver):
         """Creates required target directories without touching configuration.nix."""
         nix_parent = shlex.quote(str(Path(self.managed_nix_path).parent))
         secrets_dir = shlex.quote(NJORDNIX_CREDENTIAL_DIR)
+        svc_secrets_dir = shlex.quote(NJORDNIX_SERVICE_CREDENTIAL_DIR)
         cmd = (
-            f"mkdir -p {nix_parent} {secrets_dir} && "
-            f"chown root:root {secrets_dir} && chmod 0700 {secrets_dir}"
+            f"mkdir -p {nix_parent} {secrets_dir} {svc_secrets_dir} && "
+            f"chown root:root {secrets_dir} && chmod 0700 {secrets_dir} && "
+            f"chown root:root {svc_secrets_dir} && chmod 0711 {svc_secrets_dir}"
         )
         exit_code, _ = ssh.execute_command(cmd, log_callback)
         if exit_code != 0:
@@ -160,6 +170,69 @@ class NixOSTargetDriver(TargetDriver):
                 "(evaluation & cache check OK)."
             )
         return True
+
+    @staticmethod
+    def _collect_expected_units(render_result: NixRenderResult) -> List[str]:
+        """Collects systemd service units that must be active after activation."""
+        units: List[str] = []
+        for container_names in render_result.oci_containers.values():
+            for cname in container_names:
+                unit = f"podman-{cname}.service"
+                if unit not in units:
+                    units.append(unit)
+        if "services.onlyoffice.enable = true;" in render_result.nix_content or any(
+            sec.group == "nginx" for sec in render_result.secret_files
+        ):
+            units.append("nginx.service")
+        if "services.onlyoffice.enable = true;" in render_result.nix_content:
+            units.append("onlyoffice-docservice.service")
+        return units
+
+    def _verify_activated_services(
+        self,
+        ssh: SSHManager,
+        render_result: NixRenderResult,
+        log_callback: Callable[[str], None],
+    ) -> bool:
+        """Verifies activated systemd units are healthy, healing tmpfiles once."""
+        units = self._collect_expected_units(render_result)
+        if not units:
+            return True
+
+        quoted_units = " ".join(shlex.quote(u) for u in units)
+        check_cmd = f"sleep 2 && systemctl is-active --quiet {quoted_units}"
+        active_code, _ = ssh.execute_command(check_cmd, log_callback)
+        if active_code == 0:
+            return True
+
+        log_callback(
+            "WARNING: One or more NixOS units did not activate cleanly; "
+            "refreshing tmpfiles/sockets and retrying..."
+        )
+        heal_steps = ["systemd-tmpfiles --create"]
+        if (
+            "virtualisation.podman.dockerSocket.enable = true;"
+            in render_result.nix_content
+        ):
+            heal_steps.append("systemctl restart podman.socket")
+        heal_steps.append(
+            f"systemctl reset-failed {quoted_units} && systemctl restart {quoted_units}"
+        )
+        ssh.execute_command(" && ".join(heal_steps), log_callback)
+
+        recheck_code, _ = ssh.execute_command(check_cmd, log_callback)
+        if recheck_code == 0:
+            log_callback("INFO: Recovered NixOS service units are now active.")
+            return True
+
+        ssh.execute_command(
+            f"systemctl status {quoted_units} --no-pager -n 15",
+            log_callback,
+        )
+        log_callback(
+            "ERROR: One or more NixOS service units failed to reach active state."
+        )
+        return False
 
     def deploy(
         self,
@@ -248,6 +321,13 @@ class NixOSTargetDriver(TargetDriver):
                 return False
 
             log_callback("INFO: 'nixos-rebuild test' succeeded (exit code 0).")
+            if not self._verify_activated_services(ssh, render_result, log_callback):
+                log_callback(
+                    "ERROR: Activated NixOS services failed health check. "
+                    "Aborting before 'nixos-rebuild switch'."
+                )
+                return False
+
             if test_only or bool(global_vars.get("NIXOS_TEST_ONLY")):
                 log_callback(
                     "INFO: test_only enabled; skipping 'nixos-rebuild switch'."
@@ -260,6 +340,9 @@ class NixOSTargetDriver(TargetDriver):
                 log_callback(
                     f"ERROR: 'nixos-rebuild switch' failed (exit {switch_code})."
                 )
+                return False
+
+            if not self._verify_activated_services(ssh, render_result, log_callback):
                 return False
 
             log_callback(

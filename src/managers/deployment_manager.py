@@ -6,9 +6,13 @@ import socket
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from utils.resource_utils import get_ssh_key_path, resource_path
+
+_NIXSVC_WEB_UI_DEFAULTS: Dict[str, Tuple[str, int, str]] = {
+    "onlyoffice": ("http", 80, ""),
+}
 
 try:
     import ansible_runner
@@ -107,7 +111,14 @@ class DeploymentManager:
                             or global_vars.get("NIXOS_TEST_ONLY")
                         ),
                     )
-                    if not ok:
+                    if ok:
+                        self._populate_nixos_service_links(
+                            task_id=task_id,
+                            host_ip=str(ip),
+                            selected_components_data=selected_components_data,
+                            global_vars=global_vars,
+                        )
+                    else:
                         self.tasks[task_id]["status"] = "failed"
                     continue
 
@@ -554,3 +565,78 @@ class DeploymentManager:
 
         # Update the final status in the shared dictionary so the UI polling sees it
         tasks[task_id] = self.tasks[task_id]
+
+    def _populate_nixos_service_links(
+        self,
+        task_id: str,
+        host_ip: str,
+        selected_components_data: List[Dict[str, Any]],
+        global_vars: Dict[str, Any],
+    ) -> None:
+        """Builds Access Your Services links for deployed NixOS components."""
+        links: List[Dict[str, str]] = list(
+            self.tasks[task_id].get("service_links") or []
+        )
+        seen_urls = {entry.get("url") for entry in links if isinstance(entry, dict)}
+
+        for comp in selected_components_data:
+            if not isinstance(comp, dict) or not comp.get("id"):
+                continue
+            comp_id = str(comp["id"])
+            if comp_id.startswith("nixpkg:"):
+                continue
+
+            if comp_id.startswith("nixsvc:"):
+                svc_id = comp_id[len("nixsvc:") :].strip()
+                nix_default = _NIXSVC_WEB_UI_DEFAULTS.get(svc_id)
+                if nix_default is not None:
+                    proto, default_port, ui_path = nix_default
+                    url = f"{proto}://{host_ip}:{default_port}{ui_path}"
+                    if url not in seen_urls:
+                        seen_urls.add(url)
+                        links.append(
+                            {
+                                "name": str(comp.get("name") or svc_id),
+                                "url": url,
+                            }
+                        )
+                continue
+
+            details = (
+                self.reader.get_component_details(comp_id)
+                if hasattr(self.reader, "get_component_details")
+                else None
+            )
+            meta = details if isinstance(details, dict) else {}
+            ui_port_var = meta.get("ui_port_variable") or comp.get("ui_port_variable")
+            port: Any = None
+            if isinstance(ui_port_var, str) and ui_port_var:
+                port = global_vars.get(ui_port_var)
+                if not port and hasattr(self.reader, "get_component_variables"):
+                    for vdef in self.reader.get_component_variables(comp_id):
+                        if vdef.get("id") == ui_port_var:
+                            port = vdef.get("default")
+                            break
+                if not port and ui_port_var.strip().isdigit():
+                    port = ui_port_var.strip()
+            if not port:
+                continue
+
+            proto = str(meta.get("protocol") or comp.get("protocol") or "http")
+            raw_path = str(
+                meta.get("ui_path")
+                or comp.get("ui_path")
+                or ("/admin" if comp_id == "pi-hole" else "")
+            )
+            clean_path = f"/{raw_path.lstrip('/')}" if raw_path else ""
+            url = f"{proto}://{host_ip}:{port}{clean_path}"
+            if url not in seen_urls:
+                seen_urls.add(url)
+                links.append(
+                    {
+                        "name": str(meta.get("name") or comp.get("name") or comp_id),
+                        "url": url,
+                    }
+                )
+
+        self.tasks[task_id]["service_links"] = links

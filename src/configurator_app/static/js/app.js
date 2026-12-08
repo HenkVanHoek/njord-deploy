@@ -2738,7 +2738,7 @@
             controlPanel.innerHTML = `
                 <div class="form-check form-switch mb-0">
                     <input class="form-check-input" type="checkbox" id="show-configs-checkbox" style="cursor: pointer;">
-                    <label class="form-check-label fw-bold text-dark" for="show-configs-checkbox" style="cursor: pointer; user-select: none;">
+                    <label class="form-check-label fw-bold" for="show-configs-checkbox" style="cursor: pointer; user-select: none;">
                         <i class="fa-solid fa-file-signature text-primary me-1"></i>Show Generated Configuration Files (for debugging)
                     </label>
                 </div>
@@ -2811,11 +2811,23 @@
                 }
 
                 // 3. Add Container Logs Tabs
+                const devicesForLogs = Object.values(managedDeviceCache);
+                const logTargetDevice = devicesForLogs[0];
+                const isNixosLogTarget = Boolean(
+                    logTargetDevice && logTargetDevice.target_type === 'nixos'
+                );
+
                 selectedComponents.forEach(compId => {
-                    const compData = allSoftwareCache.find(c => c.id === compId);
+                    const compData = allSoftwareCache.find(c => c.id === compId) || selectedNixosItemsMap.get(compId);
                     const compName = compData ? compData.name : compId;
-                    const containerName = `njorddeploy-${compId}`;
-                    const paneId = `log-pane-${compId}`;
+                    const isNixSvc = isNixosLogTarget && compId.startsWith('nixsvc:');
+                    const containerName = isNixosLogTarget ? compId : `njorddeploy-${compId}`;
+                    const containerDisplay = isNixSvc
+                        ? `NixOS Unit: ${compId.slice(7)}*`
+                        : (isNixosLogTarget ? `Podman Container: ${compId}` : `Container: ${containerName}`);
+                    const domSafeId = compId.replace(/[^a-zA-Z0-9_-]/g, '-');
+                    const paneId = `log-pane-${domSafeId}`;
+                    const escapedDomId = escapeHTML(domSafeId);
                     const escapedCompId = escapeHTML(compId);
                     const escapedPaneId = escapeHTML(paneId);
 
@@ -2823,7 +2835,7 @@
                     li.className = 'nav-item';
                     li.setAttribute('role', 'presentation');
                     li.innerHTML = `
-                        <button class="nav-link" id="tab-${escapedCompId}" data-bs-toggle="tab" data-bs-target="#${escapedPaneId}" type="button" role="tab">
+                        <button class="nav-link" id="tab-${escapedDomId}" data-bs-toggle="tab" data-bs-target="#${escapedPaneId}" type="button" role="tab">
                             <i class="fa-solid fa-cubes text-info me-1"></i>${escapeHTML(compName)} Logs
                         </button>
                     `;
@@ -2837,12 +2849,12 @@
                         <div class="card">
                             <div class="card-body bg-dark text-white rounded" style="font-family: monospace; font-size: 0.9em; max-height: 400px; overflow-y: auto;">
                                 <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="text-muted small">Container: ${escapeHTML(containerName)}</span>
+                                    <span class="text-muted small">${escapeHTML(containerDisplay)}</span>
                                     <button class="btn btn-sm btn-outline-info btn-refresh-logs" data-comp-id="${escapedCompId}">
                                         <i class="fa-solid fa-arrows-rotate me-1"></i>Refresh
                                     </button>
                                 </div>
-                                <pre id="log-output-${escapedCompId}" class="mb-0 text-light" style="white-space: pre-wrap;">Loading logs...</pre>
+                                <pre id="log-output-${escapedDomId}" class="mb-0 text-light" style="white-space: pre-wrap;">Loading logs...</pre>
                             </div>
                         </div>
                     `;
@@ -2874,12 +2886,12 @@
                 }
 
                 // Re-bind container logs fetching logic
-                const devices = Object.values(managedDeviceCache);
-                const targetDevice = devices[0];
+                const targetDevice = logTargetDevice;
 
                 if (targetDevice) {
                     const fetchLogs = async (compId) => {
-                        const logPre = document.getElementById(`log-output-${compId}`);
+                        const domSafeId = compId.replace(/[^a-zA-Z0-9_-]/g, '-');
+                        const logPre = document.getElementById(`log-output-${domSafeId}`);
                         if (!logPre) return;
                         logPre.textContent = 'Fetching logs from host...';
 
@@ -2891,7 +2903,8 @@
                                     ip: targetDevice.ip,
                                     username: targetDevice.username,
                                     password: targetDevice.password,
-                                    container_name: `njorddeploy-${compId}`
+                                    target_type: isNixosLogTarget ? 'nixos' : 'standard',
+                                    container_name: isNixosLogTarget ? compId : `njorddeploy-${compId}`
                                 })
                             });
                             const resData = await response.json();
@@ -2906,7 +2919,8 @@
                     };
 
                     selectedComponents.forEach(compId => {
-                        const tabButton = document.getElementById(`tab-${compId}`);
+                        const domSafeId = compId.replace(/[^a-zA-Z0-9_-]/g, '-');
+                        const tabButton = document.getElementById(`tab-${domSafeId}`);
                         if (tabButton) {
                             tabButton.addEventListener('shown.bs.tab', async () => {
                                 await fetchLogs(compId);
@@ -3298,14 +3312,25 @@
             let allLinks = finalData.service_links || [];
 
             // --- DE BULLETPROOF FALLBACK ---
-            if (allLinks.length === 0 && typeof selectedComponentsCache !== 'undefined') {
-
+            if (typeof selectedComponentsCache !== 'undefined') {
                 const managedIps = Object.keys(managedDeviceCache);
                 const piIp = (typeof finalVariablesCache !== 'undefined' && finalVariablesCache['PISelfhosting_HOST_IP'])
                     ? finalVariablesCache['PISelfhosting_HOST_IP']
                     : (managedIps.length > 0 ? managedIps[0] : window.location.hostname);
+                const nixSvcDefaults = { onlyoffice: { protocol: 'http', port: 80, path: '' } };
 
                 selectedComponentsCache.forEach(compId => {
+                    if (compId.startsWith('nixsvc:')) {
+                        const svcId = compId.slice(7);
+                        const nixMeta = nixSvcDefaults[svcId];
+                        if (nixMeta) {
+                            allLinks.push({
+                                name: svcId,
+                                url: `${nixMeta.protocol}://${piIp}:${nixMeta.port}${nixMeta.path}`
+                            });
+                        }
+                        return;
+                    }
                     const comp = allSoftwareCache.find(c => c.id === compId);
                     if (comp && comp.ui_port_variable) {
                         let port = finalVariablesCache[comp.ui_port_variable];

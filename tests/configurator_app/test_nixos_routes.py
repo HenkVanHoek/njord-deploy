@@ -309,3 +309,56 @@ def test_create_proxmox_nixos_vm_and_discovery_tabs(nixos_client, monkeypatch):
         mock_ssh.execute_command.assert_called_once()
         exec_cmd = mock_ssh.execute_command.call_args[0][0]
         assert exec_cmd == "test -f /etc/nixos/configuration.nix"
+
+
+def test_get_container_logs_nixos_target(nixos_client):
+    with patch("managers.ssh_manager.SSHManager") as mock_ssh_cls:
+        mock_ssh = mock_ssh_cls.return_value
+        mock_ssh.connect.return_value = (True, "Connected")
+        mock_ssh.execute_command.side_effect = lambda cmd, cb, **kw: (
+            cb("nixos log line\n"),
+            (0, "nixos log line"),
+        )[1]
+
+        res_svc = nixos_client.post(
+            "/get-container-logs",
+            json={
+                "ip": "192.168.178.166",
+                "username": "root",
+                "password": "",
+                "target_type": "nixos",
+                "container_name": "nixsvc:onlyoffice",
+            },
+        )
+        assert res_svc.status_code == 200
+        assert "nixos log line" in json.loads(res_svc.data)["logs"]
+        svc_cmd = mock_ssh.execute_command.call_args[0][0]
+        assert "journalctl -u" in svc_cmd
+        assert "-u nginx" in svc_cmd
+
+        res_ctr = nixos_client.post(
+            "/get-container-logs",
+            json={
+                "ip": "192.168.178.166",
+                "username": "root",
+                "password": "",
+                "target_type": "nixos",
+                "container_name": "homarr",
+            },
+        )
+        assert res_ctr.status_code == 200
+        ctr_cmd = mock_ssh.execute_command.call_args[0][0]
+        assert "podman logs --tail 200 homarr" in ctr_cmd
+        assert "journalctl -u podman-homarr" in ctr_cmd
+
+        res_bad = nixos_client.post(
+            "/get-container-logs",
+            json={
+                "ip": "192.168.178.166",
+                "username": "root",
+                "password": "",
+                "target_type": "nixos",
+                "container_name": "bad;rm",
+            },
+        )
+        assert res_bad.status_code == 400
