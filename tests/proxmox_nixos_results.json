@@ -32,6 +32,186 @@
     "status": "tested",
     "vmid": 107
   },
+  "nixsvc:audiobookshelf": {
+    "details": "All NixOS invariants and service checks passed.",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_audiobookshelf_20261208_223859.md",
+    "scenario": "nixsvc-audiobookshelf",
+    "status": "tested",
+    "vmid": 109
+  },
+  "nixsvc:bazarr": {
+    "details": "All NixOS invariants and service checks passed.",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_bazarr_20261208_223859.md",
+    "scenario": "nixsvc-bazarr",
+    "status": "tested",
+    "vmid": 109
+  },
+  "nixsvc:bookstack": {
+    "details": "NixOSTargetDriver failed (nixos-rebuild test exited non-zero).",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_bookstack_20261208_223859.md",
+    "scenario": "nixsvc-bookstack",
+    "status": "failed",
+    "vmid": 109
+  },
+  "nixsvc:calibre-web": {
+    "details": "All NixOS invariants and service checks passed.",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_calibre-web_20261208_223859.md",
+    "scenario": "nixsvc-calibre-web",
+    "status": "tested",
+    "vmid": 109
+  },
+  "nixsvc:cockpit": {
+    "details": "All NixOS invariants and service checks passed.",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_cockpit_20261208_223859.md",
+    "scenario": "nixsvc-cockpit",
+    "status": "tested",
+    "vmid": 109
+  },
+  "nixsvc:duplicati": {
+    "details": "All NixOS invariants and service checks passed.",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_duplicati_20261208_223859.md",
+    "scenario": "nixsvc-duplicati",
+    "status": "tested",
+    "vmid": 109
+  },
+  "nixsvc:esphome": {
+    "details": "NixOSTargetDriver failed (nixos-rebuild test exited non-zero).",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_esphome_20261208_223859.md",
+    "scenario": "nixsvc-esphome",
+    "status": "failed",
+    "vmid": 109
+  },
+  "nixsvc:fail2ban": {
+    "details": "All NixOS invariants and service checks passed.",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_fail2ban_20261208_223859.md",
+    "scenario": "nixsvc-fail2ban",
+    "status": "tested",
+    "vmid": 109
+  },
+  "nixsvc:filebrowser": {
+    "details": "NixOSTargetDriver failed (nixos-rebuild test exited non-zero).",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_filebrowser_20261208_223859.md",
+    "scenario": "nixsvc-filebrowser",
+    "status": "failed",
+    "vmid": 109
+  },
+  "nixsvc:firefly-iii": {
+    "details": "NixOSTargetDriver failed (nixos-rebuild test exited non-zero).",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_firefly-iii_20261208_223859.md",
+    "scenario": "nixsvc-firefly-iii",
+    "status": "failed",
+    "vmid": 109
+  },
+  "nixsvc:forgejo": {
+    "details": "All NixOS invariants and service checks passed.",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_forgejo_20261208_223859.md",
+    "scenario": "nixsvc-forgejo",
+    "status": "tested",
+    "vmid": 109
+  },
+  "nixsvc:gitea": {
+    "details": "All NixOS invariants and service checks passed.",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_gitea_20261208_223859.md",
+    "scenario": "nixsvc-gitea",
+    "status": "tested",
+    "vmid": 109
+  },
+  "nixsvc:gitlab": {
+    "details": "NixOSTargetDriver failed (nixos-rebuild test exited non-zero).",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_gitlab_20261208_223859.md",
+    "scenario": "nixsvc-gitlab",
+    "status": "failed",
+    "vmid": 109
+  },
+  "nixsvc:glance": {
+    "details": "All NixOS invariants and service checks passed.",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_glance_20261208_223859.md",
+    "scenario": "nixsvc-glance",
+    "status": "tested",
+    "vmid": 109
+  },
+  "nixsvc:gotify": {
+    "details": "All NixOS invariants and service checks passed.",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_gotify_20261208_223859.md",
+    "scenario": "nixsvc-gotify",
+    "status": "tested",
+    "vmid": 109
+  },
+  "nixsvc:grafana": {
+    "details": "All NixOS invariants and service checks passed.",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_grafana_20261208_223859.md",
+    "scenario": "nixsvc-grafana",
+    "status": "tested",
+    "vmid": 109
+  },
+  "nixsvc:homebridge": {
+    "details": "NixOSTargetDriver failed (nixos-rebuild test exited non-zero).",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_homebridge_20261208_223859.md",
+    "scenario": "nixsvc-homebridge",
+    "status": "failed",
+    "vmid": 109
+  },
+  "nixsvc:nginx": {
+    "details": "All NixOS invariants and service checks passed.",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_nginx_20261208_223859.md",
+    "scenario": "nixsvc-nginx",
+    "status": "tested",
+    "vmid": 109
+  },
+  "nixsvc:samba": {
+    "details": "All NixOS invariants and service checks passed.",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_samba_20261208_223859.md",
+    "scenario": "nixsvc-samba",
+    "status": "tested",
+    "vmid": 109
+  },
+  "nixsvc:unbound": {
+    "details": "All NixOS invariants and service checks passed.",
+    "ip": "192.168.178.136",
+    "last_tested": "2026-12-08T22:38:59.598791+00:00",
+    "report_file": "PROXMOX_NIXOS_nixsvc_unbound_20261208_223859.md",
+    "scenario": "nixsvc-unbound",
+    "status": "tested",
+    "vmid": 109
+  },
   "vaultwarden": {
     "details": "All NixOS invariants and service checks passed.",
     "ip": "192.168.178.129",

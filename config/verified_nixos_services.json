@@ -1,13 +1,27 @@
 {
   "verified": [
     "adguardhome",
+    "audiobookshelf",
+    "bazarr",
     "caddy",
+    "calibre-web",
+    "cockpit",
+    "duplicati",
+    "fail2ban",
+    "forgejo",
+    "gitea",
+    "glance",
+    "gotify",
+    "grafana",
+    "nginx",
     "onlyoffice",
     "postgresql",
+    "samba",
     "samba-wsdd",
     "smartd",
+    "unbound",
     "uptime-kuma"
   ],
   "source": "proxmox_nixos_test_runner",
-  "last_updated": "2026-12-08T21:25:00+00:00"
+  "last_updated": "2026-12-08T22:38:59.609713+00:00"
 }
