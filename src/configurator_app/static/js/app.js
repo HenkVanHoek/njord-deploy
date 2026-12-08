@@ -1292,106 +1292,144 @@
                     </div>`;
             }
 
-            const hasNixosTarget = Object.values(managedDeviceCache).some(d => d && d.target_type === 'nixos');
-            if (hasNixosTarget) {
-                const nixActiveClass = active ? 'show active' : '';
-                tabNavHTML += `
-                    <button class="nav-link ${active} text-info fw-semibold" id="v-pills-nixos-catalog-tab" data-bs-toggle="pill" data-bs-target="#v-pills-nixos-catalog" type="button" role="tab">
-                        <i class="fa-solid fa-snowflake me-2"></i>NixOS &amp; Nixpkgs
-                        <span id="wizard-nixos-selected-pill" class="badge rounded-pill bg-info text-dark ms-1 ${selectedNixosCatalogIds.size > 0 ? '' : 'd-none'}">${selectedNixosCatalogIds.size}</span>
-                    </button>`;
-
-                tabContentHTML += `
-                    <div class="tab-pane fade ${nixActiveClass}" id="v-pills-nixos-catalog" role="tabpanel">
-                        <div class="d-flex flex-wrap justify-content-between align-items-center border-bottom pb-2 mb-3 gap-2">
-                            <div>
-                                <h3 class="h5 mb-1"><i class="fa-solid fa-snowflake me-2 text-info"></i>NixOS Modules &amp; Nixpkgs (100,000+)</h3>
-                                <p class="text-muted small mb-0" id="wizard-nixos-status-line">Browse declarative NixOS <code>services.*</code> modules or 100,000+ Nixpkgs packages (<code>pkgs.*</code>).</p>
-                            </div>
-                            <div class="d-flex align-items-center gap-2">
-                                <select id="wizard-nixos-channel-select" class="form-select form-select-sm" style="width: auto;" aria-label="NixOS Channel">
-                                    <option value="nixos-25.11" selected>nixos-25.11</option>
-                                    <option value="nixos-24.11">nixos-24.11</option>
-                                    <option value="nixos-unstable">nixos-unstable</option>
-                                </select>
-                                <button type="button" id="wizard-nixos-sync-btn" class="btn btn-outline-info btn-sm text-nowrap">
-                                    <i class="fa-solid fa-rotate me-1"></i>Sync Upstream Catalog
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                            <div class="btn-group btn-group-sm" role="group" aria-label="NixOS catalog kind">
-                                <button type="button" class="btn btn-info text-dark fw-semibold" id="wizard-nixos-kind-services" data-nix-kind="services">
-                                    <i class="fa-solid fa-gears me-1"></i>NixOS Services
-                                </button>
-                                <button type="button" class="btn btn-outline-info" id="wizard-nixos-kind-packages" data-nix-kind="packages">
-                                    <i class="fa-solid fa-cubes me-1"></i>Nixpkgs (100k+)
-                                </button>
-                            </div>
-                            <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 justify-content-end">
-                                <input type="text" class="form-control form-control-sm" id="wizard-nixos-search" style="max-width: 240px;" placeholder="Search services or pkgs..." autocomplete="off">
-                                <select id="wizard-nixos-category" class="form-select form-select-sm" style="max-width: 180px;" aria-label="NixOS Category">
-                                    <option value="all">All Categories</option>
-                                </select>
-                                <div class="form-check form-check-inline mb-0 small">
-                                    <input class="form-check-input" type="checkbox" id="wizard-nixos-flag-toggle">
-                                    <label class="form-check-label" for="wizard-nixos-flag-toggle" id="wizard-nixos-flag-label">System services</label>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="d-flex flex-wrap justify-content-between align-items-center bg-body-tertiary rounded p-2 mb-3 small">
-                            <div>
-                                <span id="wizard-nixos-summary" class="fw-semibold">Loading catalog...</span>
-                            </div>
-                            <div class="d-flex align-items-center gap-2">
-                                <button type="button" id="wizard-nixos-prev-btn" class="btn btn-outline-secondary btn-sm">Prev</button>
-                                <span id="wizard-nixos-page-info">Page 1 / 1</span>
-                                <button type="button" id="wizard-nixos-next-btn" class="btn btn-outline-secondary btn-sm">Next</button>
-                                <button type="button" id="wizard-nixos-clear-btn" class="btn btn-outline-danger btn-sm">Clear</button>
-                            </div>
-                        </div>
-
-                        <div id="wizard-nixos-grid" class="row row-cols-1 row-cols-lg-2 row-cols-xl-3 g-3"></div>
-                    </div>`;
-            }
-
             tabNavHTML += '</div>';
             tabContentHTML += '</div>';
 
+            const hasNixosTarget = Object.values(managedDeviceCache).some(d => d && d.target_type === 'nixos');
+
+            const buildNixosPaneHtml = (kind) => {
+                const isPkg = kind === 'packages';
+                const pfx = isPkg ? 'nixpkg' : 'nixsvc';
+                const heading = isPkg
+                    ? '<i class="fa-solid fa-cubes me-2 text-info"></i>Nixpkgs Library (100,000+ Packages)'
+                    : '<i class="fa-solid fa-snowflake me-2 text-info"></i>NixOS Services Library (options.json)';
+                const subline = isPkg
+                    ? 'Search 130,000+ reproducible Nixpkgs packages installed via <code>environment.systemPackages</code>.'
+                    : 'Search declarative NixOS <code>services.*</code> system modules configured in <code>njordnix-apps.nix</code>.';
+                const searchPlaceholder = isPkg
+                    ? 'Search 130,000+ pkgs (e.g. ripgrep, htop, ffmpeg)...'
+                    : 'Search services.* (e.g. caddy, postgresql, forgejo)...';
+                const flagLabel = isPkg ? 'FOSS licenses only' : 'System services';
+                const syncControls = isPkg
+                    ? '<span class="badge bg-info-subtle text-info">packages.json (SQLite FTS5)</span>'
+                    : `<select id="${pfx}-channel-select" class="form-select form-select-sm" style="width: auto;" aria-label="NixOS Channel">
+                            <option value="nixos-25.11" selected>nixos-25.11</option>
+                            <option value="nixos-24.11">nixos-24.11</option>
+                            <option value="nixos-unstable">nixos-unstable</option>
+                       </select>
+                       <button type="button" id="${pfx}-sync-btn" class="btn btn-outline-info btn-sm text-nowrap">
+                           <i class="fa-solid fa-rotate me-1"></i>Sync Upstream Catalog
+                       </button>`;
+
+                return `
+                    <div class="d-flex flex-wrap justify-content-between align-items-center border-bottom pb-2 mb-3 gap-2">
+                        <div>
+                            <h3 class="h5 mb-1">${heading}</h3>
+                            <p class="text-muted small mb-0" id="${pfx}-status-line">${subline}</p>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            ${syncControls}
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <input type="text" class="form-control form-control-sm" id="${pfx}-search" style="max-width: 320px;" placeholder="${searchPlaceholder}" autocomplete="off">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <select id="${pfx}-category" class="form-select form-select-sm" style="max-width: 200px;" aria-label="NixOS Category">
+                                <option value="all">All Categories</option>
+                            </select>
+                            <div class="form-check form-check-inline mb-0 small">
+                                <input class="form-check-input" type="checkbox" id="${pfx}-flag-toggle">
+                                <label class="form-check-label" for="${pfx}-flag-toggle">${flagLabel}</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center bg-body-tertiary rounded p-2 mb-3 small">
+                        <span id="${pfx}-summary" class="fw-semibold">Loading catalog...</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <button type="button" id="${pfx}-prev-btn" class="btn btn-outline-secondary btn-sm">Prev</button>
+                            <span id="${pfx}-page-info">Page 1 / 1</span>
+                            <button type="button" id="${pfx}-next-btn" class="btn btn-outline-secondary btn-sm">Next</button>
+                            <button type="button" id="${pfx}-clear-btn" class="btn btn-outline-danger btn-sm">Clear Selected</button>
+                        </div>
+                    </div>
+                    <div id="${pfx}-grid" class="row row-cols-1 row-cols-lg-2 row-cols-xl-3 g-3"></div>`;
+            };
+
+            const curatedMarketplaceHtml = `
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+                    <div>
+                        <h3 class="h5 mb-1"><i class="fa-solid fa-shield-check me-2 text-primary"></i>Curated &amp; Verified Catalog</h3>
+                        <p class="text-muted small mb-0">Browse categories or search across all curated NjordDeploy applications and turnkey stacks.</p>
+                    </div>
+                    <div class="input-group" style="max-width: 340px;">
+                        <span class="input-group-text bg-white border-end-0 text-muted"><i class="fa-solid fa-magnifying-glass"></i></span>
+                        <input type="text" class="form-control border-start-0 ps-0" id="component-search-input" placeholder="Search applications, tags..." autocomplete="off">
+                        <button class="btn btn-outline-secondary d-none" type="button" id="clear-component-search-btn" title="Clear search"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-3 mb-4">
+                        <div class="card p-2 border-0 bg-transparent">
+                            ${tabNavHTML}
+                        </div>
+                    </div>
+                    <div class="col-md-9">
+                        <div id="marketplace-container" class="mb-4">
+                            ${tabContentHTML}
+                        </div>
+                    </div>
+                </div>
+                <div class="alert alert-info mt-4 p-3 text-start" role="alert">
+                    <i class="fa-solid fa-circle-info me-2 text-primary"></i>
+                    <strong>Recommended Utilities:</strong> For a complete management experience, we highly recommend selecting
+                    <strong>Portainer</strong> / <strong>Dockhand</strong> / <strong>Arcane</strong> (for container management),
+                    <strong>FileBrowser</strong> (for visual file editing), and
+                    <strong>Homarr</strong> (as a central dashboard for all your services).
+                </div>`;
+
+            const catalogBodyHtml = hasNixosTarget
+                ? `<ul class="nav nav-pills nav-fill gap-2 p-2 mb-4 bg-body-tertiary rounded border" id="wizard-catalog-tabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active fw-semibold" id="catalog-tab-curated" data-bs-toggle="pill" data-bs-target="#catalog-pane-curated" type="button" role="tab" aria-selected="true">
+                                <i class="fa-solid fa-shield-halved me-1"></i>Curated &amp; Verified
+                                <span id="catalog-curated-sel-pill" class="badge rounded-pill bg-light text-dark ms-1 d-none">0</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link fw-semibold" id="catalog-tab-nixsvc" data-bs-toggle="pill" data-bs-target="#catalog-pane-nixsvc" type="button" role="tab" aria-selected="false">
+                                <i class="fa-solid fa-snowflake me-1 text-info"></i>NixOS Services <span class="small opacity-75">(options.json)</span>
+                                <span id="catalog-nixsvc-total-pill" class="badge rounded-pill bg-info-subtle text-info ms-1">...</span>
+                                <span id="catalog-nixsvc-sel-pill" class="badge rounded-pill bg-info text-dark ms-1 d-none">0</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link fw-semibold" id="catalog-tab-nixpkg" data-bs-toggle="pill" data-bs-target="#catalog-pane-nixpkg" type="button" role="tab" aria-selected="false">
+                                <i class="fa-solid fa-cubes me-1 text-info"></i>Nixpkgs Library <span class="small opacity-75">(100k+)</span>
+                                <span id="catalog-nixpkg-total-pill" class="badge rounded-pill bg-info-subtle text-info ms-1">...</span>
+                                <span id="catalog-nixpkg-sel-pill" class="badge rounded-pill bg-info text-dark ms-1 d-none">0</span>
+                            </button>
+                        </li>
+                   </ul>
+                   <div class="tab-content" id="wizard-catalog-tab-content">
+                        <div class="tab-pane fade show active" id="catalog-pane-curated" role="tabpanel">
+                            ${curatedMarketplaceHtml}
+                        </div>
+                        <div class="tab-pane fade" id="catalog-pane-nixsvc" role="tabpanel">
+                            ${buildNixosPaneHtml('services')}
+                        </div>
+                        <div class="tab-pane fade" id="catalog-pane-nixpkg" role="tabpanel">
+                            ${buildNixosPaneHtml('packages')}
+                        </div>
+                   </div>`
+                : curatedMarketplaceHtml;
+
             wizardBody.innerHTML = `
                 <div class="text-start">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
-                        <div>
-                            <h2 class="h4 mb-1"><i class="fa-solid fa-store me-2 text-primary"></i>Applications Marketplace</h2>
-                            <p class="text-muted small mb-0">Browse categories or search across all available services and stacks.</p>
-                        </div>
-                        <div class="input-group" style="max-width: 340px;">
-                            <span class="input-group-text bg-white border-end-0 text-muted"><i class="fa-solid fa-magnifying-glass"></i></span>
-                            <input type="text" class="form-control border-start-0 ps-0" id="component-search-input" placeholder="Search applications, tags..." autocomplete="off">
-                            <button class="btn btn-outline-secondary d-none" type="button" id="clear-component-search-btn" title="Clear search"><i class="fa-solid fa-xmark"></i></button>
-                        </div>
+                    <div class="mb-3">
+                        <h2 class="h4 mb-1"><i class="fa-solid fa-store me-2 text-primary"></i>Applications Marketplace</h2>
+                        <p class="text-muted small mb-0">${hasNixosTarget ? 'Choose from NjordDeploy Curated &amp; Verified stacks, declarative NixOS Services, or 130,000+ Nixpkgs packages.' : 'Browse categories or search across all available services and stacks.'}</p>
                     </div>
-                    <div class="row">
-                        <div class="col-md-3 mb-4">
-                            <div class="card p-2 border-0 bg-transparent">
-                                ${tabNavHTML}
-                            </div>
-                        </div>
-                        <div class="col-md-9">
-                            <div id="marketplace-container" class="mb-4">
-                                ${tabContentHTML}
-                            </div>
-                        </div>
-                    </div>
-                    <div class="alert alert-info mt-4 p-3 text-start" role="alert">
-                        <i class="fa-solid fa-circle-info me-2 text-primary"></i>
-                        <strong>Recommended Utilities:</strong> For a complete management experience, we highly recommend selecting
-                        <strong>Portainer</strong> (for easy container management),
-                        <strong>FileBrowser</strong> (for visual file and configuration editing), and
-                        <strong>Homarr</strong> (as a central dashboard for all your services).
-                    </div>
+                    ${catalogBodyHtml}
                     <div id="step3-action-area"></div>
                 </div>
             `;
@@ -1588,8 +1626,7 @@
 
                     let firstTabWithMatches = null;
 
-                    document.querySelectorAll('.tab-pane').forEach(tabPane => {
-                        if (tabPane.id === 'v-pills-nixos-catalog') return;
+                    document.querySelectorAll('#v-pills-tabContent > .tab-pane').forEach(tabPane => {
                         const cols = tabPane.querySelectorAll('.row > .col');
                         let visibleCount = 0;
 
@@ -1644,7 +1681,7 @@
                     });
 
                     // If active tab has 0 results and another tab has matches, switch tab
-                    const activeTabPane = document.querySelector('.tab-pane.active');
+                    const activeTabPane = document.querySelector('#v-pills-tabContent > .tab-pane.active');
                     if (query && activeTabPane) {
                         const activeVisibleCols = activeTabPane.querySelectorAll('.row > .col:not(.d-none)');
                         if (activeVisibleCols.length === 0 && firstTabWithMatches) {
@@ -1663,254 +1700,261 @@
                 }
             }
 
+            const updateCuratedSelectionPill = () => {
+                const pill = document.getElementById('catalog-curated-sel-pill');
+                if (!pill) return;
+                const count = document.querySelectorAll('#v-pills-tabContent .form-check-input:not(.package-checkbox):checked').length;
+                pill.textContent = String(count);
+                pill.classList.toggle('d-none', count === 0);
+            };
+
             if (hasNixosTarget) {
-                const nixState = {
-                    kind: 'services',
-                    query: '',
-                    category: 'all',
-                    flag: false,
-                    page: 1,
-                    totalPages: 1,
-                    items: [],
-                };
-                let nixSearchTimer = null;
+                document.querySelectorAll('.component-card, .package-card').forEach(c => {
+                    c.addEventListener('click', updateCuratedSelectionPill);
+                });
+                updateCuratedSelectionPill();
 
-                const nixGrid = document.getElementById('wizard-nixos-grid');
-                const nixSearchInput = /** @type {HTMLInputElement | null} */ (document.getElementById('wizard-nixos-search'));
-                const nixCatSelect = /** @type {HTMLSelectElement | null} */ (document.getElementById('wizard-nixos-category'));
-                const nixFlagToggle = /** @type {HTMLInputElement | null} */ (document.getElementById('wizard-nixos-flag-toggle'));
-                const nixFlagLabel = document.getElementById('wizard-nixos-flag-label');
-                const nixSummary = document.getElementById('wizard-nixos-summary');
-                const nixStatusLine = document.getElementById('wizard-nixos-status-line');
-                const nixPageInfo = document.getElementById('wizard-nixos-page-info');
-                const nixPrevBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById('wizard-nixos-prev-btn'));
-                const nixNextBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById('wizard-nixos-next-btn'));
-                const nixClearBtn = document.getElementById('wizard-nixos-clear-btn');
-                const nixSyncBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById('wizard-nixos-sync-btn'));
-                const nixChannelSel = /** @type {HTMLSelectElement | null} */ (document.getElementById('wizard-nixos-channel-select'));
-                const nixKindSvcBtn = document.getElementById('wizard-nixos-kind-services');
-                const nixKindPkgBtn = document.getElementById('wizard-nixos-kind-packages');
-                const nixSelectedPill = document.getElementById('wizard-nixos-selected-pill');
-
-                const updateNixosPill = () => {
-                    if (!nixSelectedPill) return;
-                    nixSelectedPill.textContent = String(selectedNixosCatalogIds.size);
-                    nixSelectedPill.classList.toggle('d-none', selectedNixosCatalogIds.size === 0);
-                };
-
-                const renderWizardNixosCards = () => {
-                    if (!nixGrid) return;
-                    if (!Array.isArray(nixState.items) || nixState.items.length === 0) {
-                        const emptyMsg = nixState.kind === 'packages'
-                            ? 'No Nixpkgs packages found. Click <strong>Sync Upstream Catalog</strong> to index 130,000+ packages or adjust your search.'
-                            : 'No NixOS service modules match your search filter.';
-                        nixGrid.innerHTML = `<div class="col-12 text-center text-muted py-4">${emptyMsg}</div>`;
-                        return;
+                const updateNixosTabPills = (syncStatus) => {
+                    const svcSel = Array.from(selectedNixosCatalogIds).filter(id => id.startsWith('nixsvc:')).length;
+                    const pkgSel = Array.from(selectedNixosCatalogIds).filter(id => id.startsWith('nixpkg:')).length;
+                    const svcSelPill = document.getElementById('catalog-nixsvc-sel-pill');
+                    const pkgSelPill = document.getElementById('catalog-nixpkg-sel-pill');
+                    if (svcSelPill) {
+                        svcSelPill.textContent = String(svcSel);
+                        svcSelPill.classList.toggle('d-none', svcSel === 0);
                     }
-                    nixGrid.innerHTML = nixState.items.map(item => {
-                        const isPkg = nixState.kind === 'packages';
-                        const compId = isPkg ? `nixpkg:${item.attr_path}` : `nixsvc:${item.service_id}`;
-                        const isSelected = selectedNixosCatalogIds.has(compId);
-                        const title = isPkg ? `pkgs.${item.attr_path}` : (item.option_prefix || item.service_id);
-                        const desc = item.description || (isPkg ? 'Nixpkgs package' : 'NixOS service module');
-                        const cardCls = isSelected ? 'card h-100 nixos-item-card border-info shadow-sm' : 'card h-100 nixos-item-card';
-                        const btnCls = isSelected ? 'btn btn-info text-dark btn-sm w-100 mt-2 fw-semibold' : 'btn btn-outline-info btn-sm w-100 mt-2';
-                        const btnLabel = isSelected ? '<i class="fa-solid fa-check me-1"></i>Selected' : 'Select';
-                        const metaBadges = isPkg
-                            ? `<span class="badge bg-secondary-subtle text-secondary me-1">${escapeHTML(item.version || 'nixpkgs')}</span>`
-                              + `<span class="badge bg-info-subtle text-info me-1">${escapeHTML(item.category || 'CLI')}</span>`
-                              + (item.unfree ? '<span class="badge bg-warning-subtle text-warning">Unfree</span>' : '')
-                            : `<span class="badge bg-info-subtle text-info me-1">${escapeHTML(item.category || 'Other')}</span>`
-                              + `<span class="badge bg-secondary-subtle text-secondary">${Number(item.option_count || 0)} opts</span>`;
+                    if (pkgSelPill) {
+                        pkgSelPill.textContent = String(pkgSel);
+                        pkgSelPill.classList.toggle('d-none', pkgSel === 0);
+                    }
+                    if (syncStatus) {
+                        const svcTotPill = document.getElementById('catalog-nixsvc-total-pill');
+                        const pkgTotPill = document.getElementById('catalog-nixpkg-total-pill');
+                        if (svcTotPill) svcTotPill.textContent = Number(syncStatus.service_modules_count || 0).toLocaleString();
+                        if (pkgTotPill) pkgTotPill.textContent = Number(syncStatus.packages_count || 0).toLocaleString();
+                    }
+                };
 
-                        return `
-                            <div class="col">
-                                <div class="${cardCls}" style="cursor: pointer;" data-nix-comp-id="${escapeHTML(compId)}">
-                                    <div class="card-body d-flex flex-column p-3 text-start">
-                                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-                                            <code class="fw-bold text-info text-break small">${escapeHTML(title)}</code>
-                                            <i class="fa-solid ${isPkg ? 'fa-cube' : 'fa-snowflake'} text-info"></i>
+                const paneLoaders = [];
+                const initNixosCatalogPane = (kind) => {
+                    const isPkg = kind === 'packages';
+                    const pfx = isPkg ? 'nixpkg' : 'nixsvc';
+                    const nixState = { query: '', category: 'all', flag: false, page: 1, totalPages: 1, items: [] };
+                    let searchTimer = null;
+
+                    const grid = document.getElementById(`${pfx}-grid`);
+                    const searchEl = /** @type {HTMLInputElement | null} */ (document.getElementById(`${pfx}-search`));
+                    const catEl = /** @type {HTMLSelectElement | null} */ (document.getElementById(`${pfx}-category`));
+                    const flagEl = /** @type {HTMLInputElement | null} */ (document.getElementById(`${pfx}-flag-toggle`));
+                    const summaryEl = document.getElementById(`${pfx}-summary`);
+                    const statusEl = document.getElementById(`${pfx}-status-line`);
+                    const pageInfoEl = document.getElementById(`${pfx}-page-info`);
+                    const prevBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById(`${pfx}-prev-btn`));
+                    const nextBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById(`${pfx}-next-btn`));
+                    const clearBtn = document.getElementById(`${pfx}-clear-btn`);
+
+                    const renderCards = () => {
+                        if (!grid) return;
+                        if (!Array.isArray(nixState.items) || nixState.items.length === 0) {
+                            const emptyMsg = isPkg
+                                ? 'No Nixpkgs packages found. Click <strong>Sync Upstream Catalog</strong> in NixOS Services or adjust your search.'
+                                : 'No NixOS service modules match your search filter.';
+                            grid.innerHTML = `<div class="col-12 text-center text-muted py-4">${emptyMsg}</div>`;
+                            return;
+                        }
+                        grid.innerHTML = nixState.items.map(item => {
+                            const compId = isPkg ? `nixpkg:${item.attr_path}` : `nixsvc:${item.service_id}`;
+                            const isSelected = selectedNixosCatalogIds.has(compId);
+                            const title = isPkg ? `pkgs.${item.attr_path}` : (item.option_prefix || item.service_id);
+                            const desc = item.description || (isPkg ? 'Nixpkgs package' : 'NixOS service module');
+                            const cardCls = isSelected ? 'card h-100 nixos-item-card border-info shadow-sm' : 'card h-100 nixos-item-card';
+                            const btnCls = isSelected ? 'btn btn-info text-dark btn-sm w-100 mt-2 fw-semibold' : 'btn btn-outline-info btn-sm w-100 mt-2';
+                            const btnLabel = isSelected ? '<i class="fa-solid fa-check me-1"></i>Selected' : 'Select';
+                            const metaBadges = isPkg
+                                ? `<span class="badge bg-secondary-subtle text-secondary me-1">${escapeHTML(item.version || 'nixpkgs')}</span>`
+                                  + `<span class="badge bg-info-subtle text-info me-1">${escapeHTML(item.category || 'CLI')}</span>`
+                                  + (item.unfree ? '<span class="badge bg-warning-subtle text-warning">Unfree</span>' : '')
+                                : `<span class="badge bg-info-subtle text-info me-1">${escapeHTML(item.category || 'Other')}</span>`
+                                  + `<span class="badge bg-secondary-subtle text-secondary">${Number(item.option_count || 0)} opts</span>`;
+
+                            return `
+                                <div class="col">
+                                    <div class="${cardCls}" style="cursor: pointer;" data-nix-comp-id="${escapeHTML(compId)}">
+                                        <div class="card-body d-flex flex-column p-3 text-start">
+                                            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                                <code class="fw-bold text-info text-break small">${escapeHTML(title)}</code>
+                                                <i class="fa-solid ${isPkg ? 'fa-cube' : 'fa-snowflake'} text-info"></i>
+                                            </div>
+                                            <div class="mb-2">${metaBadges}</div>
+                                            <p class="card-text small text-muted flex-grow-1 mb-2">${escapeHTML(desc)}</p>
+                                            <button type="button" class="${btnCls}" style="pointer-events: none;">${btnLabel}</button>
                                         </div>
-                                        <div class="mb-2">${metaBadges}</div>
-                                        <p class="card-text small text-muted flex-grow-1 mb-2">${escapeHTML(desc)}</p>
-                                        <button type="button" class="${btnCls}" style="pointer-events: none;">${btnLabel}</button>
                                     </div>
-                                </div>
-                            </div>`;
-                    }).join('');
-                };
+                                </div>`;
+                        }).join('');
+                    };
 
-                const loadWizardNixosCatalog = async () => {
-                    if (!nixGrid) return;
-                    const params = new URLSearchParams({
-                        kind: nixState.kind,
-                        q: nixState.query,
-                        category: nixState.category,
-                        page: String(nixState.page),
-                        page_size: '24',
-                    });
-                    if (nixState.kind === 'services') {
-                        params.set('include_system', nixState.flag ? 'true' : 'false');
-                    } else {
-                        params.set('include_unfree', nixState.flag ? 'false' : 'true');
-                    }
-                    try {
-                        const data = await fetchAPI(`/api/nixos/catalog?${params.toString()}`);
-                        nixState.items = Array.isArray(data.items) ? data.items : [];
-                        nixState.page = data.page || 1;
-                        nixState.totalPages = data.total_pages || 1;
-                        if (nixStatusLine && data.sync_status) {
-                            const st = data.sync_status;
-                            nixStatusLine.innerHTML = st.synced
-                                ? `Indexed <strong>${Number(st.service_modules_count || 0).toLocaleString()}</strong> NixOS modules &amp; <strong>${Number(st.packages_count || 0).toLocaleString()}</strong> Nixpkgs packages (<code>${escapeHTML(st.channel || '')}</code>).`
-                                : `Using built-in <strong>${Number(st.service_modules_count || 0)}</strong>-module subset. Click <strong>Sync Upstream Catalog</strong> to load 1,100+ modules &amp; 130,000+ Nixpkgs packages.`;
-                        }
-                        if (nixSummary) {
-                            const noun = nixState.kind === 'packages' ? 'Nixpkgs packages' : 'NixOS modules';
-                            nixSummary.textContent = `${Number(data.total || 0).toLocaleString()} ${noun} (${data.source || 'catalog'})`;
-                        }
-                        if (nixPageInfo) {
-                            nixPageInfo.textContent = `Page ${nixState.page} / ${nixState.totalPages}`;
-                        }
-                        if (nixPrevBtn) nixPrevBtn.disabled = nixState.page <= 1;
-                        if (nixNextBtn) nixNextBtn.disabled = nixState.page >= nixState.totalPages;
-                        if (nixCatSelect && data.categories) {
-                            const prevCat = nixState.category;
-                            const opts = ['<option value="all">All Categories</option>'];
-                            Object.entries(data.categories).forEach(([catName, cnt]) => {
-                                opts.push(`<option value="${escapeHTML(catName)}">${escapeHTML(catName)} (${cnt})</option>`);
-                            });
-                            nixCatSelect.innerHTML = opts.join('');
-                            nixCatSelect.value = prevCat === 'all' || data.categories[prevCat] ? prevCat : 'all';
-                            nixState.category = nixCatSelect.value;
-                        }
-                        renderWizardNixosCards();
-                        updateNixosPill();
-                    } catch (err) {
-                        if (nixGrid) {
-                            nixGrid.innerHTML = `<div class="col-12 text-center text-danger py-3">Failed to load NixOS catalog: ${escapeHTML(err.message || 'Unknown error')}</div>`;
-                        }
-                    }
-                };
-
-                const switchNixosKind = (nextKind) => {
-                    nixState.kind = nextKind;
-                    nixState.page = 1;
-                    nixState.category = 'all';
-                    nixState.flag = false;
-                    if (nixFlagToggle) nixFlagToggle.checked = false;
-                    if (nixFlagLabel) {
-                        nixFlagLabel.textContent = nextKind === 'packages' ? 'FOSS licenses only' : 'System services';
-                    }
-                    if (nixKindSvcBtn && nixKindPkgBtn) {
-                        const isSvc = nextKind === 'services';
-                        nixKindSvcBtn.className = isSvc ? 'btn btn-info text-dark fw-semibold' : 'btn btn-outline-info';
-                        nixKindPkgBtn.className = !isSvc ? 'btn btn-info text-dark fw-semibold' : 'btn btn-outline-info';
-                    }
-                    if (nixSearchInput) {
-                        nixSearchInput.placeholder = nextKind === 'packages'
-                            ? 'Search 130,000+ pkgs (e.g. ripgrep, htop, ffmpeg)...'
-                            : 'Search services.* (e.g. caddy, postgresql, forgejo)...';
-                    }
-                    loadWizardNixosCatalog();
-                };
-
-                if (nixKindSvcBtn) nixKindSvcBtn.addEventListener('click', () => switchNixosKind('services'));
-                if (nixKindPkgBtn) nixKindPkgBtn.addEventListener('click', () => switchNixosKind('packages'));
-                if (nixSearchInput) {
-                    nixSearchInput.addEventListener('input', () => {
-                        nixState.query = nixSearchInput.value;
-                        nixState.page = 1;
-                        if (nixSearchTimer) clearTimeout(nixSearchTimer);
-                        nixSearchTimer = setTimeout(loadWizardNixosCatalog, 200);
-                    });
-                }
-                if (nixCatSelect) {
-                    nixCatSelect.addEventListener('change', () => {
-                        nixState.category = nixCatSelect.value;
-                        nixState.page = 1;
-                        loadWizardNixosCatalog();
-                    });
-                }
-                if (nixFlagToggle) {
-                    nixFlagToggle.addEventListener('change', () => {
-                        nixState.flag = nixFlagToggle.checked;
-                        nixState.page = 1;
-                        loadWizardNixosCatalog();
-                    });
-                }
-                if (nixPrevBtn) {
-                    nixPrevBtn.addEventListener('click', () => {
-                        if (nixState.page > 1) {
-                            nixState.page -= 1;
-                            loadWizardNixosCatalog();
-                        }
-                    });
-                }
-                if (nixNextBtn) {
-                    nixNextBtn.addEventListener('click', () => {
-                        if (nixState.page < nixState.totalPages) {
-                            nixState.page += 1;
-                            loadWizardNixosCatalog();
-                        }
-                    });
-                }
-                if (nixClearBtn) {
-                    nixClearBtn.addEventListener('click', () => {
-                        selectedNixosCatalogIds.clear();
-                        selectedNixosItemsMap.clear();
-                        renderWizardNixosCards();
-                        updateNixosPill();
-                    });
-                }
-                if (nixGrid) {
-                    nixGrid.addEventListener('click', (evt) => {
-                        const card = (/** @type {HTMLElement | null} */ (evt.target))?.closest('.nixos-item-card');
-                        if (!card) return;
-                        const compId = card.getAttribute('data-nix-comp-id');
-                        if (!compId) return;
-                        if (selectedNixosCatalogIds.has(compId)) {
-                            selectedNixosCatalogIds.delete(compId);
-                            selectedNixosItemsMap.delete(compId);
+                    const loadPane = async () => {
+                        if (!grid) return;
+                        const params = new URLSearchParams({
+                            kind,
+                            q: nixState.query,
+                            category: nixState.category,
+                            page: String(nixState.page),
+                            page_size: '24',
+                        });
+                        if (isPkg) {
+                            params.set('include_unfree', nixState.flag ? 'false' : 'true');
                         } else {
-                            selectedNixosCatalogIds.add(compId);
-                            const matched = nixState.items.find(item => (
-                                compId === `nixpkg:${item.attr_path}` || compId === `nixsvc:${item.service_id}`
-                            ));
-                            selectedNixosItemsMap.set(compId, {
-                                id: compId,
-                                name: matched
-                                    ? (compId.startsWith('nixpkg:') ? `pkgs.${matched.attr_path} (${matched.version || 'nixpkgs'})` : (matched.option_prefix || matched.service_id))
-                                    : compId,
-                                description: matched?.description || 'NixOS catalog selection',
-                            });
+                            params.set('include_system', nixState.flag ? 'true' : 'false');
                         }
-                        renderWizardNixosCards();
-                        updateNixosPill();
+                        try {
+                            const data = await fetchAPI(`/api/nixos/catalog?${params.toString()}`);
+                            nixState.items = Array.isArray(data.items) ? data.items : [];
+                            nixState.page = data.page || 1;
+                            nixState.totalPages = data.total_pages || 1;
+                            if (statusEl && data.sync_status) {
+                                const st = data.sync_status;
+                                const nounCount = isPkg ? st.packages_count : st.service_modules_count;
+                                const nounLabel = isPkg ? 'Nixpkgs packages' : 'declarative NixOS service modules';
+                                statusEl.innerHTML = st.synced
+                                    ? `Indexed <strong>${Number(nounCount || 0).toLocaleString()}</strong> ${nounLabel} (<code>${escapeHTML(st.channel || '')}</code>).`
+                                    : (isPkg
+                                        ? 'Not synced yet. Use <strong>Sync Upstream Catalog</strong> in the NixOS Services tab to index 130,000+ Nixpkgs.'
+                                        : `Using built-in <strong>${Number(st.service_modules_count || 0)}</strong>-module subset. Click <strong>Sync Upstream Catalog</strong> to load 1,100+ modules &amp; 130,000+ Nixpkgs.`);
+                            }
+                            if (summaryEl) {
+                                const noun = isPkg ? 'Nixpkgs packages' : 'NixOS modules';
+                                summaryEl.textContent = `${Number(data.total || 0).toLocaleString()} ${noun} (${data.source || 'catalog'})`;
+                            }
+                            if (pageInfoEl) pageInfoEl.textContent = `Page ${nixState.page} / ${nixState.totalPages}`;
+                            if (prevBtn) prevBtn.disabled = nixState.page <= 1;
+                            if (nextBtn) nextBtn.disabled = nixState.page >= nixState.totalPages;
+                            if (catEl && data.categories) {
+                                const prevCat = nixState.category;
+                                const opts = ['<option value="all">All Categories</option>'];
+                                Object.entries(data.categories).forEach(([catName, cnt]) => {
+                                    opts.push(`<option value="${escapeHTML(catName)}">${escapeHTML(catName)} (${cnt})</option>`);
+                                });
+                                catEl.innerHTML = opts.join('');
+                                catEl.value = prevCat === 'all' || data.categories[prevCat] ? prevCat : 'all';
+                                nixState.category = catEl.value;
+                            }
+                            renderCards();
+                            updateNixosTabPills(data.sync_status);
+                        } catch (err) {
+                            grid.innerHTML = `<div class="col-12 text-center text-danger py-3">Failed to load NixOS catalog: ${escapeHTML(err.message || 'Unknown error')}</div>`;
+                        }
+                    };
+
+                    if (searchEl) {
+                        searchEl.addEventListener('input', () => {
+                            nixState.query = searchEl.value;
+                            nixState.page = 1;
+                            if (searchTimer) clearTimeout(searchTimer);
+                            searchTimer = setTimeout(loadPane, 200);
+                        });
+                    }
+                    if (catEl) {
+                        catEl.addEventListener('change', () => {
+                            nixState.category = catEl.value;
+                            nixState.page = 1;
+                            loadPane();
+                        });
+                    }
+                    if (flagEl) {
+                        flagEl.addEventListener('change', () => {
+                            nixState.flag = flagEl.checked;
+                            nixState.page = 1;
+                            loadPane();
+                        });
+                    }
+                    if (prevBtn) {
+                        prevBtn.addEventListener('click', () => {
+                            if (nixState.page > 1) {
+                                nixState.page -= 1;
+                                loadPane();
+                            }
+                        });
+                    }
+                    if (nextBtn) {
+                        nextBtn.addEventListener('click', () => {
+                            if (nixState.page < nixState.totalPages) {
+                                nixState.page += 1;
+                                loadPane();
+                            }
+                        });
+                    }
+                    if (clearBtn) {
+                        clearBtn.addEventListener('click', () => {
+                            const prefix = isPkg ? 'nixpkg:' : 'nixsvc:';
+                            Array.from(selectedNixosCatalogIds).forEach(id => {
+                                if (id.startsWith(prefix)) {
+                                    selectedNixosCatalogIds.delete(id);
+                                    selectedNixosItemsMap.delete(id);
+                                }
+                            });
+                            renderCards();
+                            updateNixosTabPills(null);
+                        });
+                    }
+                    if (grid) {
+                        grid.addEventListener('click', (evt) => {
+                            const card = (/** @type {HTMLElement | null} */ (evt.target))?.closest('.nixos-item-card');
+                            if (!card) return;
+                            const compId = card.getAttribute('data-nix-comp-id');
+                            if (!compId) return;
+                            if (selectedNixosCatalogIds.has(compId)) {
+                                selectedNixosCatalogIds.delete(compId);
+                                selectedNixosItemsMap.delete(compId);
+                            } else {
+                                selectedNixosCatalogIds.add(compId);
+                                const matched = nixState.items.find(item => (
+                                    compId === `nixpkg:${item.attr_path}` || compId === `nixsvc:${item.service_id}`
+                                ));
+                                selectedNixosItemsMap.set(compId, {
+                                    id: compId,
+                                    name: matched
+                                        ? (compId.startsWith('nixpkg:') ? `pkgs.${matched.attr_path} (${matched.version || 'nixpkgs'})` : (matched.option_prefix || matched.service_id))
+                                        : compId,
+                                    description: matched?.description || 'NixOS catalog selection',
+                                });
+                            }
+                            renderCards();
+                            updateNixosTabPills(null);
+                        });
+                    }
+                    paneLoaders.push(() => {
+                        nixState.page = 1;
+                        return loadPane();
                     });
-                }
-                if (nixSyncBtn) {
-                    nixSyncBtn.addEventListener('click', async () => {
-                        const channel = nixChannelSel ? nixChannelSel.value : 'nixos-25.11';
-                        setButtonState(nixSyncBtn, true, {loadingText: 'Syncing upstream...'});
+                    loadPane();
+                };
+
+                initNixosCatalogPane('services');
+                initNixosCatalogPane('packages');
+
+                const syncBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById('nixsvc-sync-btn'));
+                const channelSel = /** @type {HTMLSelectElement | null} */ (document.getElementById('nixsvc-channel-select'));
+                if (syncBtn) {
+                    syncBtn.addEventListener('click', async () => {
+                        const channel = channelSel ? channelSel.value : 'nixos-25.11';
+                        setButtonState(syncBtn, true, {loadingText: 'Syncing upstream...'});
                         try {
                             await fetchAPI('/api/nixos/catalog/sync', {
                                 method: 'POST',
                                 headers: {'Content-Type': 'application/json'},
                                 body: JSON.stringify({channel, include_packages: true})
                             });
-                            nixState.page = 1;
-                            await loadWizardNixosCatalog();
+                            await Promise.all(paneLoaders.map(fn => fn()));
                         } catch (err) {
-                            if (nixStatusLine) {
-                                nixStatusLine.textContent = `Sync failed: ${err.message || 'Unknown error'}`;
-                            }
+                            const statusEl = document.getElementById('nixsvc-status-line');
+                            if (statusEl) statusEl.textContent = `Sync failed: ${err.message || 'Unknown error'}`;
                         } finally {
-                            setButtonState(nixSyncBtn, false, {text: '<i class="fa-solid fa-rotate me-1"></i>Sync Upstream Catalog'});
+                            setButtonState(syncBtn, false, {text: '<i class="fa-solid fa-rotate me-1"></i>Sync Upstream Catalog'});
                         }
                     });
                 }
-                loadWizardNixosCatalog();
             }
 
             // Set up action area buttons dynamically with Back navigation
