@@ -370,5 +370,9 @@
   "virtualisation.oci-containers.containers.<name>.workdir": {
     "type": "null or string",
     "description": "Working directory inside the container."
+  },
+  "virtualisation.podman.dockerSocket.enable": {
+    "type": "boolean",
+    "description": "Make the Podman socket available in place of the Docker socket, so Docker tools can find the Podman socket."
   }
 }

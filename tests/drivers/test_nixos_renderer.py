@@ -156,6 +156,7 @@ services:
 
     assert res.rendered_components == {"myapp": "oci-containers"}
     assert 'virtualisation.oci-containers.backend = "podman";' in res.nix_content
+    assert "virtualisation.podman.dockerSocket.enable = true;" in res.nix_content
     assert "virtualisation.oci-containers.containers.my_app = {" in res.nix_content
     assert 'image = "ghcr.io/example/app:1.2.3";' in res.nix_content
     assert 'PUBLIC_MODE = "production";' in res.nix_content

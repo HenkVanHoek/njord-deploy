@@ -770,6 +770,11 @@ class NixConfigRenderer:
                 f"  virtualisation.oci-containers.backend = "
                 f"{_nix_escape_str(self.oci_backend)};"
             )
+            if self.oci_backend == "podman" and any(
+                "/var/run/docker.sock" in line or "/run/docker.sock" in line
+                for line in sections
+            ):
+                header.append("  virtualisation.podman.dockerSocket.enable = true;")
 
         footer: List[str] = []
         unique_system_packages = sorted(set(system_packages))

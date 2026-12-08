@@ -3136,12 +3136,15 @@
                 const playbookStep = document.getElementById('deployment-playbook-step');
 
                 if (hasErrors) {
-                    setButtonState(deployButton, false, {text: '<i class="fa-solid fa-triangle-exclamation me-2"></i>' + escapeHTML(t('btn_show_error_report', 'Show Error Report'))});
+                    const reportButton = /** @type {HTMLButtonElement} */ (deployButton.cloneNode(false));
+                    reportButton.id = 'show-error-report-btn';
+                    deployButton.replaceWith(reportButton);
+                    setButtonState(reportButton, false, {text: '<i class="fa-solid fa-triangle-exclamation me-2"></i>' + escapeHTML(t('btn_show_error_report', 'Show Error Report'))});
                     wizardHeader.innerHTML = '<strong>' + escapeHTML(t('wizard_header_deployment_errors', 'Deployment Finished with Errors')) + '</strong>';
                     updateWizardFooter(t('wizard_footer_deployment_errors', 'Deployment completed, but some steps failed.'), 'warning');
-                    deployButton.onclick = async () => {
+                    reportButton.addEventListener('click', async () => {
                         await showErrorSummary(taskId);
-                    };
+                    });
 
                     if (statusIcon) {
                         statusIcon.innerHTML = '<i class="fa-solid fa-circle-xmark fa-3x text-danger mb-3"></i>';
@@ -3225,7 +3228,7 @@
 
     /** @param {string} taskId */
     const showErrorSummary = async (taskId) => {
-        const errorBtn = document.getElementById('deploy-button');
+        const errorBtn = document.getElementById('show-error-report-btn') || document.getElementById('deploy-button');
         setButtonState(errorBtn, true, {loadingText: 'Fetching Report...'});
         try {
             /** @type {TaskStatus} */
