@@ -32,6 +32,8 @@ class NixSchemaValidator:
     ):
         env_path = os.environ.get("NJORD_NIXOS_OPTIONS_PATH", "").strip()
         explicit_path = options_path is not None or bool(env_path)
+        self.used_explicit_options_path: bool = explicit_path
+        self.db_path: Optional[Path] = db_path
         self.options_path = (
             Path(options_path)
             if options_path is not None

@@ -117,9 +117,14 @@ class NixConfigRenderer:
     ):
         self.reader = getattr(component_reader, "reader", component_reader)
         self.validator = schema_validator or NixSchemaValidator()
-        self.catalog = catalog or NixOSCatalog(
-            options_path=getattr(self.validator, "options_path", None)
-        )
+        if catalog is not None:
+            self.catalog = catalog
+        elif getattr(self.validator, "used_explicit_options_path", False):
+            self.catalog = NixOSCatalog(options_path=self.validator.options_path)
+        else:
+            self.catalog = NixOSCatalog(
+                db_path=getattr(self.validator, "db_path", None)
+            )
         self.oci_backend = (
             oci_backend if oci_backend in ("podman", "docker") else "podman"
         )

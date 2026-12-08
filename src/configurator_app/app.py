@@ -3159,8 +3159,13 @@ def create_app(test_config=None):
         if not isinstance(device, dict):
             return jsonify({"error": "No target devices provided for analysis."}), 400
 
+        analysis_user = str(device.get("username") or "").strip()
+        if not analysis_user and (
+            str(device.get("target_type") or "").strip().lower() == "nixos"
+        ):
+            analysis_user = "root"
         analysis_scanner = NodeScanner(
-            username=device.get("username"), password=device.get("password")
+            username=analysis_user, password=device.get("password")
         )
         snapshot, err = analysis_scanner.get_system_snapshot(device.get("ip"))
 

@@ -590,13 +590,15 @@
             const passwordEl = /** @type {HTMLInputElement | null} */ (card.querySelector('.device-password'));
             const targetTypeEl = /** @type {HTMLSelectElement | null} */ (card.querySelector('.device-target-type'));
             const existing = managedDeviceCache[ip] || { ip, hostname };
+            const rawUser = usernameEl ? usernameEl.value.trim() : (existing.username || '');
+            const targetTypeVal = targetTypeEl ? targetTypeEl.value : (existing.target_type || 'standard');
             managedDeviceCache[ip] = {
                 ...existing,
                 ip,
                 hostname: existing.hostname || hostname,
-                username: usernameEl ? usernameEl.value : (existing.username || ''),
+                username: rawUser || (targetTypeVal === 'nixos' ? 'root' : ''),
                 password: passwordEl ? passwordEl.value : (existing.password || ''),
-                target_type: targetTypeEl ? targetTypeEl.value : (existing.target_type || 'standard'),
+                target_type: targetTypeVal,
             };
         });
     };
@@ -858,8 +860,14 @@
 
             if (targetTypeSelect && cardIp) {
                 targetTypeSelect.addEventListener('change', () => {
+                    if (targetTypeSelect.value === 'nixos' && usernameInput && !usernameInput.value.trim()) {
+                        usernameInput.value = 'root';
+                    }
                     if (managedDeviceCache[cardIp]) {
                         managedDeviceCache[cardIp].target_type = targetTypeSelect.value;
+                        if (targetTypeSelect.value === 'nixos' && !managedDeviceCache[cardIp].username) {
+                            managedDeviceCache[cardIp].username = 'root';
+                        }
                     }
                 });
             }

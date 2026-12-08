@@ -159,6 +159,37 @@ def test_nixos_catalog_endpoint(nixos_client):
     )
     assert val_bad.status_code == 400
 
+    with patch("src.configurator_app.app.NodeScanner") as mock_ns_cls:
+        mock_ns = mock_ns_cls.return_value
+        mock_ns.get_system_snapshot.return_value = (
+            {
+                "docker_is_active": False,
+                "containers": [],
+                "native_processes": [],
+                "resources": {
+                    "ram": {"total_mb": 4096, "used_mb": 256},
+                    "disk": {"size": "32G", "pcent": "5%"},
+                },
+            },
+            None,
+        )
+        analyze_res = nixos_client.post(
+            "/api/v1/system/analyze",
+            json={
+                "devices": [
+                    {
+                        "ip": "192.168.178.166",
+                        "username": "",
+                        "password": "",
+                        "target_type": "nixos",
+                    }
+                ],
+                "components": [{"id": "nixsvc:onlyoffice", "name": "onlyoffice"}],
+            },
+        )
+        assert analyze_res.status_code == 200
+        mock_ns_cls.assert_called_once_with(username="root", password="")
+
 
 def test_create_proxmox_nixos_vm_and_discovery_tabs(nixos_client, monkeypatch):
     from unittest.mock import MagicMock

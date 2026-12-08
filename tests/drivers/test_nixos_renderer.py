@@ -507,3 +507,26 @@ def test_render_explicit_nixsvc_and_nixpkg_entries(tmp_path: Path):
 
     with pytest.raises(ValueError, match="Invalid Nixpkgs attribute path"):
         renderer.render_components(["nixpkg:bad;rm -rf /"])
+
+
+def test_renderer_uses_sqlite_catalog_from_schema_validator(tmp_path: Path):
+    from drivers.nixos_schema import NixSchemaValidator
+    from drivers.nixos_upstream_sync import build_catalog_db
+
+    db_path = tmp_path / "render_catalog.db"
+    build_catalog_db(
+        options_data={
+            "services.onlyoffice.enable": {
+                "type": "boolean",
+                "description": "OnlyOffice document server",
+            }
+        },
+        packages_data=None,
+        db_path=db_path,
+    )
+    reader = _make_reader(tmp_path, metadata={"components": {}}, templates={})
+    validator = NixSchemaValidator(db_path=db_path)
+    renderer = NixConfigRenderer(component_reader=reader, schema_validator=validator)
+    res = renderer.render_components(["nixsvc:onlyoffice"])
+    assert res.rendered_components == {"nixsvc:onlyoffice": "native"}
+    assert "services.onlyoffice.enable = true;" in res.nix_content
