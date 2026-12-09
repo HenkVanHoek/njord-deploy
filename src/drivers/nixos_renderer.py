@@ -42,7 +42,13 @@ _CATALOG_INTERNAL_PORTS: Dict[str, List[int]] = {"onlyoffice": [8000]}
 _CATALOG_SAFE_DEFAULTS: Dict[str, Dict[str, Any]] = {
     "memos": {"openFirewall": False},
     "onlyoffice": {"enableExampleServer": True, "examplePort": 3002},
+    "rustdesk-server": {"signal.relayHosts": ["127.0.0.1"]},
     "smartd": {"extraOptions": ["--quit=never"]},
+}
+_CATALOG_EXTRA_LINES: Dict[str, Tuple[Tuple[str, str], ...]] = {
+    "transmission": (
+        ("package", "  services.transmission.package = pkgs.transmission_4;"),
+    ),
 }
 _CATALOG_SERVICE_SECRET_GROUPS: Dict[str, str] = {
     "firefly-iii": "firefly-iii",
@@ -60,6 +66,7 @@ _CATALOG_AUTO_SECRETS: Dict[str, Tuple[str, ...]] = {
         "secrets.activeRecordSaltFile",
     ),
     "miniflux": ("adminCredentialsFile",),
+    "umami": ("settings.APP_SECRET_FILE",),
 }
 
 
@@ -532,6 +539,12 @@ class NixConfigRenderer:
                     f"{self._format_nix_value(opt_val)};"
                 )
 
+        for guard_key, extra_line in _CATALOG_EXTRA_LINES.get(svc_id, ()):
+            if not any(
+                k == guard_key or k.startswith(f"{guard_key}.") for k in svc_overrides
+            ):
+                lines.append(extra_line)
+
         return lines, secrets, tcp_ports, []
 
     @staticmethod
@@ -842,9 +855,21 @@ class NixConfigRenderer:
                 )
                 for iport in _CATALOG_INTERNAL_PORTS.get(svc_id, []):
                     reserved_internal_ports[iport] = f"nixsvc:{svc_id}"
-                if svc_id not in _CATALOG_SAFE_DEFAULTS and any(
-                    HARDWARE_DECLARATION_RE.search(decl)
-                    for decl in explicit_mod.declarations
+                pkg_meta = self.catalog.get_package(svc_id)
+                if pkg_meta is not None and pkg_meta.unfree:
+                    render_warnings.append(
+                        f"NixOS module 'services.{svc_id}' uses unfree package "
+                        f"'{svc_id}' without a Hydra binary cache and may "
+                        "compile slowly from source; consider the Docker/Podman "
+                        "template alternative."
+                    )
+                if (
+                    svc_id not in _CATALOG_SAFE_DEFAULTS
+                    and svc_id not in _CATALOG_EXTRA_LINES
+                    and any(
+                        HARDWARE_DECLARATION_RE.search(decl)
+                        for decl in explicit_mod.declarations
+                    )
                 ):
                     render_warnings.append(
                         f"NixOS module 'services.{svc_id}' targets physical "

@@ -749,3 +749,57 @@ def test_renderer_generates_laravel_base64_and_gitlab_auto_secrets(tmp_path: Pat
     assert firefly_sec.mode == "0640"
     miniflux_sec = next(s for s in res2.secret_files if s.component_id == "miniflux")
     assert miniflux_sec.content.startswith("ADMIN_USERNAME=admin\nADMIN_PASSWORD=")
+
+
+def test_renderer_safe_profiles_for_rustdesk_transmission_umami(
+    tmp_path: Path,
+):
+    from drivers.nixos_schema import NixSchemaValidator
+    from drivers.nixos_upstream_sync import build_catalog_db
+
+    db_path = tmp_path / "batch3_catalog.db"
+    build_catalog_db(
+        options_data={
+            "services.rustdesk-server.enable": {"type": "boolean"},
+            "services.rustdesk-server.signal.relayHosts": {"type": "list of string"},
+            "services.transmission.enable": {"type": "boolean"},
+            "services.transmission.package": {"type": "package"},
+            "services.umami.enable": {"type": "boolean"},
+            "services.umami.settings.APP_SECRET_FILE": {
+                "type": "null or string",
+                "default": "null",
+            },
+            "services.unfreeapp.enable": {"type": "boolean"},
+        },
+        packages_data={
+            "packages": {
+                "unfreeapp": {
+                    "pname": "unfreeapp",
+                    "version": "1.0",
+                    "meta": {"description": "Slow build", "unfree": True},
+                }
+            }
+        },
+        db_path=db_path,
+    )
+    reader = _make_reader(tmp_path, metadata={"components": {}}, templates={})
+    renderer = NixConfigRenderer(
+        component_reader=reader, schema_validator=NixSchemaValidator(db_path=db_path)
+    )
+    res = renderer.render_components(
+        [
+            "nixsvc:rustdesk-server",
+            "nixsvc:transmission",
+            "nixsvc:umami",
+            "nixsvc:unfreeapp",
+        ]
+    )
+    assert 'services.rustdesk-server.signal.relayHosts = [ "127.0.0.1" ];' in (
+        res.nix_content
+    )
+    assert "services.transmission.package = pkgs.transmission_4;" in res.nix_content
+    assert (
+        'services.umami.settings.APP_SECRET_FILE = "'
+        '/etc/njordnix/secrets/umami_settings.APP_SECRET_FILE";' in res.nix_content
+    )
+    assert any("without a Hydra binary cache" in w for w in res.warnings)
