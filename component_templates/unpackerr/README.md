@@ -28,7 +28,7 @@
   - **CPU Profile:** Medium
   - **Storage:** Persistent
 > **Platform Verification Notes:**
-> Tested on Proxmox LXC: docker (1.1.0, 2026-12-01), podman (0.16.1, 2026-09-14); Proxmox VM: docker (0.16.1, 2026-09-14), podman (0.16.1, 2026-09-14).
+> Tested on Proxmox LXC: docker (1.1.1, 2026-12-14), podman (0.16.1, 2026-09-14); Proxmox VM: docker (0.16.1, 2026-09-14), podman (0.16.1, 2026-09-14).
 ---
 
 ## 🚀 Quick Start (Standalone Docker Compose)

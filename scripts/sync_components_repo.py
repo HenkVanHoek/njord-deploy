@@ -234,6 +234,8 @@ def commit_and_push(
         stage_items.append("stacks")
     if (target_repo / "CATALOG.md").exists():
         stage_items.append("CATALOG.md")
+    if (target_repo / "docs" / "test-reports").exists():
+        stage_items.append("docs/test-reports")
 
     run_git_command(
         ["add"] + stage_items,
@@ -313,6 +315,23 @@ def sync_site_repo(
         if doc_updated:
             action = "Would update" if check_only else "Updated"
             logger.info("%s site SUPPORTED_SERVICES.md", action)
+
+    # Sync docs/test-reports/ if present
+    source_reports = source_root / "docs" / "test-reports"
+    target_reports = site_repo / "src" / "site_app" / "static" / "docs" / "test-reports"
+    if source_reports.exists():
+        r_up, r_del, r_unch = sync_templates(
+            source_reports, target_reports, check_only=check_only
+        )
+        if r_up or r_del:
+            action = "Would sync" if check_only else "Synced"
+            logger.info(
+                "%s site docs/test-reports (%d updated, %d deleted, %d unchanged).",
+                action,
+                r_up,
+                r_del,
+                r_unch,
+            )
 
     if check_only:
         return
@@ -509,6 +528,20 @@ def main() -> int:
         if cat_updated:
             action = "Would update" if args.check else "Updated"
             logger.info("%s CATALOG.md in components repository.", action)
+
+    # Sync docs/test-reports/ so stack READMEs and Fleet Health links stay valid
+    source_reports_dir = source_root / "docs" / "test-reports"
+    target_reports_dir = target_repo / "docs" / "test-reports"
+    if source_reports_dir.exists():
+        r_up, r_del, r_unch = sync_templates(
+            source_reports_dir, target_reports_dir, check_only=args.check
+        )
+        logger.info(
+            "Test reports summary: %d updated/added, %d deleted, %d unchanged.",
+            r_up,
+            r_del,
+            r_unch,
+        )
 
     # Commit and push components repo if requested
     if not args.check and (args.commit or args.push):

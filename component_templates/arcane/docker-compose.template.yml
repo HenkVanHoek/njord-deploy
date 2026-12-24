@@ -1,6 +1,6 @@
 # status: "tested"
-# last_tested_version: "v3.2.1"
-# platform_notes: "Tested on Proxmox LXC: docker (v3.2.1, 2026-12-08)."
+# last_tested_version: "3.4.2"
+# platform_notes: "Tested on Proxmox LXC: docker (3.4.2, 2026-12-21)."
 # breaking_changes: "None"
 services:
   arcane:

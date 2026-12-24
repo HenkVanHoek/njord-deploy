@@ -36,7 +36,7 @@ Expand each section below to inspect ports, auth protocol, and upstream project 
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:80`
+- **Web UI Endpoint:** `http://10.99.0.175:80`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/caddy`)
 
@@ -87,7 +87,7 @@ restart_policy: unless-stopped
 The following live screenshots were automatically captured during the test run:
 
 ### Caddy (`caddy`)
-- **Endpoint:** [http://10.99.0.199:80](http://10.99.0.199:80)
+- **Endpoint:** [http://10.99.0.175:80](http://10.99.0.175:80)
 
 ![Caddy Web UI](../../images/test_screenshots/caddy_vm_podman_20260914_122645.png)
 

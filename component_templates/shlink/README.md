@@ -8,7 +8,7 @@
 
 > Self-hosted URL shortener with REST API, rich statistics and QR code generation.
 
-- **Source Repository:** [github.com/shlinkio/shlink](https://github.com/shlinkio/shlink)
+- **Source Repository:** [github.com/getshlink/shlink](https://github.com/getshlink/shlink)
 - **Container Image:** `shlinkio/shlink`
 
 ---
@@ -27,7 +27,7 @@
   - **CPU Profile:** Medium
   - **Storage:** Persistent
 > **Platform Verification Notes:**
-> Tested on Proxmox LXC: docker (5.1.8, 2026-10-22), podman (5.1.6, 2026-09-14); Proxmox VM: docker (5.1.6, 2026-09-14), podman (5.1.6, 2026-09-14).
+> Tested on Proxmox LXC: docker (5.2.1, 2026-12-20), podman (5.1.6, 2026-09-14); Proxmox VM: docker (5.1.6, 2026-09-14), podman (5.1.6, 2026-09-14).
 ---
 
 ## 🚀 Quick Start (Standalone Docker Compose)

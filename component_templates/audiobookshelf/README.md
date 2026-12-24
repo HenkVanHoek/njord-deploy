@@ -9,7 +9,7 @@
 > A self-hosted audiobook and podcast server for organizing, streaming, and tracking playback progress across your personal audio media library.
 
 - **Upstream Project:** [Audiobookshelf](https://www.audiobookshelf.org/)
-- **Source Repository:** [github.com/advplyr/audiobookshelf](https://github.com/advplyr/audiobookshelf)
+- **Source Repository:** [github.com/audiobookshelf/audiobookshelf](https://github.com/audiobookshelf/audiobookshelf)
 - **Container Image:** `ghcr.io/advplyr/audiobookshelf`
 
 ---
@@ -28,7 +28,7 @@
   - **CPU Profile:** 100m
   - **Storage:** Hdd
 > **Platform Verification Notes:**
-> Tested on Proxmox LXC: docker (2.38.0, 2026-11-18), podman (2.36.0, 2026-09-14); Proxmox VM: docker (2.36.0, 2026-09-14), podman (2.36.0, 2026-09-14).
+> Tested on Proxmox LXC: docker (3.0.1, 2026-12-23), podman (2.36.0, 2026-09-14); Proxmox VM: docker (2.36.0, 2026-09-14), podman (2.36.0, 2026-09-14).
 ---
 
 ## 🚀 Quick Start (Standalone Docker Compose)

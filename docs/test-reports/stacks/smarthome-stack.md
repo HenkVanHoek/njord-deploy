@@ -123,7 +123,7 @@ restart_policy: unless-stopped
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/scrypted`)
 
 #### Web UI Screenshot:
-![Scrypted Web UI](../../images/test_screenshots/scrypted_vm_podman_20260914_132901.png)
+![Scrypted Web UI](../../images/test_screenshots/scrypted_lxc_docker_20260918_165515.png)
 
 
 ```yaml
@@ -158,7 +158,7 @@ The following live screenshots were automatically captured during the test run:
 ### Scrypted (`scrypted`)
 - **Endpoint:** [https://10.99.0.199:10443](https://10.99.0.199:10443)
 
-![Scrypted Web UI](../../images/test_screenshots/scrypted_vm_podman_20260914_132901.png)
+![Scrypted Web UI](../../images/test_screenshots/scrypted_lxc_docker_20260918_165515.png)
 
 ---
 [⬅️ Back to Master Test Dashboard](../LATEST_RUN.md)

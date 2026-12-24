@@ -90,7 +90,7 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:5006`
+- **Web UI Endpoint:** `http://10.99.0.200:5006`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/actual-budget`)
 
@@ -116,7 +116,7 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:8098`
+- **Web UI Endpoint:** `http://10.99.0.85:8098`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/nocodb`)
 
@@ -149,12 +149,12 @@ The following live screenshots were automatically captured during the test run:
 ![Stirling PDF Web UI](../../images/test_screenshots/stirling-pdf_vm_podman_20260914_133525.png)
 
 ### Actual Budget (`actual-budget`)
-- **Endpoint:** [http://10.99.0.199:5006](http://10.99.0.199:5006)
+- **Endpoint:** [http://10.99.0.200:5006](http://10.99.0.200:5006)
 
 ![Actual Budget Web UI](../../images/test_screenshots/actual-budget_vm_podman_20260914_122010.png)
 
 ### NocoDB (`nocodb`)
-- **Endpoint:** [http://10.99.0.199:8098](http://10.99.0.199:8098)
+- **Endpoint:** [http://10.99.0.85:8098](http://10.99.0.85:8098)
 
 ![NocoDB Web UI](../../images/test_screenshots/nocodb_vm_podman_20260914_131045.png)
 

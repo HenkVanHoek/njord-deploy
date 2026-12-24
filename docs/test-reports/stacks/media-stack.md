@@ -41,7 +41,7 @@ Expand each section below to inspect ports, auth protocol, and upstream project 
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:8096`
+- **Web UI Endpoint:** `http://10.99.0.69:8096`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/jellyfin`)
 
@@ -148,7 +148,7 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:5055`
+- **Web UI Endpoint:** `http://10.99.0.85:5055`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/jellyseerr`)
 
@@ -175,7 +175,7 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:8084`
+- **Web UI Endpoint:** `http://10.99.0.22:8084`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/qbittorrent`)
 
@@ -224,7 +224,7 @@ restart_policy: unless-stopped
 The following live screenshots were automatically captured during the test run:
 
 ### Jellyfin (`jellyfin`)
-- **Endpoint:** [http://10.99.0.199:8096](http://10.99.0.199:8096)
+- **Endpoint:** [http://10.99.0.69:8096](http://10.99.0.69:8096)
 
 ![Jellyfin Web UI](../../images/test_screenshots/jellyfin_vm_podman_20260914_125128.png)
 
@@ -244,12 +244,12 @@ The following live screenshots were automatically captured during the test run:
 ![Prowlarr Web UI](../../images/test_screenshots/prowlarr_vm_podman_20260914_132457.png)
 
 ### Jellyseerr (`jellyseerr`)
-- **Endpoint:** [http://10.99.0.199:5055](http://10.99.0.199:5055)
+- **Endpoint:** [http://10.99.0.85:5055](http://10.99.0.85:5055)
 
 ![Jellyseerr Web UI](../../images/test_screenshots/jellyseerr_vm_podman_20260914_125211.png)
 
 ### qBittorrent (`qbittorrent`)
-- **Endpoint:** [http://10.99.0.199:8084](http://10.99.0.199:8084)
+- **Endpoint:** [http://10.99.0.22:8084](http://10.99.0.22:8084)
 
 ![qBittorrent Web UI](../../images/test_screenshots/qbittorrent_vm_podman_20260914_132522.png)
 
