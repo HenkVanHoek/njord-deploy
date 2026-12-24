@@ -106,8 +106,6 @@ def test_no_blocking_form_post_redirects_in_templates():
 def test_no_dot_onclick_assignments_in_js():
     """Ratchet gate: prevent introducing any new .onclick = assignments in JS."""
     legacy_ratchet = {
-        "src/configurator_app/static/js/app.js": 2,
-        "src/editor_app/static/editor.v2.js": 9,
         "src/editor_app/static/ui_render_utils.js": 2,
     }
     violations: list[str] = []
