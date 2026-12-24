@@ -1,7 +1,7 @@
 # Proxmox Automated Component Testing Report - All Components Master Matrix
 
-**Run Timestamp:** 2026-12-07 07:19:14
-**Execution Profile:** `MATRIX (4 envs)` | **Total Tested:** 499 | **Passed:** 493 | **Skipped:** 5 | **Failed:** 1
+**Run Timestamp:** 2026-12-24 20:29:10
+**Execution Profile:** `MATRIX (4 envs)` | **Total Tested:** 503 | **Passed:** 497 | **Skipped:** 5 | **Failed:** 1
 
 ## Results Table
 
@@ -19,6 +19,10 @@
 | 2026-09-14 09:47:16 | `adminer`             | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 11:01:55 | `adminer`             | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 12:20:32 | `adminer`             | `VM`   | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
+| 2026-12-24 20:27:33 | `anythingllm`         | `LXC`  | `DOCKER` | 109   | 192.168.178.129 | success    | Running    | OK   | **✅ PASS**     |
+| 2026-12-24 20:14:10 | `anythingllm`         | `LXC`  | `PODMAN` | 109   | 192.168.178.80  | success    | Running    | OK   | **✅ PASS**     |
+| 2026-12-24 20:16:09 | `anythingllm`         | `VM`   | `DOCKER` | 109   | 192.168.178.82  | success    | Running    | OK   | **✅ PASS**     |
+| 2026-12-24 20:21:43 | `anythingllm`         | `VM`   | `PODMAN` | 109   | 192.168.178.88  | success    | Running    | OK   | **✅ PASS**     |
 | 2026-12-07 07:17:14 | `apprise`             | `LXC`  | `DOCKER` | 107   | 192.168.178.199 | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 09:47:32 | `apprise`             | `LXC`  | `PODMAN` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
 | 2026-09-14 11:02:13 | `apprise`             | `VM`   | `DOCKER` | 104   | 10.99.0.199     | success    | Running    | OK   | **✅ PASS**     |
@@ -3060,6 +3064,10 @@
 | `adminer`             | `LXC`  | `PODMAN` | `wizard`        | *Onboarding Wizard*          | ℹ️ WIZARD        |
 | `adminer`             | `VM`   | `DOCKER` | `wizard`        | *Onboarding Wizard*          | ℹ️ WIZARD        |
 | `adminer`             | `VM`   | `PODMAN` | `wizard`        | *Onboarding Wizard*          | ℹ️ WIZARD        |
+| `anythingllm`         | `LXC`  | `DOCKER` | `wizard`        | *Onboarding Wizard*          | ℹ️ WIZARD        |
+| `anythingllm`         | `LXC`  | `PODMAN` | `wizard`        | *Onboarding Wizard*          | ℹ️ WIZARD        |
+| `anythingllm`         | `VM`   | `DOCKER` | `wizard`        | *Onboarding Wizard*          | ℹ️ WIZARD        |
+| `anythingllm`         | `VM`   | `PODMAN` | `wizard`        | *Onboarding Wizard*          | ℹ️ WIZARD        |
 | `apprise`             | `LXC`  | `DOCKER` | `none`          | —                            | ℹ️ NONE          |
 | `apprise`             | `LXC`  | `PODMAN` | `none`          | —                            | ℹ️ NONE          |
 | `apprise`             | `VM`   | `DOCKER` | `none`          | —                            | ℹ️ NONE          |

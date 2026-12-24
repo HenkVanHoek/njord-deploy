@@ -28,7 +28,7 @@
   - **CPU Profile:** Medium
   - **Storage:** Persistent
 > **Platform Verification Notes:**
-> Tested on Proxmox LXC: docker (3.3.0, 2026-11-18), podman (2.38.7, 2026-09-14); Proxmox VM: docker (2.38.7, 2026-09-14), podman (2.38.7, 2026-09-14).
+> Tested on Proxmox LXC: docker (3.4.0, 2026-12-24), podman (3.4.0, 2026-12-24); Proxmox VM: docker (2.38.7, 2026-09-14), podman (2.38.7, 2026-09-14).
 ---
 
 ## 🚀 Quick Start (Standalone Docker Compose)
@@ -81,9 +81,9 @@ docker compose up -d
 
 ## 🔑 First-Run Onboarding Guide
 
-Open n8n web UI and complete the initial onboarding setup.
+Open n8n on port 5678 and complete the initial owner setup. To connect AI Agent and LLM nodes to Loes.ai via LiteLLM, create one 'OpenAI API' credential with Base URL http://litellm:4000/v1 and API Key = your LITELLM_MASTER_KEY (default model: loes).
 
-- **Upstream Setup Guide:** [https://n8n.io/](https://n8n.io/)
+- **Upstream Setup Guide:** [https://docs.n8n.io/](https://docs.n8n.io/)
 
 ---
 ## 🔌 Ecosystem Integration with NjordDeploy

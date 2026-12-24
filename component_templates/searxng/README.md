@@ -27,7 +27,7 @@
   - **CPU Profile:** Medium
   - **Storage:** Persistent
 > **Platform Verification Notes:**
-> Tested on Proxmox LXC: docker (2026.9.13-d4ce87c23, 2026-09-14), podman (7.4.11, 2026-09-14); Proxmox VM: docker (2026.9.13-d4ce87c23, 2026-09-14), podman (7.4.11, 2026-09-14).
+> Tested on Proxmox LXC: docker (7.4.11, 2026-12-24), podman (7.4.11, 2026-12-24); Proxmox VM: docker (2026.9.13-d4ce87c23, 2026-09-14), podman (7.4.11, 2026-09-14).
 ---
 
 ## 🚀 Quick Start (Standalone Docker Compose)
@@ -40,7 +40,7 @@ services:
     ports:
       - "8888:8080"
     environment:
-      - "SEARXNG_BASE_URL=http://8888"
+      - "SEARXNG_BASE_URL=http://localhost:8888/"
       - "SEARXNG_SECRET_KEY=a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2"
       - "SEARXNG_REDIS_URL=redis://njorddeploy-searxng-redis:6379/0"
     volumes:

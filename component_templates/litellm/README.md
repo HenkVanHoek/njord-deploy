@@ -28,7 +28,7 @@
   - **CPU Profile:** Medium
   - **Storage:** Persistent
 > **Platform Verification Notes:**
-> Tested on Proxmox LXC: docker (16.15-1.pgdg13+2, 2026-10-20), podman (16.15-1.pgdg13+2, 2026-10-20); Proxmox VM: docker (16.15-1.pgdg13+2, 2026-10-20), podman (16.15-1.pgdg13+2, 2026-10-20).
+> Tested on Proxmox LXC: docker (16.15-1.pgdg13+2, 2026-12-24), podman (16.15-1.pgdg13+2, 2026-12-24); Proxmox VM: docker (16.15-1.pgdg13+2, 2026-10-20), podman (16.15-1.pgdg13+2, 2026-10-20).
 ---
 
 ## 🚀 Quick Start (Standalone Docker Compose)
@@ -136,9 +136,9 @@ docker compose up -d
 
 ## 🔑 First-Run Onboarding Guide
 
-Open LiteLLM AI Gateway web UI and complete the initial onboarding setup.
+Open LiteLLM AI Gateway on port 4000 (API Key = LITELLM_MASTER_KEY) to manage keys, budgets, and EU Sovereign models (loes -> loes-large-eu-eurollm-22b-2512). Connect local IDE/coding clients (hyai, OpenCode, Cline, Roo Code, Continue, Aider) with: OPENAI_API_BASE=http://<target-ip>:4000/v1, OPENAI_API_KEY=<LITELLM_MASTER_KEY>, model=loes.
 
-- **Upstream Setup Guide:** [https://github.com/BerriAI/litellm](https://github.com/BerriAI/litellm)
+- **Upstream Setup Guide:** [https://docs.litellm.ai/](https://docs.litellm.ai/)
 
 ---
 ## 🔌 Ecosystem Integration with NjordDeploy

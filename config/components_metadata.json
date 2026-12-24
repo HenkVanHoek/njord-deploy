@@ -346,7 +346,7 @@
                 "pi-hole"
             ],
             "depends_on": [],
-            "description": "AdGuard Home is a free and open-source network-wide software for blocking ads and tracking. It operates as a DNS server that re-routes tracking domains to a “black hole”, thus preventing your devices from connecting to those servers. It provides a web UI for configuration and monitoring. AdGuard Home is capable of running without root privileges, but for persistent volume access, the container is set to run as root (user: 0:0).",
+            "description": "AdGuard Home is a free and open-source network-wide software for blocking ads and tracking. It operates as a DNS server that re-routes tracking domains to a \u201cblack hole\u201d, thus preventing your devices from connecting to those servers. It provides a web UI for configuration and monitoring. AdGuard Home is capable of running without root privileges, but for persistent volume access, the container is set to run as root (user: 0:0).",
             "docker_service_name": "adguardhome",
             "first_run_info": {
                 "auth_type": "wizard",
@@ -468,6 +468,84 @@
                 "latest_upstream_version": "8.4.25",
                 "registry_type": "dockerhub",
                 "rss_feed": null
+            }
+        },
+        "anythingllm": {
+            "ai_instructions": "Private document, PDF, and codebase RAG platform with built-in local LanceDB vector database and native Xenova/all-MiniLM-L6-v2 embedder. Container mintplexlabs/anythingllm:latest on port ANYTHINGLLM_WEB_PORT:3001 (container port 3001), storage volume at /app/server/storage, no SYS_ADMIN required so unprivileged Proxmox LXC and Rootless Podman work cleanly. Auto-wires to http://litellm:4000/v1 when deployed with LiteLLM.",
+            "component_version": "latest",
+            "conflicts_with": [],
+            "depends_on": [],
+            "description": "AnythingLLM is a full-stack private document, PDF, and codebase RAG workspace featuring a built-in local vector database and native CPU embeddings, auto-wired to LiteLLM and Loes.ai sovereign European models.",
+            "docker_service_name": "anythingllm",
+            "first_run_info": {
+                "auth_type": "wizard",
+                "default_username": null,
+                "doc_url": "https://docs.anythingllm.com/",
+                "log_token_regex": null,
+                "onboarding_guide": "Open AnythingLLM on port 3001 and complete the initial onboarding wizard. When deployed in the Loes.ai Document & Knowledge RAG stack, the Generic OpenAI LLM provider is pre-wired to http://litellm:4000/v1 (model: loes) with local native CPU embeddings (Xenova/all-MiniLM-L6-v2) ready for PDF, DOCX, Markdown, and codebase uploads.",
+                "token_label": null
+            },
+            "group": "AI & LLM Services",
+            "has_configuration": true,
+            "has_traefik_support": true,
+            "has_ui": true,
+            "image_name": "mintplexlabs/anythingllm",
+            "last_tested": "2026-12-24T19:29:04.200971+00:00",
+            "last_tested_version": "master",
+            "last_updated": "2026-12-24T19:29:04.200975+00:00",
+            "name": "AnythingLLM",
+            "project_url": "https://anythingllm.com/",
+            "protocol": "http",
+            "release_track": {
+                "lts_identifier": null,
+                "otap_role": "production",
+                "track": "standard"
+            },
+            "resource_profile": {
+                "cpu": "medium",
+                "ram": "medium",
+                "recommended_cores": 2,
+                "recommended_ram_mb": 4096,
+                "recommended_storage_gb": 15,
+                "storage_type": "persistent"
+            },
+            "staging": {
+                "candidate_version": null,
+                "entered_staging_at": null,
+                "grace_days": 14,
+                "status": "idle",
+                "test_result": "Passed Proxmox LXC DOCKER test (master)"
+            },
+            "supported_matrix": {
+                "engines": [
+                    "docker",
+                    "podman"
+                ],
+                "modes": [
+                    "lxc",
+                    "vm"
+                ],
+                "notes": "Runs without SYS_ADMIN capability for unprivileged Proxmox LXC and Rootless Podman compatibility. PDF/DOCX/MD/Code RAG works out of the box; headless Chromium web-scraping is optional."
+            },
+            "tags": [
+                "ai",
+                "llm",
+                "rag",
+                "documents",
+                "knowledge-base",
+                "vector-db"
+            ],
+            "test_status": "tested",
+            "traefik_internal_port": 3001,
+            "ui_port_variable": "ANYTHINGLLM_WEB_PORT",
+            "upstream": {
+                "deprecation_note": null,
+                "github_repo": "Mintplex-Labs/anything-llm",
+                "is_deprecated": false,
+                "last_upstream_check": null,
+                "latest_upstream_version": null,
+                "registry_type": "dockerhub",
+                "rss_feed": "https://github.com/Mintplex-Labs/anything-llm/releases.atom"
             }
         },
         "apprise": {
@@ -3860,7 +3938,8 @@
             "ai_instructions": "Multi-model AI chat platform. LibreChat web app (ghcr.io/danny-avila/librechat:latest) on port LIBRECHAT_WEB_PORT: 3080 (container port 3080). MongoDB backend (mongo:6.0) as librechat-mongodb on port 27017. Required env: MONGO_URI=mongodb://njorddeploy-librechat-mongodb:27017/LibreChat, PORT=3080, HOST=0.0.0.0, JWT_SECRET, JWT_REFRESH_TOKEN_SECRET, CREDS_KEY, CREDS_IV. Persistent volume for MongoDB data. user: \"0:0\" for volume permissions. Group: AI.",
             "component_version": "latest",
             "config_templates": {
-                "env": "librechat/env"
+                "env": "librechat/env",
+                "librechat.yaml": "librechat/librechat.yaml"
             },
             "conflicts_with": [],
             "depends_on": [
@@ -3871,9 +3950,9 @@
             "first_run_info": {
                 "auth_type": "wizard",
                 "default_username": null,
-                "doc_url": null,
+                "doc_url": "https://www.librechat.ai/docs",
                 "log_token_regex": null,
-                "onboarding_guide": "Open LibreChat web UI and complete the initial onboarding setup.",
+                "onboarding_guide": "Open LibreChat on port 3080 and register the first administrator account. When deployed with LiteLLM (e.g. Loes.ai Team & MCP Workspace), select the pre-configured 'Loes.ai (LiteLLM)' endpoint in the model picker (models: loes, loes-large-eu-eurollm-22b-2512).",
                 "token_label": null
             },
             "group": "AI & LLM Services",
@@ -4054,9 +4133,9 @@
             "first_run_info": {
                 "auth_type": "wizard",
                 "default_username": null,
-                "doc_url": "https://github.com/BerriAI/litellm",
+                "doc_url": "https://docs.litellm.ai/",
                 "log_token_regex": null,
-                "onboarding_guide": "Open LiteLLM AI Gateway web UI and complete the initial onboarding setup.",
+                "onboarding_guide": "Open LiteLLM AI Gateway on port 4000 (API Key = LITELLM_MASTER_KEY) to manage keys, budgets, and EU Sovereign models (loes -> loes-large-eu-eurollm-22b-2512). Connect local IDE/coding clients (hyai, OpenCode, Cline, Roo Code, Continue, Aider) with: OPENAI_API_BASE=http://<target-ip>:4000/v1, OPENAI_API_KEY=<LITELLM_MASTER_KEY>, model=loes.",
                 "token_label": null
             },
             "group": "AI & LLM Services",
@@ -4589,9 +4668,9 @@
             "first_run_info": {
                 "auth_type": "wizard",
                 "default_username": null,
-                "doc_url": "https://n8n.io/",
+                "doc_url": "https://docs.n8n.io/",
                 "log_token_regex": null,
-                "onboarding_guide": "Open n8n web UI and complete the initial onboarding setup.",
+                "onboarding_guide": "Open n8n on port 5678 and complete the initial owner setup. To connect AI Agent and LLM nodes to Loes.ai via LiteLLM, create one 'OpenAI API' credential with Base URL http://litellm:4000/v1 and API Key = your LITELLM_MASTER_KEY (default model: loes).",
                 "token_label": null
             },
             "group": "Productivity",
@@ -5430,9 +5509,9 @@
             "first_run_info": {
                 "auth_type": "wizard",
                 "default_username": null,
-                "doc_url": "https://openwebui.com/",
+                "doc_url": "https://docs.openwebui.com/",
                 "log_token_regex": null,
-                "onboarding_guide": "Open Open WebUI web UI and complete the initial onboarding setup.",
+                "onboarding_guide": "Open Open WebUI on port 3000 and create the initial admin account. In the Loes.ai Sovereign AI Studio stack, LiteLLM (model: loes), Speaches voice transcription, and SearXNG private web search are automatically pre-wired.",
                 "token_label": null
             },
             "group": "AI & LLM Services",
@@ -8847,16 +8926,50 @@
             "name": "Immich Photo & Kiosk Suite",
             "network_type": "bridge"
         },
+        "loes-agent-workflows": {
+            "badge": "European Sovereign AI",
+            "components": [
+                "n8n",
+                "litellm"
+            ],
+            "description": "Autonomous sovereign AI agent and workflow automation platform pairing n8n webhooks, MCP triggers, and 1500+ integrations with the Loes.ai (HostYourAI) European LLM cluster via the LiteLLM gateway.",
+            "icon": "fa-solid fa-diagram-project",
+            "name": "Loes.ai AI Agents & Workflows",
+            "network_type": "bridge"
+        },
         "loes-ai-studio": {
             "badge": "European Sovereign AI",
             "components": [
                 "open-webui",
                 "litellm",
-                "speaches"
+                "speaches",
+                "searxng"
             ],
-            "description": "Turnkey GDPR-compliant sovereign AI studio connecting Open WebUI and Speaches local voice transcription directly to the Loes.ai (HostYourAI) European sovereign LLM cluster.",
+            "description": "Turnkey GDPR-compliant sovereign AI studio connecting Open WebUI, Speaches local voice transcription, and SearXNG private web search directly to the Loes.ai (HostYourAI) European sovereign LLM cluster via LiteLLM.",
             "icon": "fa-solid fa-brain",
             "name": "Loes.ai Sovereign AI Studio",
+            "network_type": "bridge"
+        },
+        "loes-doc-rag": {
+            "badge": "European Sovereign AI",
+            "components": [
+                "anythingllm",
+                "litellm"
+            ],
+            "description": "Private document, PDF, and codebase RAG workstation combining AnythingLLM's built-in local vector database and CPU embedder with the Loes.ai (HostYourAI) European sovereign LLM cluster via LiteLLM.",
+            "icon": "fa-solid fa-file-shield",
+            "name": "Loes.ai Document & Knowledge RAG",
+            "network_type": "bridge"
+        },
+        "loes-team-chat": {
+            "badge": "European Sovereign AI",
+            "components": [
+                "librechat",
+                "litellm"
+            ],
+            "description": "Multi-user sovereign AI team chat workspace with roles, presets, and MCP support, pre-wired from LibreChat directly to the Loes.ai (HostYourAI) European LLM cluster via the LiteLLM gateway.",
+            "icon": "fa-solid fa-users-gear",
+            "name": "Loes.ai Team & MCP Workspace",
             "network_type": "bridge"
         },
         "media-stack": {

@@ -1,0 +1,38 @@
+# status: "tested"
+# last_tested_version: "master"
+# platform_notes: "Tested on Proxmox LXC: docker (master, 2026-12-24), podman (master, 2026-12-24); Proxmox VM: docker (master, 2026-12-24), podman (master, 2026-12-24)."
+# breaking_changes: "None"
+services:
+  anythingllm:
+    container_name: njorddeploy-anythingllm
+    image: "{{ image_name | default('mintplexlabs/anythingllm') }}:{{ component_version | default('latest') }}"
+    user: "0:0"
+    ports:
+      - "{{ ANYTHINGLLM_WEB_PORT | default('3001') }}:3001"
+    volumes:
+      - "{{ CONFIG_BASE_PATH }}/anythingllm/storage:/app/server/storage"
+    environment:
+      - "STORAGE_DIR=/app/server/storage"
+      - "JWT_SECRET={{ ANYTHINGLLM_JWT_SECRET }}"
+      - "EMBEDDING_ENGINE=native"
+      - "EMBEDDING_MODEL_PREF=Xenova/all-MiniLM-L6-v2"
+{% if LITELLM_WEB_PORT or HOSTYOURAI_API_KEY %}
+      - "LLM_PROVIDER=generic-openai"
+      - "GENERIC_OPEN_AI_BASE_PATH=http://litellm:4000/v1"
+      - "GENERIC_OPEN_AI_API_KEY={{ LITELLM_MASTER_KEY | default('sk-njorddeploy-litellm-master-key') }}"
+      - "GENERIC_OPEN_AI_MODEL_PREF={{ ANYTHINGLLM_DEFAULT_MODEL | default('loes') }}"
+      - "GENERIC_OPEN_AI_MODEL_TOKEN_LIMIT={{ ANYTHINGLLM_TOKEN_LIMIT | default('32768') }}"
+{% endif %}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:3001/api/ping || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 45s
+    networks:
+      - njorddeploy_net
+    restart: unless-stopped
+
+networks:
+  njorddeploy_net:
+    external: true

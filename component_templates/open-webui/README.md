@@ -28,7 +28,7 @@
   - **CPU Profile:** Medium
   - **Storage:** Persistent
 > **Platform Verification Notes:**
-> Tested on Proxmox LXC: docker (0.13.5, 2026-11-27), podman (0.12.3, 2026-10-20); Proxmox VM: docker (0.12.3, 2026-10-20), podman (0.12.3, 2026-10-20).
+> Tested on Proxmox LXC: docker (0.13.5, 2026-12-24), podman (0.13.5, 2026-12-24); Proxmox VM: docker (0.12.3, 2026-10-20), podman (0.12.3, 2026-10-20).
 ---
 
 ## 🚀 Quick Start (Standalone Docker Compose)
@@ -80,9 +80,9 @@ docker compose up -d
 
 ## 🔑 First-Run Onboarding Guide
 
-Open Open WebUI web UI and complete the initial onboarding setup.
+Open Open WebUI on port 3000 and create the initial admin account. In the Loes.ai Sovereign AI Studio stack, LiteLLM (model: loes), Speaches voice transcription, and SearXNG private web search are automatically pre-wired.
 
-- **Upstream Setup Guide:** [https://openwebui.com/](https://openwebui.com/)
+- **Upstream Setup Guide:** [https://docs.openwebui.com/](https://docs.openwebui.com/)
 
 ---
 ## 🔌 Ecosystem Integration with NjordDeploy

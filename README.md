@@ -10,8 +10,8 @@
   [![Python](https://img.shields.io/badge/Python-3.11+-3776AB.svg?logo=python&logoColor=white)](pyproject.toml)
   [![Docker & Podman](https://img.shields.io/badge/Container-Docker%20%7C%20Rootless%20Podman-2496ED.svg?logo=docker&logoColor=white)](docs/CONTAINER_ENGINE_AND_REPO_ARCHITECTURE.md)
   [![Website](https://img.shields.io/badge/Website-njorddeploy.com-10b981.svg)](https://njorddeploy.com)
-  [![Catalog](https://img.shields.io/badge/Catalog-140%20Services-purple.svg)](docs/SUPPORTED_SERVICES.md)
-  [![Stack Verification](https://img.shields.io/badge/Fleet%20Health-11%2F11%20Stacks%20Passed-10b981.svg)](docs/test-reports/LATEST_RUN.md)
+  [![Catalog](https://img.shields.io/badge/Catalog-141%20Services-purple.svg)](docs/SUPPORTED_SERVICES.md)
+  [![Stack Verification](https://img.shields.io/badge/Fleet%20Health-14%2F14%20Stacks%20Passed-10b981.svg)](docs/test-reports/LATEST_RUN.md)
 
   <p align="center">
     Deploy 140+ verified, privacy-first applications to any Raspberry Pi, Proxmox VM, or Linux server in minutes.<br>
@@ -22,7 +22,7 @@
     <a href="https://njorddeploy.com"><strong>Website</strong></a> •
     <a href="docs/GETTING_STARTED_FOR_BEGINNERS.md"><strong>Quick Start Guide</strong></a> •
     <a href="docs/test-reports/LATEST_RUN.md"><strong>Fleet Health Dashboard</strong></a> •
-    <a href="docs/SUPPORTED_SERVICES.md"><strong>140 App Catalog</strong></a> •
+    <a href="docs/SUPPORTED_SERVICES.md"><strong>141 App Catalog</strong></a> •
     <a href="docs/ARCHITECTURE.md"><strong>Architecture</strong></a> •
     <a href="docs/API_REFERENCE.md"><strong>REST API</strong></a> •
     <a href="https://github.com/HenkVanHoek/njord-deploy/releases"><strong>Releases</strong></a>
@@ -50,7 +50,7 @@
 * **Dual-Engine Architecture (Docker & Rootless Podman)**: Universal container abstraction supporting standard Docker CE and unprivileged Rootless Podman with automatic low-port kernel mapping (`net.ipv4.ip_unprivileged_port_start=53`) and user session lingering.
 * **AI Component Studio**: Convert any public or self-hosted Git repository (**GitHub, GitLab, Gitea, Forgejo, Codeberg, Bitbucket**) into a validated Jinja2 Compose stack powered by local offline Ollama models, EU sovereign Loes.ai / HostYourAI, Google Gemini, or OpenAI (see [Developer AI Guide](docs/DEVELOPER_AI_AND_SYNC_GUIDE.md)).
 * **Transactional Disaster Recovery**: Point-in-time state backups for all managed persistent volumes and databases with container-safe volume pausing, SHA-256 integrity checksums, and single-click restoration.
-* **Proxmox 4-Way Cross-Validation & Autonomous Autopilot**: Automated hypervisor matrix testing across 4 quadrants (Docker vs Podman × LXC vs VM) with **100% verified pass rate (44/44 tests)** across all 11 Turnkey Packages. Includes autonomous zero-token watchdog supervision with Signal mobile alerts, local pull-through registry caching, and 1-click A4 vector PDF export with embedded visual proofs (see [Testing Strategy](docs/TESTING_STRATEGY.md) and [Self-Healing DevOps Case Study](docs/CASE_STUDY_SELF_HEALING_DEVOPS.md)).
+* **Proxmox 4-Way Cross-Validation & Autonomous Autopilot**: Automated hypervisor matrix testing across 4 quadrants (Docker vs Podman × LXC vs VM) with **100% verified pass rate** across all 14 Turnkey Packages (including the 4-stack Loes.ai Sovereign AI Suite). Includes autonomous zero-token watchdog supervision with Signal mobile alerts, local pull-through registry caching, and 1-click A4 vector PDF export with embedded visual proofs (see [Testing Strategy](docs/TESTING_STRATEGY.md) and [Self-Healing DevOps Case Study](docs/CASE_STUDY_SELF_HEALING_DEVOPS.md)).
 * **Headless REST API & Interactive Swagger UI**: Complete OpenAPI 3.0 REST engine for CI/CD automation, homelab scripting, and AI coding agents (see [API Reference](docs/API_REFERENCE.md)).
 
 ---

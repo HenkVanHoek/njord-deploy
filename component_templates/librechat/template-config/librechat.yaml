@@ -1,0 +1,19 @@
+version: 1.2.1
+cache: true
+
+endpoints:
+  custom:
+    - name: "Loes.ai (LiteLLM)"
+      apiKey: "${LITELLM_MASTER_KEY}"
+      baseURL: "http://litellm:4000/v1"
+      models:
+        default:
+          - "loes"
+          - "loes-large-eu-eurollm-22b-2512"
+        fetch: true
+      titleConvo: true
+      titleModel: "current_model"
+      summarize: false
+      summaryModel: "current_model"
+      forcePrompt: false
+      modelDisplayLabel: "Loes.ai"

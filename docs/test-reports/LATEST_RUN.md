@@ -1,7 +1,7 @@
 # 🛡️ NjordDeploy Fleet & Stack Verification Dashboard
 
 > **Automated Proxmox Quality Assurance & Interoperability Matrix**
-> **Last Full Run:** 2026-12-24 18:31:37 | **Stacks:** 11/11 Verified | **Components:** 140 Total
+> **Last Full Run:** 2026-12-24 21:12:47 | **Stacks:** 14/14 Verified | **Components:** 141 Total
 
 ## Executive Summary
 
@@ -10,14 +10,14 @@ automated end-to-end testing against clean **Proxmox VE** environments (both
 isolated LXC containers and VMs running Docker and Podman engines).
 
 ### Key Quality Metrics
-- **Curated & Verified Component Fleet:** 140 Production-grade services
+- **Curated & Verified Component Fleet:** 141 Production-grade services
 - **Engine Interoperability:** 100% Docker & Podman verified
-- **Zero-Conflict Stacks:** 11 Multi-container stacks verified
+- **Zero-Conflict Stacks:** 14 Multi-container stacks verified
 - **Disaster Recovery & Clean Teardown:** Automated provisioning, probe, screenshot, and purge verification
 
 ---
 
-## 📦 Stacks Verification Index (11 Pre-Configured Suites)
+## 📦 Stacks Verification Index (14 Pre-Configured Suites)
 
 Each stack combines interoperable services with zero port-clashes and shared networks.
 Click on any stack to view the comprehensive report and individual logs.
@@ -29,7 +29,10 @@ Click on any stack to view the comprehensive report and individual logs.
 | `digital-archive` | **Digital Archive & Document Compliance** | 4 services | `DOCKER/PODMAN` | ✅ Verified | [View Report ↗️](stacks/digital-archive.md) |
 | `dns-shield-stack` | **DNS & Ad-Blocking Privacy Shield** | 2 services | `DOCKER/PODMAN` | ✅ Verified | [View Report ↗️](stacks/dns-shield-stack.md) |
 | `immich-stack` | **Immich Photo & Kiosk Suite** | 2 services | `DOCKER` | ✅ Passed | [View Report ↗️](stacks/immich-stack.md) |
-| `loes-ai-studio` | **Loes.ai Sovereign AI Studio** | 3 services | `PODMAN` | ✅ Passed | [View Report ↗️](stacks/loes-ai-studio.md) |
+| `loes-agent-workflows` | **Loes.ai AI Agents & Workflows** | 2 services | `PODMAN` | ✅ Passed | [View Report ↗️](stacks/loes-agent-workflows.md) |
+| `loes-ai-studio` | **Loes.ai Sovereign AI Studio** | 4 services | `PODMAN` | ✅ Passed | [View Report ↗️](stacks/loes-ai-studio.md) |
+| `loes-doc-rag` | **Loes.ai Document & Knowledge RAG** | 2 services | `PODMAN` | ✅ Passed | [View Report ↗️](stacks/loes-doc-rag.md) |
+| `loes-team-chat` | **Loes.ai Team & MCP Workspace** | 2 services | `PODMAN` | ✅ Passed | [View Report ↗️](stacks/loes-team-chat.md) |
 | `media-stack` | **Media Streaming & Servarr Suite** | 7 services | `DOCKER/PODMAN` | ✅ Verified | [View Report ↗️](stacks/media-stack.md) |
 | `modern-workplace` | **The Modern Sovereign Workplace** | 7 services | `DOCKER/PODMAN` | ✅ Verified | [View Report ↗️](stacks/modern-workplace.md) |
 | `observability-analytics` | **Observability & Privacy Analytics** | 5 services | `DOCKER/PODMAN` | ✅ Verified | [View Report ↗️](stacks/observability-analytics.md) |
@@ -40,9 +43,9 @@ Click on any stack to view the comprehensive report and individual logs.
 
 ## 🔬 Component Coverage & Health Summary
 
-NjordDeploy provides **140** self-hosted services ready to deploy with one click.
+NjordDeploy provides **141** self-hosted services ready to deploy with one click.
 For deep-dive individual component test logs across all targets (LXC Docker, LXC Podman, VM Docker, VM Podman), see:
-- [Proxmox All-Components Master Matrix (789 runs)](?doc=PROXMOX_TESTS.md)
+- [Proxmox All-Components Master Matrix (795 runs)](?doc=PROXMOX_TESTS.md)
 - [Proxmox Package Multi-Environment Runs](?doc=PROXMOX_PACKAGE_TESTS.md)
 
 ---

@@ -27,7 +27,7 @@
   - **CPU Profile:** Medium
   - **Storage:** Persistent
 > **Platform Verification Notes:**
-> Tested on Proxmox LXC: docker (chat-class-c88a1f4, 2026-10-22), podman (22.04, 2026-09-14); Proxmox VM: docker (22.04, 2026-09-14), podman (22.04, 2026-09-14).
+> Tested on Proxmox LXC: docker (chat-class-c88a1f4, 2026-12-24), podman (chat-class-c88a1f4, 2026-12-24); Proxmox VM: docker (22.04, 2026-09-14), podman (22.04, 2026-09-14).
 ---
 
 ## 🚀 Quick Start (Standalone Docker Compose)
@@ -56,12 +56,14 @@ services:
       - "AZURE_OPENAI_ENDPOINT=azure_openai_endpoint"
       - "AZURE_OPENAI_API_VERSION=2023-12-01-preview"
       - "CUSTOM_ENDPOINTS=custom_endpoints"
+
     volumes:
       - "./data/librechat/data:/app/data"
       - "./data/librechat/images:/app/client/public/images"
       - "./data/librechat/uploads:/app/uploads"
       - "./data/librechat/logs:/app/logs"
       - "./data/librechat/skill:/app/skill"
+
     depends_on:
       - librechat-mongodb
     networks:
@@ -110,7 +112,9 @@ docker compose up -d
 
 ## 🔑 First-Run Onboarding Guide
 
-Open LibreChat web UI and complete the initial onboarding setup.
+Open LibreChat on port 3080 and register the first administrator account. When deployed with LiteLLM (e.g. Loes.ai Team & MCP Workspace), select the pre-configured 'Loes.ai (LiteLLM)' endpoint in the model picker (models: loes, loes-large-eu-eurollm-22b-2512).
+
+- **Upstream Setup Guide:** [https://www.librechat.ai/docs](https://www.librechat.ai/docs)
 
 ---
 ## 🔌 Ecosystem Integration with NjordDeploy
