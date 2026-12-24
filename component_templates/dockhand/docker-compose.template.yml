@@ -1,0 +1,30 @@
+# status: "tested"
+# last_tested_version: "latest"
+# platform_notes: "Tested on Proxmox LXC: docker (latest, 2026-12-08)."
+# breaking_changes: "None"
+services:
+  dockhand:
+    image: "{{ image_name }}:{{ component_version }}"
+    container_name: njorddeploy-dockhand
+    restart: unless-stopped
+    ports:
+      - "{{ DOCKHAND_WEB_PORT | default('8124', true) }}:3000"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - "{{ CONFIG_BASE_PATH }}/dockhand/data:/app/data"
+    environment:
+      - "DATA_DIR=/app/data"
+      - "PORT=3000"
+      - "TZ={{ TZ | default('Etc/UTC', true) }}"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "--max-time", "5", "http://localhost:3000/"]
+      interval: 30s
+      timeout: 10s
+      start_period: 15s
+      retries: 3
+    networks:
+      - njorddeploy_net
+
+networks:
+  njorddeploy_net:
+    external: true

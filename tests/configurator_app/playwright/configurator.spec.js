@@ -28,4 +28,29 @@ test.describe('NjordDeploy Configurator E2E', () => {
 
         await expect(page.locator('#manualSubnetInput')).toBeEnabled();
     });
+
+    test('should organize discovery in tabs and show NixOS instance creation options', async ({ page }) => {
+        await page.addInitScript(() => {
+            localStorage.setItem('configurator_hide_quickstart_guide', 'true');
+        });
+        await page.goto('http://127.0.0.1:5001/');
+
+        const errors = [];
+        page.on('pageerror', (err) => errors.push(err.message));
+
+        await expect(page.locator('#discovery-method-tabs')).toBeVisible();
+        await page.locator('#tab-discovery-proxmox-new').click();
+        await expect(page.locator('#method_proxmox_lxc')).toBeChecked();
+
+        const nixosRadio = page.locator('#method_proxmox_nixos');
+        await nixosRadio.click();
+        await expect(page.locator('#proxmox_nixos_input_container')).toBeVisible();
+        await expect(page.locator('#nixos_template_manual')).toHaveValue('915');
+        await expect(page.locator('#nixos_username')).toHaveValue('root');
+
+        await page.locator('#tab-discovery-proxmox-existing').click();
+        await expect(page.locator('#method_proxmox_existing')).toBeChecked();
+        await expect(page.locator('#proxmox_existing_container')).toBeVisible();
+        expect(errors).toEqual([]);
+    });
 });

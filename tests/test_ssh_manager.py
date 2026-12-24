@@ -348,6 +348,33 @@ class TestSSHManagerExecuteCommand(unittest.TestCase):
         self.assertEqual(exit_code, 1)
         self.assertIn("failed", "".join(log_output).lower())
 
+    @patch("src.managers.ssh_manager.user_data_dir")
+    def test_execute_command_empty_chunk_ignored(self, mock_user_data_dir):
+        """Test empty recv chunks do not emit output and exit cleanly."""
+        mock_user_data_dir.return_value = self.temp_dir
+
+        mock_client = MagicMock()
+        mock_transport = MagicMock()
+        mock_channel = MagicMock()
+
+        mock_client.get_transport.return_value = mock_transport
+        mock_transport.open_session.return_value = mock_channel
+        mock_channel.exit_status_ready.return_value = True
+        mock_channel.recv_exit_status.return_value = 0
+        mock_channel.recv_ready.side_effect = [True, False]
+        mock_channel.recv.return_value = b""
+        mock_channel.recv_stderr_ready.return_value = False
+
+        ssh_mgr = SSHManager("192.168.1.100", "pi", "password")
+        ssh_mgr.client = mock_client
+
+        log_output = []
+        exit_code, output = ssh_mgr.execute_command("true", log_output.append)
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(output, "")
+        self.assertEqual(log_output, [])
+
 
 class TestSSHManagerSetupSSHKey(unittest.TestCase):
     """Test suite for SSH key deployment to remote host."""
@@ -899,6 +926,30 @@ class TestSetupSSHKeyPublicKeyFormat(unittest.TestCase):
         with patch.object(mgr, "_get_or_create_key", return_value=mock_key):
             self.assertEqual(mgr.get_ssh_key(), mock_key)
             self.assertEqual(mgr.get_public_key_string(), "ssh-ed25519 ABC123KEY")
+
+    def test_execute_command_drains_buffered_output_and_strips_ansi(self):
+        """Verify trailing buffered stdout/stderr after exit and ANSI stripping."""
+        ssh_mgr = SSHManager("192.168.1.100", "pi", "password")
+        mock_client = MagicMock()
+        mock_transport = MagicMock()
+        mock_channel = MagicMock()
+        mock_client.get_transport.return_value = mock_transport
+        mock_transport.open_session.return_value = mock_channel
+
+        mock_channel.exit_status_ready.return_value = True
+        mock_channel.recv_ready.side_effect = [True, False]
+        mock_channel.recv_stderr_ready.side_effect = [False, True, False]
+        mock_channel.recv.return_value = b"\x1b[31;1merror:\x1b[0m\n"
+        mock_channel.recv_stderr.return_value = b"Missing option value\n"
+        mock_channel.recv_exit_status.return_value = 1
+
+        ssh_mgr.client = mock_client
+        logs = []
+        code, output = ssh_mgr.execute_command("cmd", log_callback=logs.append)
+        self.assertEqual(code, 1)
+        self.assertIn("error:", output)
+        self.assertIn("Missing option value", output)
+        self.assertNotIn("\x1b[", output)
 
 
 if __name__ == "__main__":

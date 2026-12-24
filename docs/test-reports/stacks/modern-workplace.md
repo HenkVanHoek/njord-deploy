@@ -158,7 +158,7 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.20:8088`
+- **Web UI Endpoint:** `http://10.99.0.199:8088`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/vaultwarden`)
 
@@ -209,7 +209,7 @@ The following live screenshots were automatically captured during the test run:
 ![Nextcloud Web UI](../../images/test_screenshots/nextcloud_lxc_docker_20260918_165834.png)
 
 ### Vaultwarden (`vaultwarden`)
-- **Endpoint:** [http://10.99.0.20:8088](http://10.99.0.20:8088)
+- **Endpoint:** [http://10.99.0.199:8088](http://10.99.0.199:8088)
 
 ![Vaultwarden Web UI](../../images/test_screenshots/vaultwarden_lxc_docker_20260918_165341.png)
 

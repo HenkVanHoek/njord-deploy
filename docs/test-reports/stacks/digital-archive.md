@@ -37,7 +37,7 @@ Expand each section below to inspect ports, auth protocol, and upstream project 
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.196:8000`
+- **Web UI Endpoint:** `http://10.99.0.199:8000`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/paperless-ngx`)
 
@@ -64,7 +64,7 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.154:8080`
+- **Web UI Endpoint:** `http://10.99.0.199:8080`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/stirling-pdf`)
 
@@ -139,12 +139,12 @@ restart_policy: unless-stopped
 The following live screenshots were automatically captured during the test run:
 
 ### Paperless-ngx (`paperless-ngx`)
-- **Endpoint:** [http://10.99.0.196:8000](http://10.99.0.196:8000)
+- **Endpoint:** [http://10.99.0.199:8000](http://10.99.0.199:8000)
 
 ![Paperless-ngx Web UI](../../images/test_screenshots/paperless-ngx_vm_podman_20260914_131930.png)
 
 ### Stirling PDF (`stirling-pdf`)
-- **Endpoint:** [http://10.99.0.154:8080](http://10.99.0.154:8080)
+- **Endpoint:** [http://10.99.0.199:8080](http://10.99.0.199:8080)
 
 ![Stirling PDF Web UI](../../images/test_screenshots/stirling-pdf_vm_podman_20260914_133525.png)
 

@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 import select
 from pathlib import Path
 from typing import Callable, Optional, Tuple
@@ -11,6 +12,8 @@ from cryptography.hazmat.primitives.asymmetric import ed25519
 from paramiko import Ed25519Key, SFTPClient, SSHClient
 
 from utils.security_utils import redact_credentials
+
+ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 
 class TrustOnFirstUsePolicy(paramiko.MissingHostKeyPolicy):
@@ -187,19 +190,36 @@ class SSHManager:
 
             extra = [self.password] if self.password else None
             stdout_parts = []
+
+            def _emit_chunk(raw_bytes: object) -> bool:
+                if not isinstance(raw_bytes, (bytes, bytearray)) or not raw_bytes:
+                    return False
+                text = ANSI_ESCAPE_RE.sub("", raw_bytes.decode("utf-8", "ignore"))
+                masked = redact_credentials(text, extra_secrets=extra)
+                stdout_parts.append(masked)
+                log_callback(masked)
+                return True
+
             while not channel.exit_status_ready():
                 readq, _, _ = select.select([channel], [], [], 0.2)
                 if readq:
-                    if channel.recv_ready():
-                        chunk = channel.recv(4096).decode("utf-8", "ignore")
-                        masked_chunk = redact_credentials(chunk, extra_secrets=extra)
-                        stdout_parts.append(masked_chunk)
-                        log_callback(masked_chunk)
-                    if channel.recv_stderr_ready():
-                        chunk = channel.recv_stderr(4096).decode("utf-8", "ignore")
-                        masked_chunk = redact_credentials(chunk, extra_secrets=extra)
-                        stdout_parts.append(masked_chunk)
-                        log_callback(masked_chunk)
+                    if channel.recv_ready() is True:
+                        _emit_chunk(channel.recv(4096))
+                    if channel.recv_stderr_ready() is True:
+                        _emit_chunk(channel.recv_stderr(4096))
+
+            # Drain any buffered output written right as the remote process exited
+            try:
+                for _ in range(128):
+                    drained = False
+                    if channel.recv_ready() is True:
+                        drained = _emit_chunk(channel.recv(4096)) or drained
+                    if channel.recv_stderr_ready() is True:
+                        drained = _emit_chunk(channel.recv_stderr(4096)) or drained
+                    if not drained:
+                        break
+            except StopIteration:
+                pass
 
             exit_code = channel.recv_exit_status()
 

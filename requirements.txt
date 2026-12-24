@@ -19,6 +19,7 @@ bcrypt>=4.2.0
 openai>=1.50.0
 stripe>=15.6.0
 mistune>=3.3.4
+brotli>=1.2.0
 
 # Testing & Code Quality
 pytest>=9.0.3

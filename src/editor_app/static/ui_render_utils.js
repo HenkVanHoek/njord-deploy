@@ -500,17 +500,17 @@ export function renderEditor(details, componentData, markTabDirtyCallback, handl
     metadataPane.appendChild(renderMetadataField('checkbox', 'comp-has-ui', 'Has Web UI', details.has_ui, false, true));
     metadataPane.appendChild(renderMetadataField('checkbox', 'comp-has-config', 'Has User Configuration', details.has_configuration, false, true));
 
-    // --- Test Status ---
+    // --- Curation & Verification Status ---
     const testStatusOptions = [
-        { value: 'untested', label: 'Untested / Pending QA' },
-        { value: 'tested', label: 'Tested & Verified' },
-        { value: 'in_progress', label: 'In Progress / Testing' },
+        { value: 'untested', label: 'Curated / Pending Verification' },
+        { value: 'tested', label: 'Curated & Verified' },
+        { value: 'in_progress', label: 'In Progress / Verifying' },
         { value: 'beta', label: 'Beta' }
     ];
     metadataPane.appendChild(renderMetadataField(
         'select',
         'comp-test-status',
-        'Test Status',
+        'Curation Status',
         details.test_status || 'untested',
         false,
         false,
@@ -524,7 +524,7 @@ export function renderEditor(details, componentData, markTabDirtyCallback, handl
     timestampContainer.className = 'card bg-dark text-white mb-3 border-secondary p-3 small mt-2';
 
     const formattedUpdated = details.last_updated ? new Date(details.last_updated).toLocaleString('nl-NL') : 'Onbekend';
-    const formattedTested = details.last_tested ? new Date(details.last_tested).toLocaleString('nl-NL') : 'Nog niet getest';
+    const formattedTested = details.last_tested ? new Date(details.last_tested).toLocaleString('nl-NL') : 'Nog niet geverifieerd';
 
     timestampContainer.innerHTML = `
         <div class="d-flex justify-content-between align-items-center mb-2">
@@ -532,13 +532,13 @@ export function renderEditor(details, componentData, markTabDirtyCallback, handl
                 <strong><i class="bi bi-clock-history me-1"></i> Laatst bijgewerkt:</strong> <span id="comp-updated-date-label">${escapeHtml(formattedUpdated)}</span>
             </div>
             <div>
-                <strong><i class="bi bi-patch-check me-1"></i> Laatst getest:</strong> <span id="comp-tested-date-label">${escapeHtml(formattedTested)}</span>
+                <strong><i class="bi bi-patch-check me-1"></i> Laatst geverifieerd:</strong> <span id="comp-tested-date-label">${escapeHtml(formattedTested)}</span>
                 ${details.last_tested_version ? `<span class="badge bg-success ms-1"><i class="bi bi-tag-fill me-1"></i>v${escapeHtml(details.last_tested_version)}</span>` : ''}
             </div>
         </div>
         <div class="mt-2 text-end">
             <button type="button" class="btn btn-outline-success btn-sm" id="btn-mark-component-tested" data-component-id="${escapeHtml(details.id || '')}">
-                <i class="bi bi-check-circle me-1"></i> Markeer als getest (Vandaag)
+                <i class="bi bi-check-circle me-1"></i> Markeer als geverifieerd (Vandaag)
             </button>
         </div>
     `;

@@ -11,20 +11,10 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/njorddeploy-style.css') }}?v=1.3">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/configurator.css') }}?v=1.0">
     <script src="{{ url_for('static', filename='js/accessibility.js') }}?v=1.2"></script>
-    <script id="njord-i18n-data" type="application/json">
+    <script id="njord-i18n-data" type="application/json" data-locale="{{ current_locale }}">
         {{ i18n_catalog|tojson|safe }}
     </script>
-    <script>
-        window.NJORD_LOCALE = "{{ current_locale }}";
-        try {
-            window.NJORD_I18N = JSON.parse(document.getElementById('njord-i18n-data').textContent);
-        } catch (e) {
-            window.NJORD_I18N = {};
-        }
-        window._t = function(key, fallback) {
-            return (window.NJORD_I18N && window.NJORD_I18N[key]) || fallback || key;
-        };
-    </script>
+    <script src="{{ url_for('static', filename='js/i18n_init.js') }}?v=1.0"></script>
     <style>
         .settings-card {
             border: 1px solid rgba(0,0,0,0.08);
@@ -271,6 +261,7 @@
                                                 <option value="podman" {% if env_vars.get('CONTAINER_ENGINE') == 'podman' %}selected{% endif %}>Podman (Rootless / Daemonless)</option>
                                             </select>
                                             <div class="form-text small mt-1">Podman uses rootless user sessions, automatic linger, and kernel unprivileged ports (&ge; 53).</div>
+                                            <div class="form-text small mt-1 text-info"><i class="fa-solid fa-snowflake me-1"></i> NixOS targets (Declarative SSH/SFTP via <code>/etc/nixos/njordnix-apps.nix</code>) can be selected per device in Step 2 of the Deployment Wizard.</div>
                                         </div>
                                     </div>
                                 </div>
@@ -653,11 +644,12 @@
                     </div>
                 </div>
 
-                <!-- Raw Textarea Pane -->
+                <!-- Raw Textarea Pane (Lazy-loaded via GET /api/settings on tab activation) -->
                 <div class="tab-pane fade" id="raw-pane" role="tabpanel" aria-labelledby="raw-tab">
                     <div class="mb-3">
                         <label for="raw_content_input" class="form-label small fw-bold text-muted">Directly Edit .env Content</label>
-                        <textarea class="form-control raw-textarea" id="raw_content_input" spellcheck="false" autocomplete="off">{{ raw_content }}</textarea>
+                        <div id="raw-loading-status" class="small text-muted mb-2 d-none"></div>
+                        <textarea class="form-control raw-textarea" id="raw_content_input" spellcheck="false" autocomplete="off" placeholder="Select this tab to load .env contents..."></textarea>
                     </div>
                     <div class="text-center">
                         <button type="button" id="save-raw-btn" class="btn btn-danger btn-lg px-5">
@@ -672,152 +664,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script>
-    document.addEventListener("DOMContentLoaded", () => {
-        const saveFormBtn = document.getElementById("save-form-btn");
-        const saveRawBtn = document.getElementById("save-raw-btn");
-        const alertBox = document.getElementById("feedback-alert");
-
-        const showAlert = (message, type = "success") => {
-            alertBox.textContent = message;
-            alertBox.className = `alert alert-${type} shadow-sm mb-4`;
-            alertBox.classList.remove("d-none");
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            setTimeout(() => {
-                alertBox.classList.add("d-none");
-            }, 5000);
-        };
-
-        // Handle Test Repo Connection
-        const testRepoBtn = document.getElementById("test-repo-btn");
-        if (testRepoBtn) {
-            testRepoBtn.addEventListener("click", async () => {
-                const url = document.getElementById("COMPONENTS_REPO_URL")?.value.trim() || "";
-                const branch = document.getElementById("COMPONENTS_REPO_BRANCH")?.value.trim() || "main";
-                const token = document.getElementById("COMPONENTS_REPO_TOKEN")?.value.trim() || "";
-
-                if (!url) {
-                    showAlert("Please specify a repository source to test.", "warning");
-                    return;
-                }
-
-                testRepoBtn.disabled = true;
-                const orig = testRepoBtn.innerHTML;
-                testRepoBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
-
-                try {
-                    const res = await fetch("/api/validate-repo", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ url, branch, token })
-                    });
-                    const data = await res.json();
-                    if (res.ok && data.valid) {
-                        showAlert(`✓ ${data.message}`, "success");
-                    } else {
-                        showAlert(`✗ ${data.message || "Validation failed."}`, "danger");
-                    }
-                } catch (e) {
-                    showAlert(`Error validating repo: ${e.message}`, "danger");
-                } finally {
-                    testRepoBtn.disabled = false;
-                    testRepoBtn.innerHTML = orig;
-                }
-            });
-        }
-
-        // Handle Save Form Settings
-        saveFormBtn.addEventListener("click", async () => {
-            saveFormBtn.disabled = true;
-            const originalHtml = saveFormBtn.innerHTML;
-            saveFormBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i> Saving...';
-
-            const payload = {};
-            const inputs = document.querySelectorAll("#settings-form input, #settings-form select");
-            inputs.forEach(input => {
-                if (input.value && input.value.trim()) {
-                    payload[input.id] = input.value.trim();
-                }
-            });
-
-            try {
-                const response = await fetch("/api/settings", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ mode: "form", settings: payload })
-                });
-                const result = await response.json();
-
-                if (response.ok) {
-                    showAlert(result.message || "Settings updated and reloaded successfully!");
-                    // Refresh raw view
-                    setTimeout(() => {
-                        window.location.reload();
-                    }, 1000);
-                } else {
-                    showAlert(result.error || "Failed to save settings.", "danger");
-                }
-            } catch (err) {
-                console.error(err);
-                showAlert("An unexpected network error occurred.", "danger");
-            } finally {
-                saveFormBtn.disabled = false;
-                saveFormBtn.innerHTML = originalHtml;
-            }
-        });
-
-        // Handle Save Raw File Settings
-        saveRawBtn.addEventListener("click", async () => {
-            saveRawBtn.disabled = true;
-            const originalHtml = saveRawBtn.innerHTML;
-            saveRawBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i> Saving...';
-
-            const rawVal = document.getElementById("raw_content_input").value;
-
-            try {
-                const response = await fetch("/api/settings", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ mode: "raw", raw_content: rawVal })
-                });
-                const result = await response.json();
-
-                if (response.ok) {
-                    showAlert("Raw .env file saved and reloaded successfully!");
-                    setTimeout(() => {
-                        window.location.reload();
-                    }, 1000);
-                } else {
-                    showAlert(result.error || "Failed to save raw .env.", "danger");
-                }
-            } catch (err) {
-                console.error(err);
-                showAlert("An unexpected network error occurred.", "danger");
-            } finally {
-                saveRawBtn.disabled = false;
-                saveRawBtn.innerHTML = originalHtml;
-            }
-        });
-
-        // Password toggle button listener
-        document.addEventListener("click", (e) => {
-            const btn = e.target.closest(".toggle-password-btn");
-            if (!btn) return;
-            e.preventDefault();
-            const group = btn.closest(".input-group");
-            if (!group) return;
-            const input = group.querySelector("input");
-            if (!input) return;
-
-            const isPassword = input.type === "password";
-            input.type = isPassword ? "text" : "password";
-            const icon = btn.querySelector("i");
-            if (icon) {
-                icon.className = isPassword ? "fa-solid fa-eye-slash" : "fa-solid fa-eye";
-            }
-        });
-    });
-</script>
+<script src="{{ url_for('static', filename='js/settings.js') }}?v=1.0"></script>
 
 <!-- Pro Subscription Success Celebration Modal -->
 <div class="modal fade" id="proSuccessModal" tabindex="-1" aria-labelledby="proSuccessModalLabel" aria-hidden="true" data-bs-backdrop="static">

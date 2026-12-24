@@ -24,46 +24,11 @@
 <body>
     <div class="container">
         <h1>Live Installation Log</h1>
-        <pre id="log-output">Connecting to server to begin installation...</pre>
+        <pre id="log-output" data-stream-url="/install-stream">Connecting to server to begin installation...</pre>
         <p id="status">Status: In Progress...</p>
     </div>
 
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const logOutput = document.getElementById('log-output');
-        const statusDiv = document.getElementById('status');
-        let initialMessage = true;
-
-        // Create a connection to the streaming endpoint
-        const eventSource = new EventSource("{{ url_for('install_stream') }}");
-
-        // Handle incoming messages from the server
-        eventSource.onmessage = function(event) {
-            if (initialMessage) {
-                logOutput.textContent = ''; // Clear the "Connecting..." message
-                initialMessage = false;
-            }
-
-            // Check for our special "finished" message
-            if (event.data.includes("--- SCRIPT FINISHED ---")) {
-                logOutput.textContent += "\n" + event.data;
-                statusDiv.textContent = 'Status: Complete! You can now close this window.';
-                eventSource.close(); // Close the connection
-            } else {
-                logOutput.textContent += event.data + '\n';
-                logOutput.scrollTop = logOutput.scrollHeight; // Auto-scroll to the bottom
-            }
-        };
-
-        // Handle any errors
-        eventSource.onerror = function(err) {
-            console.error("EventSource failed:", err);
-            statusDiv.textContent = 'Status: Error! Connection to server lost.';
-            logOutput.textContent += "\n--- CONNECTION ERROR ---";
-            eventSource.close();
-        };
-    });
-</script>
+<script src="{{ url_for('static', filename='js/live_log.js') }}?v=1.0"></script>
 {% if session.get('logged_in') and session.get('user') %}
 <!-- Chatwoot Live Support Widget (Authenticated Sessions Only) -->
 <script src="{{ url_for('static', filename='js/chatwoot.js') }}?v=1.1" defer></script>

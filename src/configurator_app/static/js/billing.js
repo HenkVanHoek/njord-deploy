@@ -77,7 +77,9 @@ function showProSuccessCelebration() {
  */
 async function refreshBillingStatus() {
     try {
-        const response = await fetch("/api/billing/status");
+        const response = await fetch("/api/billing/status", {
+            credentials: "same-origin",
+        });
         if (!response.ok) return;
         const data = await response.json();
         if (data && data.billing && data.billing.plan === "pro") {
@@ -108,6 +110,7 @@ async function startStripeCheckout(interval, buttonElement) {
     try {
         const response = await fetch("/api/billing/checkout", {
             method: "POST",
+            credentials: "same-origin",
             headers: {
                 "Content-Type": "application/json",
             },
@@ -143,6 +146,7 @@ async function openStripePortal(buttonElement) {
     try {
         const response = await fetch("/api/billing/portal", {
             method: "POST",
+            credentials: "same-origin",
             headers: {
                 "Content-Type": "application/json",
             },

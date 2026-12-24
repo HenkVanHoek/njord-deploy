@@ -118,6 +118,7 @@ document.addEventListener("DOMContentLoaded", () => {
             try {
                 const response = await fetch("/api/setup", {
                     method: "POST",
+                    credentials: "same-origin",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         username: username,
@@ -190,6 +191,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 const response = await fetch("/api/login", {
                     method: "POST",
+                    credentials: "same-origin",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         username: username,
@@ -280,6 +282,7 @@ document.addEventListener("DOMContentLoaded", () => {
             try {
                 const response = await fetch("/api/auth/regenerate-api-key", {
                     method: "POST",
+                    credentials: "same-origin",
                     headers: { "Content-Type": "application/json" }
                 });
                 const data = await response.json();
@@ -334,6 +337,7 @@ document.addEventListener("DOMContentLoaded", () => {
             try {
                 const response = await fetch("/api/auth/change-password", {
                     method: "POST",
+                    credentials: "same-origin",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         current_password: curr,
@@ -356,6 +360,61 @@ document.addEventListener("DOMContentLoaded", () => {
             } finally {
                 savePasswordBtn.disabled = false;
                 savePasswordBtn.innerHTML = origHtml;
+            }
+        });
+    }
+
+    // Registration Form Logic
+    const registerForm = document.getElementById("njord-register-form");
+    if (registerForm) {
+        const regUsername = document.getElementById("reg-username");
+        const regEmail = document.getElementById("reg-email");
+        const regPassword = document.getElementById("reg-password");
+        const regSubmitBtn = document.getElementById("reg-submit-btn");
+        const regAlertBox = document.getElementById("register-alert");
+
+        registerForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            if (regAlertBox) regAlertBox.className = "alert d-none";
+            if (regSubmitBtn) {
+                regSubmitBtn.disabled = true;
+                regSubmitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Creating Account...';
+            }
+
+            const payload = {
+                username: regUsername ? regUsername.value.trim() : "",
+                email: regEmail ? regEmail.value.trim() : "",
+                password: regPassword ? regPassword.value : ""
+            };
+
+            try {
+                const resp = await fetch("/api/register", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                const data = await resp.json();
+
+                if (resp.ok && data.status === "success") {
+                    showAlert(regAlertBox, "Account created! Redirecting...", "success");
+                    setTimeout(() => {
+                        window.location.href = sanitizeRedirectUrl(data.redirect, "/");
+                    }, 800);
+                } else {
+                    showAlert(regAlertBox, data.error || "Registration failed.", "danger");
+                    if (regSubmitBtn) {
+                        regSubmitBtn.disabled = false;
+                        regSubmitBtn.innerHTML = '<i class="fa-solid fa-user-plus me-2"></i> Create Free Account';
+                    }
+                }
+            } catch (err) {
+                const msg = err instanceof Error ? err.message : "Network error";
+                showAlert(regAlertBox, `Network error: ${msg}`, "danger");
+                if (regSubmitBtn) {
+                    regSubmitBtn.disabled = false;
+                    regSubmitBtn.innerHTML = '<i class="fa-solid fa-user-plus me-2"></i> Create Free Account';
+                }
             }
         });
     }

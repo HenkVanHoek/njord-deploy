@@ -120,3 +120,14 @@ All four stacks route inference through a shared **LiteLLM** proxy (`loes` / `lo
 * **Sovereign Smart Home Hub:** Home Assistant + ESPHome + Node-RED + Scrypted.
 * **DNS & Ad-Blocking Privacy Shield:** AdGuard Home + Unbound recursive DNS resolver.
 * **Reverse Proxy & Remote Workspace:** Caddy HTTPS proxy + FileBrowser web manager.
+
+---
+
+## 7. NixOS Remote Target Driver (Declarative Deployments)
+
+NjordDeploy also supports **NixOS** as a zero-footprint remote target platform alongside Debian/Ubuntu (Docker CE and Rootless Podman):
+
+* **Target Selection:** Select **NixOS** in Step 1 (Existing Target or Proxmox VM provisioning) — existing NixOS hosts are also auto-detected during target inspection.
+* **3-Tab NixOS Catalog (Step 3):** Browse **NjordDeploy Curated Stacks**, **NixOS Services** (`services.*` modules synced from upstream `options.json`), and **Nixpkgs Packages** (`environment.systemPackages`), with optional **Verified Only** filtering.
+* **Safe Config & Secret Separation:** NjordDeploy never modifies `/etc/nixos/configuration.nix`; it manages `/etc/nixos/njordnix-apps.nix` exclusively, deploys secrets over SFTP to `/etc/njordnix/secrets/` (`0600 root:root`), previews the generated Nix expression in Step 5 (`POST /api/nixos/preview`), and gates `nixos-rebuild switch` behind `dry-build` and `test`.
+* **Automatic OCI Fallback & Store Hygiene:** Components without a native `services.*` module automatically render as Podman `virtualisation.oci-containers.containers.*` units with conflict-safe `lib.mkDefault` Nix store garbage collection (`nix.gc.automatic`).
