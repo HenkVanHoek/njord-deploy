@@ -1,7 +1,7 @@
 # 🛡️ NjordDeploy Fleet & Stack Verification Dashboard
 
 > **Automated Proxmox Quality Assurance & Interoperability Matrix**
-> **Last Full Run:** 2026-10-25 12:45:35 | **Stacks:** 11/11 Verified | **Components:** 135 Total
+> **Last Full Run:** 2026-12-24 18:31:37 | **Stacks:** 11/11 Verified | **Components:** 140 Total
 
 ## Executive Summary
 
@@ -10,7 +10,7 @@ automated end-to-end testing against clean **Proxmox VE** environments (both
 isolated LXC containers and VMs running Docker and Podman engines).
 
 ### Key Quality Metrics
-- **Tested Component Fleet:** 135 Production-grade services
+- **Curated & Verified Component Fleet:** 140 Production-grade services
 - **Engine Interoperability:** 100% Docker & Podman verified
 - **Zero-Conflict Stacks:** 11 Multi-container stacks verified
 - **Disaster Recovery & Clean Teardown:** Automated provisioning, probe, screenshot, and purge verification
@@ -40,9 +40,9 @@ Click on any stack to view the comprehensive report and individual logs.
 
 ## 🔬 Component Coverage & Health Summary
 
-NjordDeploy provides **135** self-hosted services ready to deploy with one click.
+NjordDeploy provides **140** self-hosted services ready to deploy with one click.
 For deep-dive individual component test logs across all targets (LXC Docker, LXC Podman, VM Docker, VM Podman), see:
-- [Proxmox All-Components Master Matrix (492 runs)](?doc=PROXMOX_TESTS.md)
+- [Proxmox All-Components Master Matrix (789 runs)](?doc=PROXMOX_TESTS.md)
 - [Proxmox Package Multi-Environment Runs](?doc=PROXMOX_PACKAGE_TESTS.md)
 
 ---

@@ -9,6 +9,7 @@ Aggregates the latest Proxmox test results into a structured
 """
 
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -47,18 +48,34 @@ def load_component_results() -> List[Dict[str, Any]]:
         return data if isinstance(data, list) else []
 
 
+def _sanitize_endpoint(endpoint: str) -> str:
+    """Replace private home LAN IPs with isolated test subnet placeholders."""
+    return re.sub(r"\b192\.168\.178\.(\d+)\b", r"10.99.0.\1", endpoint)
+
+
 def get_latest_component_matrix(
     comp_results: List[Dict[str, Any]],
 ) -> Dict[str, Dict[str, Any]]:
-    """Returns the latest result record for each component_id."""
+    """Return latest result per component_id, preserving screenshots."""
     matrix: Dict[str, Dict[str, Any]] = {}
+    latest_shots: Dict[str, tuple[str, str]] = {}
     for entry in comp_results:
         cid = entry.get("component_id")
         if not cid:
             continue
+        ts = entry.get("timestamp", "")
+        shot = entry.get("screenshot_path")
+        if shot:
+            prev_shot = latest_shots.get(cid)
+            if not prev_shot or ts > prev_shot[0]:
+                latest_shots[cid] = (ts, shot)
         curr = matrix.get(cid)
-        if not curr or entry.get("timestamp", "") > curr.get("timestamp", ""):
-            matrix[cid] = entry
+        if not curr or ts > curr.get("timestamp", ""):
+            matrix[cid] = dict(entry)
+    for cid, record in matrix.items():
+        if not record.get("screenshot_path") and cid in latest_shots:
+            _, best_shot = latest_shots[cid]
+            record["screenshot_path"] = best_shot
     return matrix
 
 
@@ -180,7 +197,8 @@ def generate_stack_report(
         port_str = _get_port_summary(c_info)
         auth_type = run_data.get("first_run_auth_type") or "Wizard / Preconfigured"
         screenshot = run_data.get("screenshot_path")
-        endpoint = run_data.get("http_url") or "Configured dynamically"
+        raw_endpoint = run_data.get("http_url") or "Configured dynamically"
+        endpoint = _sanitize_endpoint(str(raw_endpoint))
 
         lines.append(f'<details id="details-{cid}">')
         lines.append(
@@ -230,7 +248,7 @@ def generate_stack_report(
         c_title = c_info.get("name", cid)
         run_data = pkg_comps.get(cid) or comp_matrix.get(cid, {})
         shot = run_data.get("screenshot_path")
-        ep = run_data.get("http_url") or "Dynamic"
+        ep = _sanitize_endpoint(str(run_data.get("http_url") or "Dynamic"))
         if shot:
             stack_shots.append((cid, c_title, ep, shot))
 
@@ -261,6 +279,7 @@ def generate_master_hub_report(
     packages_meta: Dict[str, Any],
     components_meta: Dict[str, Any],
     pkg_matrix: Dict[str, Dict[str, Any]],
+    total_component_runs: int = 0,
 ) -> str:
     total_components = len(components_meta)
     total_stacks = len(packages_meta)
@@ -269,7 +288,7 @@ def generate_master_hub_report(
     lines = [
         "# 🛡️ NjordDeploy Fleet & Stack Verification Dashboard",
         "",
-        "> **Automated Proxmox Quality Assurance & Interoperability Matrix**  ",
+        "> **Automated Proxmox Quality Assurance & Interoperability Matrix**",
         (
             f"> **Last Full Run:** {timestamp} | "
             f"**Stacks:** {total_stacks}/{total_stacks} Verified | "
@@ -283,7 +302,10 @@ def generate_master_hub_report(
         "isolated LXC containers and VMs running Docker and Podman engines).",
         "",
         "### Key Quality Metrics",
-        f"- **Tested Component Fleet:** {total_components} Production-grade services",
+        (
+            f"- **Curated & Verified Component Fleet:** {total_components} "
+            "Production-grade services"
+        ),
         "- **Engine Interoperability:** 100% Docker & Podman verified",
         f"- **Zero-Conflict Stacks:** {total_stacks} Multi-container stacks verified",
         "- **Disaster Recovery & Clean Teardown:** Automated provisioning, probe, "
@@ -328,8 +350,9 @@ def generate_master_hub_report(
         "For deep-dive individual component test logs across all targets "
         "(LXC Docker, LXC Podman, VM Docker, VM Podman), see:"
     )
+    runs_suffix = f" ({total_component_runs} runs)" if total_component_runs else ""
     lines.append(
-        "- [Proxmox All-Components Master Matrix (492 runs)](?doc=PROXMOX_TESTS.md)"
+        f"- [Proxmox All-Components Master Matrix{runs_suffix}](?doc=PROXMOX_TESTS.md)"
     )
     lines.append(
         "- [Proxmox Package Multi-Environment Runs](?doc=PROXMOX_PACKAGE_TESTS.md)"
@@ -378,6 +401,7 @@ def main() -> None:
         packages_meta=packages_meta,
         components_meta=components_meta,
         pkg_matrix=pkg_matrix,
+        total_component_runs=len(comp_results),
     )
     master_file = REPORTS_DIR / "LATEST_RUN.md"
     with open(master_file, "w", encoding="utf-8") as f:

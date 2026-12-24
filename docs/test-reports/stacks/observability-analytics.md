@@ -38,7 +38,7 @@ Expand each section below to inspect ports, auth protocol, and upstream project 
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:8095`
+- **Web UI Endpoint:** `http://10.99.0.180:8095`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/beszel`)
 
@@ -65,7 +65,7 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:9090`
+- **Web UI Endpoint:** `http://10.99.0.187:9090`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/prometheus`)
 
@@ -93,7 +93,7 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:3000`
+- **Web UI Endpoint:** `http://10.99.0.87:3000`
 - **Onboarding / Auth Protocol:** `preconfigured`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/grafana`)
 
@@ -148,7 +148,7 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:3001`
+- **Web UI Endpoint:** `http://10.99.0.155:3001`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/uptime-kuma`)
 
@@ -171,17 +171,17 @@ restart_policy: unless-stopped
 The following live screenshots were automatically captured during the test run:
 
 ### Beszel (`beszel`)
-- **Endpoint:** [http://10.99.0.199:8095](http://10.99.0.199:8095)
+- **Endpoint:** [http://10.99.0.180:8095](http://10.99.0.180:8095)
 
 ![Beszel Web UI](../../images/test_screenshots/beszel_vm_podman_20260914_122504.png)
 
 ### Prometheus Stack (`prometheus`)
-- **Endpoint:** [http://10.99.0.199:9090](http://10.99.0.199:9090)
+- **Endpoint:** [http://10.99.0.187:9090](http://10.99.0.187:9090)
 
 ![Prometheus Stack Web UI](../../images/test_screenshots/prometheus_vm_podman_20260914_132415.png)
 
 ### Grafana Stack (`grafana`)
-- **Endpoint:** [http://10.99.0.199:3000](http://10.99.0.199:3000)
+- **Endpoint:** [http://10.99.0.87:3000](http://10.99.0.87:3000)
 
 ![Grafana Stack Web UI](../../images/test_screenshots/grafana_vm_podman_20260914_124354.png)
 
@@ -191,7 +191,7 @@ The following live screenshots were automatically captured during the test run:
 ![Plausible Analytics Web UI](../../images/test_screenshots/plausible_vm_podman_20260914_132244.png)
 
 ### Uptime Kuma (`uptime-kuma`)
-- **Endpoint:** [http://10.99.0.199:3001](http://10.99.0.199:3001)
+- **Endpoint:** [http://10.99.0.155:3001](http://10.99.0.155:3001)
 
 ![Uptime Kuma Web UI](../../images/test_screenshots/uptime-kuma_vm_podman_20260914_134158.png)
 

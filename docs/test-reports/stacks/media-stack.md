@@ -17,7 +17,7 @@ Unified sovereign media streaming pipeline bundling Jellyfin media server, Radar
 | Service / Component | Status | Container | HTTP / Web UI | Log Validation | Details |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Jellyfin** (`jellyfin`) | ✅ Ready | Running | OK | Clean (No errors) | [Inspect](#details-jellyfin) |
-| **Radarr** (`radarr`) | ✅ Ready | Running | OK | Clean (No errors) | [Inspect](#details-radarr) |
+| **Radarr** (`radarr`) | ⚠️ Degraded | Stopped | N/A | Clean (No errors) | [Inspect](#details-radarr) |
 | **Sonarr** (`sonarr`) | ✅ Ready | Running | OK | Clean (No errors) | [Inspect](#details-sonarr) |
 | **Prowlarr** (`prowlarr`) | ✅ Ready | Running | OK | Clean (No errors) | [Inspect](#details-prowlarr) |
 | **Jellyseerr** (`jellyseerr`) | ✅ Ready | Running | OK | Clean (No errors) | [Inspect](#details-jellyseerr) |
@@ -41,7 +41,7 @@ Expand each section below to inspect ports, auth protocol, and upstream project 
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:8096`
+- **Web UI Endpoint:** `http://10.99.0.69:8096`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/jellyfin`)
 
@@ -68,8 +68,8 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:7878`
-- **Onboarding / Auth Protocol:** `wizard`
+- **Web UI Endpoint:** `Configured dynamically`
+- **Onboarding / Auth Protocol:** `Wizard / Preconfigured`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/radarr`)
 
 #### Web UI Screenshot:
@@ -95,7 +95,7 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:8989`
+- **Web UI Endpoint:** `http://10.99.0.156:8989`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/sonarr`)
 
@@ -122,7 +122,7 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:9696`
+- **Web UI Endpoint:** `http://10.99.0.123:9696`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/prowlarr`)
 
@@ -148,7 +148,7 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:5055`
+- **Web UI Endpoint:** `http://10.99.0.85:5055`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/jellyseerr`)
 
@@ -175,7 +175,7 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:8084`
+- **Web UI Endpoint:** `http://10.99.0.22:8084`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/qbittorrent`)
 
@@ -224,32 +224,32 @@ restart_policy: unless-stopped
 The following live screenshots were automatically captured during the test run:
 
 ### Jellyfin (`jellyfin`)
-- **Endpoint:** [http://10.99.0.199:8096](http://10.99.0.199:8096)
+- **Endpoint:** [http://10.99.0.69:8096](http://10.99.0.69:8096)
 
 ![Jellyfin Web UI](../../images/test_screenshots/jellyfin_vm_podman_20260914_125128.png)
 
 ### Radarr (`radarr`)
-- **Endpoint:** [http://10.99.0.199:7878](http://10.99.0.199:7878)
+- **Endpoint:** [Dynamic](Dynamic)
 
 ![Radarr Web UI](../../images/test_screenshots/radarr_vm_podman_20260914_132554.png)
 
 ### Sonarr (`sonarr`)
-- **Endpoint:** [http://10.99.0.199:8989](http://10.99.0.199:8989)
+- **Endpoint:** [http://10.99.0.156:8989](http://10.99.0.156:8989)
 
 ![Sonarr Web UI](../../images/test_screenshots/sonarr_vm_podman_20260914_133335.png)
 
 ### Prowlarr (`prowlarr`)
-- **Endpoint:** [http://10.99.0.199:9696](http://10.99.0.199:9696)
+- **Endpoint:** [http://10.99.0.123:9696](http://10.99.0.123:9696)
 
 ![Prowlarr Web UI](../../images/test_screenshots/prowlarr_vm_podman_20260914_132457.png)
 
 ### Jellyseerr (`jellyseerr`)
-- **Endpoint:** [http://10.99.0.199:5055](http://10.99.0.199:5055)
+- **Endpoint:** [http://10.99.0.85:5055](http://10.99.0.85:5055)
 
 ![Jellyseerr Web UI](../../images/test_screenshots/jellyseerr_vm_podman_20260914_125211.png)
 
 ### qBittorrent (`qbittorrent`)
-- **Endpoint:** [http://10.99.0.199:8084](http://10.99.0.199:8084)
+- **Endpoint:** [http://10.99.0.22:8084](http://10.99.0.22:8084)
 
 ![qBittorrent Web UI](../../images/test_screenshots/qbittorrent_vm_podman_20260914_132522.png)
 

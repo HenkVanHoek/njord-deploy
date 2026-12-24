@@ -60,7 +60,7 @@ You only need **three simple things**:
 
 ### Step 3: Choose Your Software
 
-NjordDeploy offers over 100+ curated applications. You can either select individual apps across categories or pick a **1-Click Turnkey Bundle / All-in-One Stack**:
+NjordDeploy offers 140+ curated applications. You can either select individual apps across categories or pick a **1-Click Turnkey Bundle / All-in-One Stack**:
 
 #### 💼 MSP & Small Business Turnkey Bundles
 * **💼 The Modern Sovereign Workplace:** Enterprise [Nextcloud](https://nextcloud.com/) Hub + MariaDB + Redis cache + automated database dumper + high-performance push notifications + [Vaultwarden](https://github.com/dani-garcia/vaultwarden) team password manager.
@@ -129,5 +129,5 @@ NjordDeploy includes built-in **AI Failure Diagnostics**. If a port is occupied 
 ## 📚 Where to Go Next?
 
 * 📖 **[Full User & Network Setup Guide](USER_GUIDE.md)**: Deep dive into custom subnets, SSH keys, and Tailscale mesh networks.
-* 🛠️ **[Supported Services Catalog](SUPPORTED_SERVICES.md)**: Explore all 100+ available self-hosted applications.
+* 🛠️ **[Supported Services Catalog](SUPPORTED_SERVICES.md)**: Explore all 140+ available self-hosted applications.
 * 🏛️ **[System Architecture](ARCHITECTURE.md)**: Learn how NjordDeploy works under the hood.

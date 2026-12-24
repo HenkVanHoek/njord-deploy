@@ -91,7 +91,7 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:1880`
+- **Web UI Endpoint:** `http://10.99.0.136:1880`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/node-red`)
 
@@ -123,7 +123,7 @@ restart_policy: unless-stopped
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/scrypted`)
 
 #### Web UI Screenshot:
-![Scrypted Web UI](../../images/test_screenshots/scrypted_vm_podman_20260914_132901.png)
+![Scrypted Web UI](../../images/test_screenshots/scrypted_lxc_docker_20260918_165515.png)
 
 
 ```yaml
@@ -151,14 +151,14 @@ The following live screenshots were automatically captured during the test run:
 ![ESPHome Web UI](../../images/test_screenshots/esphome_vm_podman_20260914_123453.png)
 
 ### Node-RED (`node-red`)
-- **Endpoint:** [http://10.99.0.199:1880](http://10.99.0.199:1880)
+- **Endpoint:** [http://10.99.0.136:1880](http://10.99.0.136:1880)
 
 ![Node-RED Web UI](../../images/test_screenshots/node-red_vm_podman_20260914_131121.png)
 
 ### Scrypted (`scrypted`)
 - **Endpoint:** [https://10.99.0.199:10443](https://10.99.0.199:10443)
 
-![Scrypted Web UI](../../images/test_screenshots/scrypted_vm_podman_20260914_132901.png)
+![Scrypted Web UI](../../images/test_screenshots/scrypted_lxc_docker_20260918_165515.png)
 
 ---
 [⬅️ Back to Master Test Dashboard](../LATEST_RUN.md)

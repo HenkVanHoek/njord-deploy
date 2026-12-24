@@ -57,14 +57,15 @@ if [ -x "$VENV_BIN/pip-audit" ]; then
     }
 fi
 
-# 6. Snelle security/auth unit tests
+# 6. Snelle security/auth & docs-sync unit tests
 if [ -x "$VENV_BIN/pytest" ]; then
     "$VENV_BIN/pytest" \
         tests/test_security_utils.py \
         tests/test_auth_utils.py \
         tests/test_auth_routes.py \
-        tests/test_edit_secrets.py -q || {
-        echo "❌ Pre-push gate gefaald: security/auth tests falen. Push geblokkeerd."
+        tests/test_edit_secrets.py \
+        tests/test_docs_sync_guardrails.py -q || {
+        echo "❌ Pre-push gate gefaald: security/auth of docs-sync tests falen. Push geblokkeerd."
         exit 1
     }
 fi

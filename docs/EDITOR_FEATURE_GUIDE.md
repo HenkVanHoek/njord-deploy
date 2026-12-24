@@ -17,7 +17,7 @@ The Component Editor is a developer and maintainer workspace for creating, inspe
 ### 1. Main Workspace & Sidebar Navigation
 ![Workspace](images/editor_tour/editor_slide_1_workspace.png)
 * **Groups vs Packages View:** Toggle between browsing individual service categories (DNS, AI, Media, Smart Home) or bundled all-in-one software stacks.
-* **Instant Filtering & Search:** Rapid real-time search across 100+ modular components by name, description, tags, or ports.
+* **Instant Filtering & Search:** Rapid real-time search across 140+ modular components by name, description, tags, or ports.
 * **Expand / Collapse All:** Quick controls to inspect deep category trees with 1 click.
 * **Theme Switching:** Choose between *Futuristic Dark (Glassmorphic)*, *Standard Light*, and *High Contrast* accessibility modes.
 
@@ -46,7 +46,7 @@ The Component Editor is a developer and maintainer workspace for creating, inspe
 ---
 
 ### 4. AI Component Generator (HostYourAI / Loes)
-![AI Generator](images/editor_slide_4_ai_generator.png)
+![AI Generator](images/editor_tour/editor_slide_4_ai_generator.png)
 * **1-Click Git Ingestion:** Input any public repository URL (**GitHub, GitLab, Forgejo, Codeberg, Bitbucket, or self-hosted Git**).
 * **Name Disambiguation:** Custom component ID field (e.g. `immich-custom`) prevents collisions with existing library components.
 * **European Sovereign AI:** Powered by **HostYourAI / Loes (EU Sovereign Cloud)** for privacy-first, GDPR-compliant AI generation, as well as local Ollama, Google Gemini, and OpenAI.

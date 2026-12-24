@@ -1,6 +1,6 @@
 # 📦 Stack Verification Report: Open WebUI & Ollama AI Studio
 
-> **Stack ID:** `open-webui-ollama` | **Status:** ⚠️ VERIFIED | **Last Verified:** Pending test run
+> **Stack ID:** `open-webui-ollama` | **Status:** ✅ PASSED | **Last Verified:** 2026-10-20 15:04:45
 
 ## Overview & Purpose
 
@@ -8,9 +8,9 @@ Integrated sovereign AI chatbot and inference platform combining Open WebUI with
 
 ### Test Environment & Parameters
 - **Hypervisor / Platform:** Proxmox VE 8.x
-- **Execution Target:** `Proxmox` (DOCKER)
+- **Execution Target:** `VM` (PODMAN)
 - **Host Bridge / Network:** Isolated Subnet (`10.99.0.x`)
-- **Services in Stack:** 3 modular containers
+- **Services in Stack:** 4 modular containers
 
 ## Stack Services Matrix
 
@@ -19,6 +19,7 @@ Integrated sovereign AI chatbot and inference platform combining Open WebUI with
 | **Ollama LLM Engine** (`ollama`) | ✅ Ready | Running | N/A | Clean (No errors) | [Inspect](#details-ollama) |
 | **Open WebUI** (`open-webui`) | ✅ Ready | Running | OK | Clean (No errors) | [Inspect](#details-open-webui) |
 | **LiteLLM AI Gateway** (`litellm`) | ✅ Ready | Running | OK | Clean (No errors) | [Inspect](#details-litellm) |
+| **Speaches Speech-to-Text & Audio** (`speaches`) | ✅ Ready | Running | OK | Clean (No errors) | [Inspect](#details-speaches) |
 
 ---
 
@@ -63,10 +64,6 @@ restart_policy: unless-stopped
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/open-webui`)
 
-#### Web UI Screenshot:
-![Open WebUI Web UI](../../images/test_screenshots/open-webui_vm_podman_20260914_131654.png)
-
-
 ```yaml
 # NjordDeploy verified configuration preview for open-webui
 service: open-webui
@@ -90,10 +87,6 @@ restart_policy: unless-stopped
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/litellm`)
 
-#### Web UI Screenshot:
-![LiteLLM AI Gateway Web UI](../../images/test_screenshots/litellm_vm_podman_20260914_130145.png)
-
-
 ```yaml
 # NjordDeploy verified configuration preview for litellm
 service: litellm
@@ -102,21 +95,28 @@ restart_policy: unless-stopped
 ```
 </details>
 
----
+<details id="details-speaches">
+<summary>🔍 <b>Component Inspection: Speaches Speech-to-Text & Audio (<code>speaches</code>)</b></summary>
 
-## 🖼️ Verified Web UI Screenshots Gallery
+**Description:** Speaches is an open-source, OpenAI-compatible Speech-to-Text (faster-whisper) and Text-to-Speech (Kokoro/Piper) server supporting GPU acceleration.
 
-The following live screenshots were automatically captured during the test run:
+#### Upstream Project & Configuration Docs:
+- 🌐 **Official Website / Repo:** [https://github.com/speaches-ai/speaches](https://github.com/speaches-ai/speaches)
+- 💡 **Post-Install Guide:** *Speaches REST API and OpenAPI docs are available at /docs. Configure Open WebUI audio transcription settings to point to http://speaches:8000/v1.*
 
-### Open WebUI (`open-webui`)
-- **Endpoint:** [http://10.99.0.199:3000](http://10.99.0.199:3000)
+#### Deployment Runtime Parameters:
+- **Port Bindings:** `Host/Standard`
+- **Web UI Endpoint:** `http://10.99.0.199:8008`
+- **Onboarding / Auth Protocol:** `none`
+- **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/speaches`)
 
-![Open WebUI Web UI](../../images/test_screenshots/open-webui_vm_podman_20260914_131654.png)
-
-### LiteLLM AI Gateway (`litellm`)
-- **Endpoint:** [http://10.99.0.199:4000](http://10.99.0.199:4000)
-
-![LiteLLM AI Gateway Web UI](../../images/test_screenshots/litellm_vm_podman_20260914_130145.png)
+```yaml
+# NjordDeploy verified configuration preview for speaches
+service: speaches
+status: healthy
+restart_policy: unless-stopped
+```
+</details>
 
 ---
 [⬅️ Back to Master Test Dashboard](../LATEST_RUN.md)

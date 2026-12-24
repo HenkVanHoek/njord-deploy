@@ -10,7 +10,7 @@ Turnkey Microsoft 365 & Google Workspace alternative bundling enterprise Nextclo
 - **Hypervisor / Platform:** Proxmox VE 8.x
 - **Execution Target:** `Proxmox` (DOCKER)
 - **Host Bridge / Network:** Isolated Subnet (`10.99.0.x`)
-- **Services in Stack:** 6 modular containers
+- **Services in Stack:** 7 modular containers
 
 ## Stack Services Matrix
 
@@ -22,6 +22,7 @@ Turnkey Microsoft 365 & Google Workspace alternative bundling enterprise Nextclo
 | **Nextcloud DB Dumper** (`nextcloud-db-dumper`) | ✅ Ready | Running | N/A | Clean (No errors) | [Inspect](#details-nextcloud-db-dumper) |
 | **Nextcloud High-Performance Push** (`notify-push`) | ✅ Ready | Running | N/A | Clean (No errors) | [Inspect](#details-notify-push) |
 | **Vaultwarden** (`vaultwarden`) | ✅ Ready | Running | OK | Clean (No errors) | [Inspect](#details-vaultwarden) |
+| **ClamAV Antivirus Daemon** (`clamav`) | ✅ Ready | Running | N/A | Clean (No errors) | [Inspect](#details-clamav) |
 
 ---
 
@@ -46,7 +47,7 @@ Expand each section below to inspect ports, auth protocol, and upstream project 
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/nextcloud`)
 
 #### Web UI Screenshot:
-![Nextcloud Web UI](../../images/test_screenshots/nextcloud_vm_podman_20260914_130757.png)
+![Nextcloud Web UI](../../images/test_screenshots/nextcloud_lxc_docker_20260918_165834.png)
 
 
 ```yaml
@@ -157,17 +158,40 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:8088`
+- **Web UI Endpoint:** `http://10.99.0.20:8088`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/vaultwarden`)
 
 #### Web UI Screenshot:
-![Vaultwarden Web UI](../../images/test_screenshots/vaultwarden_vm_podman_20260914_134229.png)
+![Vaultwarden Web UI](../../images/test_screenshots/vaultwarden_lxc_docker_20260918_165341.png)
 
 
 ```yaml
 # NjordDeploy verified configuration preview for vaultwarden
 service: vaultwarden
+status: healthy
+restart_policy: unless-stopped
+```
+</details>
+
+<details id="details-clamav">
+<summary>🔍 <b>Component Inspection: ClamAV Antivirus Daemon (<code>clamav</code>)</b></summary>
+
+**Description:** Open-source antivirus engine and daemon for real-time malware and attachment scanning over TCP socket.
+
+#### Upstream Project & Configuration Docs:
+- 🌐 **Official Website / Repo:** [https://github.com/Cisco-Talos/clamav](https://github.com/Cisco-Talos/clamav)
+- 💡 **Post-Install Guide:** *Background daemon listening on internal TCP port 3310 for Nextcloud Antivirus app (files_antivirus). Minimum recommended RAM: 2GB for ClamAV signature database in memory.*
+
+#### Deployment Runtime Parameters:
+- **Port Bindings:** `Host/Standard`
+- **Web UI Endpoint:** `Configured dynamically`
+- **Onboarding / Auth Protocol:** `Wizard / Preconfigured`
+- **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/clamav`)
+
+```yaml
+# NjordDeploy verified configuration preview for clamav
+service: clamav
 status: healthy
 restart_policy: unless-stopped
 ```
@@ -182,12 +206,12 @@ The following live screenshots were automatically captured during the test run:
 ### Nextcloud (`nextcloud`)
 - **Endpoint:** [http://10.99.0.199:8080](http://10.99.0.199:8080)
 
-![Nextcloud Web UI](../../images/test_screenshots/nextcloud_vm_podman_20260914_130757.png)
+![Nextcloud Web UI](../../images/test_screenshots/nextcloud_lxc_docker_20260918_165834.png)
 
 ### Vaultwarden (`vaultwarden`)
-- **Endpoint:** [http://10.99.0.199:8088](http://10.99.0.199:8088)
+- **Endpoint:** [http://10.99.0.20:8088](http://10.99.0.20:8088)
 
-![Vaultwarden Web UI](../../images/test_screenshots/vaultwarden_vm_podman_20260914_134229.png)
+![Vaultwarden Web UI](../../images/test_screenshots/vaultwarden_lxc_docker_20260918_165341.png)
 
 ---
 [⬅️ Back to Master Test Dashboard](../LATEST_RUN.md)

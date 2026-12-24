@@ -10,11 +10,11 @@
   [![Python](https://img.shields.io/badge/Python-3.11+-3776AB.svg?logo=python&logoColor=white)](pyproject.toml)
   [![Docker & Podman](https://img.shields.io/badge/Container-Docker%20%7C%20Rootless%20Podman-2496ED.svg?logo=docker&logoColor=white)](docs/CONTAINER_ENGINE_AND_REPO_ARCHITECTURE.md)
   [![Website](https://img.shields.io/badge/Website-njorddeploy.com-10b981.svg)](https://njorddeploy.com)
-  [![Catalog](https://img.shields.io/badge/Catalog-126%20Services-purple.svg)](docs/SUPPORTED_SERVICES.md)
-  [![Stack Verification](https://img.shields.io/badge/Fleet%20Health-9%2F9%20Stacks%20Passed-10b981.svg)](docs/test-reports/LATEST_RUN.md)
+  [![Catalog](https://img.shields.io/badge/Catalog-140%20Services-purple.svg)](docs/SUPPORTED_SERVICES.md)
+  [![Stack Verification](https://img.shields.io/badge/Fleet%20Health-11%2F11%20Stacks%20Passed-10b981.svg)](docs/test-reports/LATEST_RUN.md)
 
   <p align="center">
-    Deploy 126+ verified, privacy-first applications to any Raspberry Pi, Proxmox VM, or Linux server in minutes.<br>
+    Deploy 140+ verified, privacy-first applications to any Raspberry Pi, Proxmox VM, or Linux server in minutes.<br>
     Zero cloud lock-in, transactional disaster recovery, and an AI-assisted component studio.
   </p>
 
@@ -22,7 +22,7 @@
     <a href="https://njorddeploy.com"><strong>Website</strong></a> •
     <a href="docs/GETTING_STARTED_FOR_BEGINNERS.md"><strong>Quick Start Guide</strong></a> •
     <a href="docs/test-reports/LATEST_RUN.md"><strong>Fleet Health Dashboard</strong></a> •
-    <a href="docs/SUPPORTED_SERVICES.md"><strong>126 App Catalog</strong></a> •
+    <a href="docs/SUPPORTED_SERVICES.md"><strong>140 App Catalog</strong></a> •
     <a href="docs/ARCHITECTURE.md"><strong>Architecture</strong></a> •
     <a href="docs/API_REFERENCE.md"><strong>REST API</strong></a> •
     <a href="https://github.com/HenkVanHoek/njord-deploy/releases"><strong>Releases</strong></a>
@@ -44,7 +44,7 @@
 
 ## 🌟 Key Highlights
 
-* **100+ Verified Sovereign Stacks**: Deploy pre-tested applications spanning AI/LLMs (Ollama, Open WebUI, LiteLLM), Cloud Storage (Immich, Nextcloud, Syncthing, MinIO), Home Automation (Home Assistant, ESPHome, Zigbee2MQTT), Security (Vaultwarden, AdGuard Home, Traefik, CrowdSec), and Media (Jellyfin, Plex, Audiobookshelf) (see [Supported Services Catalog](docs/SUPPORTED_SERVICES.md)).
+* **140+ Curated & Verified Sovereign Stacks**: Deploy pre-tested applications spanning AI/LLMs (Ollama, Open WebUI, LiteLLM), Cloud Storage (Immich, Nextcloud, Syncthing, MinIO), Home Automation (Home Assistant, ESPHome, Zigbee2MQTT), Security (Vaultwarden, AdGuard Home, Traefik, CrowdSec), and Media (Jellyfin, Plex, Audiobookshelf) (see [Supported Services Catalog](docs/SUPPORTED_SERVICES.md)).
 * **1-Click Turnkey Bundles & Stacks**: Instant, single-click deployment presets for MSPs (*Modern Workplace*, *Digital Archive & Compliance*, *Agile Operations*, *Observability*) and Homelabs (*AI Studio*, *Media Suite*, *Smart Home*, *DNS Shield*) with zero port collisions and automated companion dependency wiring.
 * **Zero Target Host Footprint**: Connects over agentless SSH. Does **not** require or install Python, compilers, or background agent daemons on the target machine.
 * **Dual-Engine Architecture (Docker & Rootless Podman)**: Universal container abstraction supporting standard Docker CE and unprivileged Rootless Podman with automatic low-port kernel mapping (`net.ipv4.ip_unprivileged_port_start=53`) and user session lingering.
@@ -59,7 +59,7 @@
 
 | Audience | Use Case | Key Benefits |
 | :--- | :--- | :--- |
-| 🏠 **Homelab & Privacy** | Private Home Servers & SBCs | 100+ one-click apps, automatic L2 subnet scanning, 1-click web dashboards, zero terminal friction. |
+| 🏠 **Homelab & Privacy** | Private Home Servers & SBCs | 140+ one-click apps, automatic L2 subnet scanning, 1-click web dashboards, zero terminal friction. |
 | ⚡ **Developers & DevOps** | Custom Stacks & CI/CD Pipelines | AI Component Studio (Git-to-Compose), Dual Docker/Podman engines, Headless REST API & CLI. |
 | 🏢 **MSPs & IT Consultants** | Turnkey Private Cloud on Proxmox | Standardized 15-min deployments, Dual-Layer Disaster Recovery (PBS + Volume state), 100% GDPR & NIS2 compliant. |
 
@@ -126,7 +126,7 @@ For full persistent SSH key setup, reverse proxy integration, and environment op
 ```
 .
 ├── ansible/                  # Agentless provisioning playbooks
-├── component_templates/      # 100+ modular Docker/Podman service templates
+├── component_templates/      # 140+ modular Docker/Podman service templates
 ├── config/                   # Single Source of Truth (components_metadata.json)
 ├── docs/                     # Architectural specs, API references, and user guides
 ├── linux/                    # Linux desktop launcher and install scripts

@@ -11,8 +11,8 @@ Idempotent end-to-end publisher for NjordDeploy verified components:
    - Regenerates all 258 component landing pages (EN & NL) + sitemap.xml
    - Regenerates all stack landing pages (EN & NL)
    - Commits and pushes changes
-5. Rsyncs static files to Live Hetzner Master Edge VPS (78.47.162.133)
-   and standby (192.168.178.118).
+5. Rsyncs static files to Live Hetzner Master Edge VPS, Netcup Fallback Edge VPS,
+   and local standby mirror.
 6. Syncs metadata to Sysops Cockpit (192.168.178.70).
 7. Dispatches Signal notification confirmation.
 """
@@ -38,6 +38,10 @@ SIGNAL_RECIPIENT = os.environ.get("SIGNAL_RECIPIENT", "+31651107603")
 VPS_HOST = "78.47.162.133"
 VPS_USER = "hvhoek"
 VPS_PATH = "/var/www/njorddeploy-site/"
+
+NETCUP_HOST = "37.120.176.26"
+NETCUP_USER = "hvhoek"
+NETCUP_PATH = "/home/hvhoek/sites/njorddeploy-site/"
 
 STANDBY_HOST = "192.168.178.118"
 STANDBY_USER = "hvhoek"
@@ -119,13 +123,13 @@ def send_signal_alert(message: str) -> bool:
 
 def get_python_env() -> Dict[str, str]:
     env = os.environ.copy()
-    site_dirs = list((PROJECT_ROOT / ".venv" / "lib").glob("python*/site-packages"))
-    venv_site = str(site_dirs[0]) if site_dirs else ""
-    src_dir = str(PROJECT_ROOT / "src")
-    scripts_dir = str(PROJECT_ROOT / "scripts")
-    parts = [p for p in [venv_site, src_dir, scripts_dir, str(PROJECT_ROOT)] if p]
-    current_pp = env.get("PYTHONPATH", "")
-    env["PYTHONPATH"] = ":".join(parts + ([current_pp] if current_pp else []))
+    venv_bin = PROJECT_ROOT / ".venv" / "bin"
+    if venv_bin.exists():
+        current_path = env.get("PATH", "")
+        env["PATH"] = f"{venv_bin}:{current_path}" if current_path else str(venv_bin)
+    # Do not leak njord-deploy's src/ onto PYTHONPATH for external repo hooks
+    # (e.g. njord-deploy-site pre-push pytest importing its own src.site_app).
+    env.pop("PYTHONPATH", None)
     return env
 
 
@@ -158,8 +162,28 @@ def sync_site_and_components(commit_msg: Optional[str] = None) -> bool:
         return False
 
 
+def _rsync_static_target(site_static: Path, user: str, host: str, path: str) -> bool:
+    """Rsyncs static website directory to a single remote edge target."""
+    rsync_cmd = [
+        "rsync",
+        "-avz",
+        "--exclude=.git*",
+        "--exclude=.idea",
+        "--exclude=.venv",
+        "--exclude=__pycache__",
+        f"{site_static}/",
+        f"{user}@{host}:{path}",
+    ]
+    try:
+        proc = subprocess.run(rsync_cmd, check=False, timeout=120)
+        return proc.returncode == 0
+    except Exception as exc:
+        logger.error("Rsync naar %s mislukt: %s", host, exc)
+        return False
+
+
 def deploy_static_site_to_vps() -> bool:
-    """Rsyncs static site files from njord-deploy-site to live VPS and standby."""
+    """Rsyncs static site files to Hetzner Master, Netcup Fallback, and standby."""
     site_static = (
         PROJECT_ROOT.parent / "njord-deploy-site" / "src" / "site_app" / "static"
     )
@@ -171,26 +195,19 @@ def deploy_static_site_to_vps() -> bool:
         "Publiceren van statische site naar Hetzner Master Edge VPS (%s)...",
         VPS_HOST,
     )
-    rsync_cmd = [
-        "rsync",
-        "-avz",
-        "--exclude=.git*",
-        "--exclude=.idea",
-        "--exclude=.venv",
-        "--exclude=__pycache__",
-        f"{site_static}/",
-        f"{VPS_USER}@{VPS_HOST}:{VPS_PATH}",
-    ]
-    try:
-        proc = subprocess.run(rsync_cmd, check=False, timeout=120)
-        vps_ok = proc.returncode == 0
-        if vps_ok:
-            logger.info("✅ Succesvol gepubliceerd naar Live VPS edge.")
-    except Exception as exc:
-        logger.error("Rsync naar VPS mislukt: %s", exc)
-        vps_ok = False
+    hetzner_ok = _rsync_static_target(site_static, VPS_USER, VPS_HOST, VPS_PATH)
+    if hetzner_ok:
+        logger.info("✅ Succesvol gepubliceerd naar Hetzner Master Edge VPS.")
 
-    # Standby sync if reachable
+    logger.info(
+        "Synchroniseren van statische site naar Netcup Fallback Edge VPS (%s)...",
+        NETCUP_HOST,
+    )
+    netcup_ok = _rsync_static_target(site_static, NETCUP_USER, NETCUP_HOST, NETCUP_PATH)
+    if netcup_ok:
+        logger.info("✅ Succesvol gesynchroniseerd naar Netcup Fallback Edge VPS.")
+
+    # Standby sync if reachable on local LAN
     try:
         ping_res = subprocess.run(
             ["ping", "-c", "1", "-W", "1", STANDBY_HOST],
@@ -203,27 +220,12 @@ def deploy_static_site_to_vps() -> bool:
                 "Synchroniseren van standby mirror op lokale server (%s)...",
                 STANDBY_HOST,
             )
-            standby_cmd = [
-                "rsync",
-                "-avz",
-                "--exclude=.git*",
-                "--exclude=.idea",
-                "--exclude=.venv",
-                "--exclude=__pycache__",
-                f"{site_static}/",
-                f"{STANDBY_USER}@{STANDBY_HOST}:{STANDBY_PATH}",
-            ]
-            subprocess.run(
-                standby_cmd,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                check=False,
-            )
+            _rsync_static_target(site_static, STANDBY_USER, STANDBY_HOST, STANDBY_PATH)
             logger.info("✅ Standby mirror gesynchroniseerd.")
     except Exception as exc:
         logger.debug("Standby sync overgeslagen: %s", exc)
 
-    return vps_ok
+    return hetzner_ok and netcup_ok
 
 
 def sync_to_sysops_cockpit() -> None:
@@ -279,9 +281,9 @@ def main() -> int:
             "🌐 **[NjordDeploy Website] Publicatie Succesvol Voltooid**\n\n"
             "• **Status:** Live & Operationeel\n"
             "• **Website:** https://njorddeploy.com\n"
-            f"• **Edges:** Hetzner Master Edge VPS (`{VPS_HOST}`) & "
-            "Standby Mirror (`.118`)\n"
-            "• **Componenten & Stacks:** Alle 258 SEO-pagina's (NL & EN) actueel.\n"
+            f"• **Edges:** Hetzner Master Edge (`{VPS_HOST}`), "
+            f"Netcup Fallback Edge (`{NETCUP_HOST}`) & lokale standby\n"
+            "• **Componenten & Stacks:** Alle EN & NL SEO-pagina's actueel.\n"
             "• **Cockpit Wachtkamer:** Gesynchroniseerd."
         )
         send_signal_alert(msg)

@@ -37,7 +37,7 @@ Expand each section below to inspect ports, auth protocol, and upstream project 
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:8000`
+- **Web UI Endpoint:** `http://10.99.0.196:8000`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/paperless-ngx`)
 
@@ -64,7 +64,7 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:8080`
+- **Web UI Endpoint:** `http://10.99.0.154:8080`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/stirling-pdf`)
 
@@ -90,7 +90,7 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:5006`
+- **Web UI Endpoint:** `http://10.99.0.200:5006`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/actual-budget`)
 
@@ -116,7 +116,7 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.199:8098`
+- **Web UI Endpoint:** `http://10.99.0.85:8098`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/nocodb`)
 
@@ -139,22 +139,22 @@ restart_policy: unless-stopped
 The following live screenshots were automatically captured during the test run:
 
 ### Paperless-ngx (`paperless-ngx`)
-- **Endpoint:** [http://10.99.0.199:8000](http://10.99.0.199:8000)
+- **Endpoint:** [http://10.99.0.196:8000](http://10.99.0.196:8000)
 
 ![Paperless-ngx Web UI](../../images/test_screenshots/paperless-ngx_vm_podman_20260914_131930.png)
 
 ### Stirling PDF (`stirling-pdf`)
-- **Endpoint:** [http://10.99.0.199:8080](http://10.99.0.199:8080)
+- **Endpoint:** [http://10.99.0.154:8080](http://10.99.0.154:8080)
 
 ![Stirling PDF Web UI](../../images/test_screenshots/stirling-pdf_vm_podman_20260914_133525.png)
 
 ### Actual Budget (`actual-budget`)
-- **Endpoint:** [http://10.99.0.199:5006](http://10.99.0.199:5006)
+- **Endpoint:** [http://10.99.0.200:5006](http://10.99.0.200:5006)
 
 ![Actual Budget Web UI](../../images/test_screenshots/actual-budget_vm_podman_20260914_122010.png)
 
 ### NocoDB (`nocodb`)
-- **Endpoint:** [http://10.99.0.199:8098](http://10.99.0.199:8098)
+- **Endpoint:** [http://10.99.0.85:8098](http://10.99.0.85:8098)
 
 ![NocoDB Web UI](../../images/test_screenshots/nocodb_vm_podman_20260914_131045.png)
 

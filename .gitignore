@@ -107,3 +107,5 @@ scripts/setup_kali_vm.py
 #-----------------------------------------
 private_components/
 private_components/*
+
+test-results/

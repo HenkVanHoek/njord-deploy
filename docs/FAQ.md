@@ -22,7 +22,7 @@ NjordDeploy is a lightweight, metadata-driven deployment orchestrator for self-h
 
 ### 1.4 Which specific self-hosted services are currently supported by NjordDeploy?
 **Answer:**
-NjordDeploy provides a curated catalog of over 100+ modular services across multiple domains:
+NjordDeploy provides a curated catalog of 140+ modular services across multiple domains:
 * **AI & Voice Studios:** Open WebUI with Ollama, Voicebox (AI voice cloning & TTS/STT), n8n (AI agents & automation).
 * **DNS & Privacy:** AdGuard Home, Pi-hole, Unbound DNS.
 * **Smart Home & IoT:** Home Assistant, Zigbee2MQTT, Frigate (AI Object Detection NVR), Scrypted, UniFi Controller, OctoPrint, LoRa Letterbox Notifier.
@@ -47,7 +47,7 @@ NjordDeploy uses a transparent, sovereignty-first pricing model structured in th
 
 1. **Community Edition (€0 / Forever Free)**:
    * 100% free and sovereign for personal homelabs, independent servers, and sovereign self-hosters.
-   * Unlimited container deployments and full access to the 100+ curated service catalog.
+   * Unlimited container deployments and full access to the 140+ curated service catalog.
    * 100% local AI integration (Ollama / Rootless Podman / Docker Engine), autonomous self-healing diagnostics, and local volume disaster recovery backups.
    * Licensed under the **[Business Source License 1.1 (BSL-1.1)](https://github.com/HenkVanHoek/njord-deploy/blob/main/LICENSE)**, automatically transitioning to the standard **Apache 2.0 License** two years after release.
 

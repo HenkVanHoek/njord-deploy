@@ -208,13 +208,20 @@ def run_git_command(
 ) -> subprocess.CompletedProcess:
     """Executes a git command in the target directory."""
     logger.info("Running git in %s: %s", cwd, " ".join(args))
-    return subprocess.run(  # nosec B603
-        ["git"] + args,
-        cwd=cwd,
-        capture_output=True,
-        text=True,
-        check=check,
-    )
+    try:
+        return subprocess.run(  # nosec B603
+            ["git"] + args,
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            check=check,
+        )
+    except subprocess.CalledProcessError as err:
+        if err.stdout:
+            logger.error("git stdout:\n%s", err.stdout.strip())
+        if err.stderr:
+            logger.error("git stderr:\n%s", err.stderr.strip())
+        raise
 
 
 def commit_and_push(
@@ -227,30 +234,42 @@ def commit_and_push(
         stage_items.append("stacks")
     if (target_repo / "CATALOG.md").exists():
         stage_items.append("CATALOG.md")
+    if (target_repo / "docs" / "test-reports").exists():
+        stage_items.append("docs/test-reports")
 
     run_git_command(
         ["add"] + stage_items,
         cwd=target_repo,
     )
 
-    # Check status
-    status_res = run_git_command(["status", "--porcelain"], cwd=target_repo)
-    if not status_res.stdout.strip():
-        logger.info("No changes to commit in target repository.")
-        return
-
-    msg = (
-        commit_msg
-        or "chore(components): sync verified templates and metadata from njord-deploy"
+    # Check if there are staged changes (avoid false positives from untracked files)
+    diff_res = run_git_command(
+        ["diff", "--cached", "--quiet"], cwd=target_repo, check=False
     )
-    run_git_command(["commit", "-m", msg], cwd=target_repo)
-    logger.info("Committed changes with message: %s", msg)
+    if diff_res.returncode != 0:
+        msg = (
+            commit_msg
+            or "chore(components): sync verified templates and metadata "
+            "from njord-deploy"
+        )
+        run_git_command(["commit", "-m", msg], cwd=target_repo)
+        logger.info("Committed changes with message: %s", msg)
+    else:
+        logger.info("No changes to commit in target repository.")
 
     if push:
         branch_res = run_git_command(
             ["rev-parse", "--abbrev-ref", "HEAD"], cwd=target_repo
         )
         active_branch = branch_res.stdout.strip() or "main"
+        ahead_res = run_git_command(
+            ["rev-list", "--count", f"origin/{active_branch}..HEAD"],
+            cwd=target_repo,
+            check=False,
+        )
+        if ahead_res.returncode == 0 and ahead_res.stdout.strip() == "0":
+            logger.info("Target repository is already up-to-date with origin.")
+            return
         logger.info("Pushing to origin/%s...", active_branch)
         run_git_command(["push", "origin", active_branch], cwd=target_repo)
         logger.info("Successfully pushed to origin/%s.", active_branch)
@@ -297,8 +316,28 @@ def sync_site_repo(
             action = "Would update" if check_only else "Updated"
             logger.info("%s site SUPPORTED_SERVICES.md", action)
 
+    # Sync docs/test-reports/ if present
+    source_reports = source_root / "docs" / "test-reports"
+    target_reports = site_repo / "src" / "site_app" / "static" / "docs" / "test-reports"
+    if source_reports.exists():
+        r_up, r_del, r_unch = sync_templates(
+            source_reports, target_reports, check_only=check_only
+        )
+        if r_up or r_del:
+            action = "Would sync" if check_only else "Synced"
+            logger.info(
+                "%s site docs/test-reports (%d updated, %d deleted, %d unchanged).",
+                action,
+                r_up,
+                r_del,
+                r_unch,
+            )
+
     if check_only:
         return
+
+    # Prevent njord-deploy PYTHONPATH from shadowing external site repo modules
+    os.environ.pop("PYTHONPATH", None)
 
     # Auto-regenerate static landing pages and sitemap
     logger.info("Regenerating site SEO component pages, stack pages and sitemaps...")
@@ -339,23 +378,32 @@ def sync_site_repo(
             rel_files.append(str(sitemap_file.relative_to(site_repo)))
 
         run_git_command(["add"] + rel_files, cwd=site_repo)
-        status_res = run_git_command(["status", "--porcelain"], cwd=site_repo)
-        if not status_res.stdout.strip():
-            logger.info("No changes to commit in site repository.")
-            return
-
-        msg = (
-            custom_msg
-            or "chore(site): sync verified metadata and docs from njord-deploy"
+        diff_res = run_git_command(
+            ["diff", "--cached", "--quiet"], cwd=site_repo, check=False
         )
-        run_git_command(["commit", "-m", msg], cwd=site_repo)
-        logger.info("Committed changes in site repository: %s", msg)
+        if diff_res.returncode != 0:
+            msg = (
+                custom_msg
+                or "chore(site): sync verified metadata and docs from njord-deploy"
+            )
+            run_git_command(["commit", "-m", msg], cwd=site_repo)
+            logger.info("Committed changes in site repository: %s", msg)
+        else:
+            logger.info("No changes to commit in site repository.")
 
         if push:
             branch_res = run_git_command(
                 ["rev-parse", "--abbrev-ref", "HEAD"], cwd=site_repo
             )
             branch = branch_res.stdout.strip() or "master"
+            ahead_res = run_git_command(
+                ["rev-list", "--count", f"origin/{branch}..HEAD"],
+                cwd=site_repo,
+                check=False,
+            )
+            if ahead_res.returncode == 0 and ahead_res.stdout.strip() == "0":
+                logger.info("Site repository is already up-to-date with origin.")
+                return
             logger.info("Pushing to site remote origin/%s...", branch)
             run_git_command(["push", "origin", branch], cwd=site_repo)
             logger.info("Successfully pushed site repository.")
@@ -480,6 +528,20 @@ def main() -> int:
         if cat_updated:
             action = "Would update" if args.check else "Updated"
             logger.info("%s CATALOG.md in components repository.", action)
+
+    # Sync docs/test-reports/ so stack READMEs and Fleet Health links stay valid
+    source_reports_dir = source_root / "docs" / "test-reports"
+    target_reports_dir = target_repo / "docs" / "test-reports"
+    if source_reports_dir.exists():
+        r_up, r_del, r_unch = sync_templates(
+            source_reports_dir, target_reports_dir, check_only=args.check
+        )
+        logger.info(
+            "Test reports summary: %d updated/added, %d deleted, %d unchanged.",
+            r_up,
+            r_del,
+            r_unch,
+        )
 
     # Commit and push components repo if requested
     if not args.check and (args.commit or args.push):
