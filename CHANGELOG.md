@@ -6,6 +6,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-25
+
 ### Added
 - **Service Catalog (`dockhand`, `arcane`) & Curation Terminology**:
   - Added **Dockhand** (`dockhand`) and **Arcane** (`arcane` with Docker + rootful Podman socket support) Docker management UIs to `config/components_metadata.json` and `component_templates/`, verified live on Proxmox LXC Docker.
