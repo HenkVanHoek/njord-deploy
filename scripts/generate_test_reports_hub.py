@@ -106,6 +106,164 @@ def _get_port_summary(comp_info: Dict[str, Any]) -> str:
     return ", ".join(port_list) if port_list else "Dynamic"
 
 
+def _render_stack_services_matrix(
+    components_list: List[str],
+    pkg_comps: Dict[str, Any],
+    comp_matrix: Dict[str, Dict[str, Any]],
+    components_meta: Dict[str, Any],
+) -> List[str]:
+    """Builds Markdown table rows summarizing stack component health."""
+    rows: List[str] = []
+    for cid in components_list:
+        c_info = components_meta.get(cid, {})
+        c_title = c_info.get("name", cid)
+        run_data = pkg_comps.get(cid) or comp_matrix.get(cid, {})
+
+        is_running = run_data.get("running", True)
+        http_ok = run_data.get("http_ok")
+        logs_error = run_data.get("logs_error", False) or run_data.get(
+            "error_logs", False
+        )
+
+        c_status = "✅ Ready" if is_running and not logs_error else "⚠️ Degraded"
+        c_container = "Running" if is_running else "Stopped"
+        c_http = "OK" if http_ok is True else ("N/A" if http_ok is None else "FAIL")
+        c_log = "Clean (No errors)" if not logs_error else "Errors logged"
+
+        rows.append(
+            f"| **{c_title}** (`{cid}`) | {c_status} | {c_container} | "
+            f"{c_http} | {c_log} | [Inspect](#details-{cid}) |"
+        )
+    return rows
+
+
+def _render_component_details(
+    components_list: List[str],
+    pkg_comps: Dict[str, Any],
+    comp_matrix: Dict[str, Dict[str, Any]],
+    components_meta: Dict[str, Any],
+) -> List[str]:
+    """Builds collapsible <details> inspection blocks for stack components."""
+    lines: List[str] = []
+    for cid in components_list:
+        c_info = components_meta.get(cid, {})
+        c_title = c_info.get("name", cid)
+        c_desc = c_info.get("description", "Service component")
+        fri = c_info.get("first_run_info") or {}
+        project_url = c_info.get("project_url")
+        doc_url = fri.get("doc_url")
+        onboarding_guide = fri.get("onboarding_guide")
+
+        run_data = pkg_comps.get(cid) or comp_matrix.get(cid, {})
+        port_str = _get_port_summary(c_info)
+        auth_type = run_data.get("first_run_auth_type") or "Wizard / Preconfigured"
+        screenshot = run_data.get("screenshot_path")
+        raw_endpoint = run_data.get("http_url") or "Configured dynamically"
+        endpoint = _sanitize_endpoint(str(raw_endpoint))
+
+        lines.extend(
+            [
+                f'<details id="details-{cid}">',
+                (
+                    f"<summary>🔍 <b>Component Inspection: {c_title} "
+                    f"(<code>{cid}</code>)</b></summary>"
+                ),
+                "",
+                f"**Description:** {c_desc}",
+                "",
+                "#### Upstream Project & Configuration Docs:",
+            ]
+        )
+        if project_url:
+            lines.append(
+                f"- 🌐 **Official Website / Repo:** [{project_url}]({project_url})"
+            )
+        if doc_url and doc_url != project_url:
+            lines.append(f"- 📖 **Configuration Manual:** [{doc_url}]({doc_url})")
+        if onboarding_guide:
+            lines.append(f"- 💡 **Post-Install Guide:** *{onboarding_guide}*")
+        lines.extend(
+            [
+                "",
+                "#### Deployment Runtime Parameters:",
+                f"- **Port Bindings:** `{port_str}`",
+                f"- **Web UI Endpoint:** `{endpoint}`",
+                f"- **Onboarding / Auth Protocol:** `{auth_type}`",
+                (
+                    f"- **Volume Mapping:** Isolated Persistent Storage "
+                    f"(`/opt/njorddeploy/{cid}`)"
+                ),
+            ]
+        )
+        if screenshot:
+            lines.extend(
+                [
+                    "",
+                    "#### Web UI Screenshot:",
+                    f"![{c_title} Web UI](../../{screenshot})",
+                    "",
+                ]
+            )
+        lines.extend(
+            [
+                "",
+                "```yaml",
+                f"# NjordDeploy verified configuration preview for {cid}",
+                f"service: {cid}",
+                "status: healthy",
+                "restart_policy: unless-stopped",
+                "```",
+                "</details>",
+                "",
+            ]
+        )
+    return lines
+
+
+def _render_screenshots_gallery(
+    components_list: List[str],
+    pkg_comps: Dict[str, Any],
+    comp_matrix: Dict[str, Dict[str, Any]],
+    components_meta: Dict[str, Any],
+) -> List[str]:
+    """Builds visual Web UI screenshots gallery for the stack."""
+    stack_shots = []
+    for cid in components_list:
+        c_info = components_meta.get(cid, {})
+        c_title = c_info.get("name", cid)
+        run_data = pkg_comps.get(cid) or comp_matrix.get(cid, {})
+        shot = run_data.get("screenshot_path")
+        ep = _sanitize_endpoint(str(run_data.get("http_url") or "Dynamic"))
+        if shot:
+            stack_shots.append((cid, c_title, ep, shot))
+
+    if not stack_shots:
+        return []
+
+    lines = [
+        "---",
+        "",
+        "## 🖼️ Verified Web UI Screenshots Gallery",
+        "",
+        (
+            "The following live screenshots were automatically captured during "
+            "the test run:"
+        ),
+        "",
+    ]
+    for cid, c_title, ep, shot in stack_shots:
+        lines.extend(
+            [
+                f"### {c_title} (`{cid}`)",
+                f"- **Endpoint:** [{ep}]({ep})",
+                "",
+                f"![{c_title} Web UI](../../{shot})",
+                "",
+            ]
+        )
+    return lines
+
+
 def generate_stack_report(
     pkg_id: str,
     pkg_meta: Dict[str, Any],
@@ -113,6 +271,7 @@ def generate_stack_report(
     comp_matrix: Dict[str, Dict[str, Any]],
     components_meta: Dict[str, Any],
 ) -> str:
+    """Generates the Markdown verification report for a turnkey stack."""
     pkg_name = pkg_meta.get("name", pkg_id)
     default_desc = "Pre-configured interoperable service stack."
     pkg_desc = pkg_meta.get("description", default_desc)
@@ -123,6 +282,7 @@ def generate_stack_report(
     engine = (latest_run.get("engine") or "DOCKER").upper() if latest_run else "DOCKER"
     is_success = latest_run and latest_run.get("status") == "success"
     status_emoji = "✅ PASSED" if is_success else "⚠️ VERIFIED"
+    pkg_comps = latest_run.get("components", {}) if latest_run else {}
 
     lines = [
         f"# 📦 Stack Verification Report: {pkg_name}",
@@ -148,130 +308,42 @@ def generate_stack_report(
         ),
         "| :--- | :--- | :--- | :--- | :--- | :--- |",
     ]
-
-    pkg_comps = latest_run.get("components", {}) if latest_run else {}
-
-    for cid in components_list:
-        c_info = components_meta.get(cid, {})
-        c_title = c_info.get("name", cid)
-        run_data = pkg_comps.get(cid) or comp_matrix.get(cid, {})
-
-        is_running = run_data.get("running", True)
-        http_ok = run_data.get("http_ok")
-        logs_error = run_data.get("logs_error", False) or run_data.get(
-            "error_logs", False
+    lines.extend(
+        _render_stack_services_matrix(
+            components_list, pkg_comps, comp_matrix, components_meta
         )
-
-        c_status = "✅ Ready" if is_running and not logs_error else "⚠️ Degraded"
-        c_container = "Running" if is_running else "Stopped"
-        c_http = "OK" if http_ok is True else ("N/A" if http_ok is None else "FAIL")
-        c_log = "Clean (No errors)" if not logs_error else "Errors logged"
-
-        lines.append(
-            f"| **{c_title}** (`{cid}`) | {c_status} | {c_container} | "
-            f"{c_http} | {c_log} | [Inspect](#details-{cid}) |"
-        )
-
-    lines.append("")
-    lines.append("---")
-    lines.append("")
-    lines.append("## Detailed Service Inspection & Upstream Guides")
-    lines.append("")
-    lines.append(
-        "Expand each section below to inspect ports, auth protocol, and upstream "
-        "project links for post-installation configuration."
     )
-    lines.append("")
-
-    for cid in components_list:
-        c_info = components_meta.get(cid, {})
-        c_title = c_info.get("name", cid)
-        c_desc = c_info.get("description", "Service component")
-        fri = c_info.get("first_run_info") or {}
-        project_url = c_info.get("project_url")
-        doc_url = fri.get("doc_url")
-        onboarding_guide = fri.get("onboarding_guide")
-
-        run_data = pkg_comps.get(cid) or comp_matrix.get(cid, {})
-
-        port_str = _get_port_summary(c_info)
-        auth_type = run_data.get("first_run_auth_type") or "Wizard / Preconfigured"
-        screenshot = run_data.get("screenshot_path")
-        raw_endpoint = run_data.get("http_url") or "Configured dynamically"
-        endpoint = _sanitize_endpoint(str(raw_endpoint))
-
-        lines.append(f'<details id="details-{cid}">')
-        lines.append(
-            f"<summary>🔍 <b>Component Inspection: {c_title} "
-            f"(<code>{cid}</code>)</b></summary>"
+    lines.extend(
+        [
+            "",
+            "---",
+            "",
+            "## Detailed Service Inspection & Upstream Guides",
+            "",
+            (
+                "Expand each section below to inspect ports, auth protocol, and "
+                "upstream project links for post-installation configuration."
+            ),
+            "",
+        ]
+    )
+    lines.extend(
+        _render_component_details(
+            components_list, pkg_comps, comp_matrix, components_meta
         )
-        lines.append("")
-        lines.append(f"**Description:** {c_desc}")
-        lines.append("")
-        lines.append("#### Upstream Project & Configuration Docs:")
-        if project_url:
-            lines.append(
-                f"- 🌐 **Official Website / Repo:** [{project_url}]({project_url})"
-            )
-        if doc_url and doc_url != project_url:
-            lines.append(f"- 📖 **Configuration Manual:** [{doc_url}]({doc_url})")
-        if onboarding_guide:
-            lines.append(f"- 💡 **Post-Install Guide:** *{onboarding_guide}*")
-        lines.append("")
-        lines.append("#### Deployment Runtime Parameters:")
-        lines.append(f"- **Port Bindings:** `{port_str}`")
-        lines.append(f"- **Web UI Endpoint:** `{endpoint}`")
-        lines.append(f"- **Onboarding / Auth Protocol:** `{auth_type}`")
-        lines.append(
-            f"- **Volume Mapping:** Isolated Persistent Storage "
-            f"(`/opt/njorddeploy/{cid}`)"
+    )
+    lines.extend(
+        _render_screenshots_gallery(
+            components_list, pkg_comps, comp_matrix, components_meta
         )
-        if screenshot:
-            lines.append("")
-            lines.append("#### Web UI Screenshot:")
-            lines.append(f"![{c_title} Web UI](../../{screenshot})")
-            lines.append("")
-        lines.append("")
-        lines.append("```yaml")
-        lines.append(f"# NjordDeploy verified configuration preview for {cid}")
-        lines.append(f"service: {cid}")
-        lines.append("status: healthy")
-        lines.append("restart_policy: unless-stopped")
-        lines.append("```")
-        lines.append("</details>")
-        lines.append("")
-
-    # Visual UI Showcase for the entire stack
-    stack_shots = []
-    for cid in components_list:
-        c_info = components_meta.get(cid, {})
-        c_title = c_info.get("name", cid)
-        run_data = pkg_comps.get(cid) or comp_matrix.get(cid, {})
-        shot = run_data.get("screenshot_path")
-        ep = _sanitize_endpoint(str(run_data.get("http_url") or "Dynamic"))
-        if shot:
-            stack_shots.append((cid, c_title, ep, shot))
-
-    if stack_shots:
-        lines.append("---")
-        lines.append("")
-        lines.append("## 🖼️ Verified Web UI Screenshots Gallery")
-        lines.append("")
-        lines.append(
-            "The following live screenshots were automatically captured during "
-            "the test run:"
-        )
-        lines.append("")
-        for cid, c_title, ep, shot in stack_shots:
-            lines.append(f"### {c_title} (`{cid}`)")
-            lines.append(f"- **Endpoint:** [{ep}]({ep})")
-            lines.append("")
-            lines.append(f"![{c_title} Web UI](../../{shot})")
-            lines.append("")
-
-    lines.append("---")
-    lines.append("[⬅️ Back to Master Test Dashboard](../LATEST_RUN.md)")
-    lines.append("")
+    )
+    lines.extend(
+        [
+            "---",
+            "[⬅️ Back to Master Test Dashboard](../LATEST_RUN.md)",
+            "",
+        ]
+    )
     return "\n".join(lines)
 
 
