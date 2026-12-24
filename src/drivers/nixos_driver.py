@@ -4,7 +4,7 @@
 import logging
 import re
 import shlex
-from pathlib import Path
+from pathlib import PurePosixPath
 from typing import Any, Callable, Dict, List, Optional
 
 from drivers.nixos_renderer import (
@@ -63,7 +63,7 @@ class NixOSTargetDriver(TargetDriver):
     @staticmethod
     def _validate_managed_nix_path(target_path: str) -> str:
         """Enforces strict isolation from /etc/nixos/configuration.nix."""
-        resolved = str(Path(target_path))
+        resolved = str(PurePosixPath(target_path))
         if resolved == FORBIDDEN_NIX_FILE or not resolved.endswith(".nix"):
             raise ValueError(
                 f"Refusing unsafe Nix target path '{target_path}': "
@@ -89,7 +89,7 @@ class NixOSTargetDriver(TargetDriver):
     ) -> bool:
         """Uploads a single secret via SFTP and enforces 0600 root:root."""
         self._validate_secret_path(secret.remote_path)
-        parent_dir = shlex.quote(str(Path(secret.remote_path).parent))
+        parent_dir = shlex.quote(str(PurePosixPath(secret.remote_path).parent))
         if secret.group != "root":
             ssh.execute_command(f"mkdir -p {parent_dir}", log_callback)
         ok, msg = ssh.upload_content(secret.content.encode("utf-8"), secret.remote_path)
@@ -160,7 +160,7 @@ class NixOSTargetDriver(TargetDriver):
         log_callback: Callable[[str], None],
     ) -> bool:
         """Creates required target directories without touching configuration.nix."""
-        nix_parent = shlex.quote(str(Path(self.managed_nix_path).parent))
+        nix_parent = shlex.quote(str(PurePosixPath(self.managed_nix_path).parent))
         secrets_dir = shlex.quote(NJORDNIX_CREDENTIAL_DIR)
         svc_secrets_dir = shlex.quote(NJORDNIX_SERVICE_CREDENTIAL_DIR)
         cmd = (

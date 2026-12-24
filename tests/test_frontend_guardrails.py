@@ -132,7 +132,7 @@ def test_no_dot_onclick_assignments_in_js():
     }
     violations: list[str] = []
     for path in _iter_js_files():
-        rel = str(path.relative_to(PROJECT_ROOT))
+        rel = path.relative_to(PROJECT_ROOT).as_posix()
         text = path.read_text(encoding="utf-8")
         count = sum(1 for line in text.splitlines() if DOT_ONCLICK_RE.search(line))
         allowed = legacy_ratchet.get(rel, 0)
