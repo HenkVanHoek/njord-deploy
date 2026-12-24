@@ -380,19 +380,25 @@ def generate_master_hub_report(
         ),
         "- **Engine Interoperability:** 100% Docker & Podman verified",
         f"- **Zero-Conflict Stacks:** {total_stacks} Multi-container stacks verified",
-        "- **Disaster Recovery & Clean Teardown:** Automated provisioning, probe, "
-        "screenshot, and purge verification",
+        (
+            "- **Disaster Recovery & Clean Teardown:** Automated provisioning, probe, "
+            "screenshot, and purge verification"
+        ),
         "",
         "---",
         "",
         f"## 📦 Stacks Verification Index ({total_stacks} Pre-Configured Suites)",
         "",
-        "Each stack combines interoperable services with zero port-clashes and "
-        "shared networks.",
+        (
+            "Each stack combines interoperable services with zero port-clashes and "
+            "shared networks."
+        ),
         "Click on any stack to view the comprehensive report and individual logs.",
         "",
-        "| Stack ID | Stack Name | Included Services | Engine | "
-        "Status | Detailed Report |",
+        (
+            "| Stack ID | Stack Name | Included Services | Engine | "
+            "Status | Detailed Report |"
+        ),
         "| :--- | :--- | :--- | :--- | :--- | :--- |",
     ]
 

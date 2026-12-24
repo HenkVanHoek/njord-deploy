@@ -231,7 +231,9 @@ class TestRunnerManager:
             if skip_passed:
                 cmd.append("--skip-passed")
 
-        logger.info(f"Launching test process ({target_type}): {' '.join(cmd)}")
+        safe_target = str(target_type).replace("\r", "").replace("\n", "")
+        safe_cmd = " ".join(cmd).replace("\r", "").replace("\n", "")
+        logger.info(f"Launching test process ({safe_target}): {safe_cmd}")
 
         def run_worker():
             # noinspection PyBroadException

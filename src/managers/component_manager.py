@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, cast
 
 import yaml
-from jinja2 import Template
+from jinja2 import Environment, select_autoescape
 
 from managers.component_reader import ComponentReader
 from managers.component_writer import ComponentWriter
@@ -680,7 +680,8 @@ class ComponentManager:
             context["traefik_labels_yaml"] = ""
 
         try:
-            template = Template(template_content)
+            jinja_env = Environment(autoescape=select_autoescape(["html", "xml"]))
+            template = jinja_env.from_string(template_content)
             rendered = template.render(**context)
 
             if "{{ CONFIG_BASE_PATH }}" in rendered:
@@ -780,7 +781,10 @@ class ComponentManager:
                             with open(template_file, "r", encoding="utf-8") as tf:
                                 template_content = tf.read()
 
-                            config_template = Template(template_content)
+                            jinja_env = Environment(
+                                autoescape=select_autoescape(["html", "xml"])
+                            )
+                            config_template = jinja_env.from_string(template_content)
                             rendered_config = config_template.render(**render_context)
 
                             target_file_path = output_path / "data" / raw_location

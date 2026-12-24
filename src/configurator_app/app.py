@@ -60,7 +60,7 @@ from utils.resource_utils import (
     is_server_mode,
     seed_user_components_if_needed,
 )
-from utils.security_utils import get_safe_redirect_target
+from utils.security_utils import get_safe_redirect_target, sanitize_log_value
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
@@ -1375,7 +1375,11 @@ def create_app(test_config=None):
                         )
 
                     resolved_ip = resolved_host["ip"]
-                    logging.info(f"Resolved MAC {target_ip} to IP {resolved_ip}")
+                    logging.info(
+                        "Resolved MAC %s to IP %s",
+                        sanitize_log_value(target_ip),
+                        sanitize_log_value(resolved_ip),
+                    )
                     return jsonify(
                         {
                             "hosts": [
@@ -1657,8 +1661,11 @@ def create_app(test_config=None):
                         target_tpl = deb_apls[0].get("template")
                         if target_tpl:
                             logging.info(
-                                f"Downloading LXC template '{target_tpl}' "
-                                f"to '{default_storage}' storage on node '{node}'..."
+                                "Downloading LXC template '%s' to '%s' "
+                                "storage on node '%s'...",
+                                sanitize_log_value(target_tpl),
+                                sanitize_log_value(default_storage),
+                                sanitize_log_value(node),
                             )
                             dl_res = client.post(
                                 f"nodes/{node}/aplinfo",
@@ -2758,7 +2765,10 @@ def create_app(test_config=None):
                 return jsonify({"error": "No device details retrieved"}), 400
         except Exception as e:
             logging.error(
-                f"Error getting details for IP {ip_address}: {e}", exc_info=True
+                "Error getting details for IP %s: %s",
+                sanitize_log_value(ip_address),
+                sanitize_log_value(e),
+                exc_info=True,
             )
             return jsonify({"error": "An unexpected internal error occurred."}), 500
 
@@ -2899,7 +2909,8 @@ def create_app(test_config=None):
                     template_path_obj = safe_join(base_template_path, component_id)
                 except ValueError:
                     logging.warning(
-                        f"Validation failed for component ID: {component_id}"
+                        "Validation failed for component ID: %s",
+                        sanitize_log_value(component_id),
                     )
                     return (
                         jsonify(
@@ -3010,7 +3021,9 @@ def create_app(test_config=None):
 
         if err:
             logging.error(
-                f"Pre-deployment analysis failed for {device.get('ip')}: {err}"
+                "Pre-deployment analysis failed for %s: %s",
+                sanitize_log_value(device.get("ip")),
+                sanitize_log_value(err),
             )
             return (
                 jsonify(

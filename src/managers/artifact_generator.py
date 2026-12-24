@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import yaml
-from jinja2 import Template
+from jinja2 import Environment, select_autoescape
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +63,8 @@ class ArtifactGenerator:
 
             # Render Jinja2 template using variables specific to this component
             raw_tpl = template_file.read_text(encoding="utf-8")
-            rendered = Template(raw_tpl).render(
+            jinja_env = Environment(autoescape=select_autoescape(["html", "xml"]))
+            rendered = jinja_env.from_string(raw_tpl).render(
                 variables=user_variables.get(comp_id, {})
             )
             comp_yaml = yaml.safe_load(rendered)

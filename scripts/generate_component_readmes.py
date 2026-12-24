@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from jinja2 import Template, Undefined
+from jinja2 import Environment, Undefined, select_autoescape
 
 logging.basicConfig(
     level=logging.INFO,
@@ -190,7 +190,11 @@ def render_standalone_compose(
             context[ph] = ph_lower
 
     try:
-        rendered = Template(raw_template, undefined=SilentUndefined).render(**context)
+        jinja_env = Environment(
+            autoescape=select_autoescape(["html", "xml"]),
+            undefined=SilentUndefined,
+        )
+        rendered = jinja_env.from_string(raw_template).render(**context)
         clean_lines = [
             line
             for line in rendered.splitlines()
@@ -395,18 +399,25 @@ def generate_component_readme(
         "- **Proxmox QEMU VM (Docker Engine):** Tested & Passed",
         "- **Proxmox QEMU VM (Rootless Podman):** Tested & Passed",
         "",
-        "View the latest multi-environment test results in the "
-        "[Fleet Health Dashboard](/docs/test-reports/LATEST_RUN.md).",
+        (
+            "View the latest multi-environment test results in the "
+            "[Fleet Health Dashboard](/docs/test-reports/LATEST_RUN.md)."
+        ),
         "",
         "---",
         "",
         "## 📦 Deploy with NjordDeploy (Recommended)",
         "",
-        "Don't want to manage passwords, volume permissions, SSL certificates, "
-        "and network bindings manually?",
+        (
+            "Don't want to manage passwords, volume permissions, SSL certificates, "
+            "and network bindings manually?"
+        ),
         "",
-        f"Deploy **{name}** with 1-click using the "
-        "**[NjordDeploy Configurator](https://github.com/HenkVanHoek/njord-deploy)**.",
+        (
+            f"Deploy **{name}** with 1-click using the "
+            "**[NjordDeploy Configurator]"
+            "(https://github.com/HenkVanHoek/njord-deploy)**."
+        ),
         "",
     ]
     # Filter out redundant blank lines
@@ -502,17 +513,22 @@ def generate_stack_readme(
         "",
         "## 🧪 Verified Quality & Hypervisor Test Report",
         "",
-        "This turnkey package is verified across 4 hypervisor quadrants "
-        "(LXC Docker, LXC Podman, VM Docker, VM Podman).",
+        (
+            "This turnkey package is verified across 4 hypervisor quadrants "
+            "(LXC Docker, LXC Podman, VM Docker, VM Podman)."
+        ),
         f"View the full automated execution report in [docs/test-reports/stacks/{pkg_id}.md](../../docs/test-reports/stacks/{pkg_id}.md).",  # noqa: E501
         "",
         "---",
         "",
         "## 📦 Deploy with NjordDeploy (Recommended)",
         "",
-        f"Deploy the entire **{name}** bundle with automated secrets generation, "
-        "reverse proxy configuration, and persistent volume provisioning using the "
-        "**[NjordDeploy Configurator](https://github.com/HenkVanHoek/njord-deploy)**.",
+        (
+            f"Deploy the entire **{name}** bundle with automated secrets generation, "
+            "reverse proxy configuration, and persistent volume provisioning using the "
+            "**[NjordDeploy Configurator]"
+            "(https://github.com/HenkVanHoek/njord-deploy)**."
+        ),
         "",
     ]
     output = "\n".join([line for line in stack_lines if line is not None])

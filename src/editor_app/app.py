@@ -40,7 +40,7 @@ from utils.auth_utils import (
 )
 from utils.i18n import SUPPORTED_LOCALES, init_i18n
 from utils.resource_utils import get_components_paths
-from utils.security_utils import get_safe_redirect_target
+from utils.security_utils import get_safe_redirect_target, sanitize_log_value
 
 logging.basicConfig(level=logging.INFO)
 
@@ -471,7 +471,10 @@ def create_app(test_config=None):
             abort(404, f"Component '{comp_id}' not found")
         except Exception as e:
             logging.error(
-                f"Failed to mark component {comp_id} as tested: {e}", exc_info=True
+                "Failed to mark component %s as tested: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
             )
             abort(500, f"Internal error marking component {comp_id} as tested")
 
@@ -534,7 +537,12 @@ def create_app(test_config=None):
                     500,
                 )
         except Exception as e:
-            logging.error(f"Failed to sync component {comp_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to sync component %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, f"Internal error syncing component {comp_id}")
 
     @app.route("/api/sync/all", methods=["POST"])
@@ -642,7 +650,12 @@ def create_app(test_config=None):
                     500,
                 )
         except Exception as e:
-            logging.error(f"Failed to upload component {comp_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to upload component %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             err_msg = "Failed to upload component due to an internal error"
             return jsonify({"error": err_msg}), 500
 
@@ -798,7 +811,9 @@ def create_app(test_config=None):
             )
         except Exception as e:
             logging.error(
-                f"Failed to get diff for component {comp_id}: {e}",
+                "Failed to get diff for component %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
                 exc_info=True,
             )
             abort(500, f"Internal error getting diff for {comp_id}")
@@ -871,11 +886,18 @@ def create_app(test_config=None):
         except KeyError:
             abort(404, f"Component '{comp_id}' not found")
         except ValueError as e:
-            logging.warning(f"Invalid metadata for {comp_id}: {e}")
+            logging.warning(
+                "Invalid metadata for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+            )
             return jsonify({"error": "Invalid component metadata"}), 400
         except Exception as e:
             logging.error(
-                f"Failed to update metadata for {comp_id}: {e}", exc_info=True
+                "Failed to update metadata for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
             )
             abort(500, "Internal error updating component metadata")
 
@@ -889,7 +911,12 @@ def create_app(test_config=None):
             component_manager.update_component_variables(comp_id, payload)
             return jsonify({"status": "updated"}), 200
         except Exception as e:
-            logging.error(f"Failed to save variables for {comp_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to save variables for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, "Internal error saving component variables")
 
     @app.route("/api/components", methods=["POST"])
@@ -912,7 +939,10 @@ def create_app(test_config=None):
             abort(409, "Component already exists or invalid ID format")
         except Exception as e:
             logging.error(
-                f"Failed to create component {component_id}: {e}", exc_info=True
+                "Failed to create component %s: %s",
+                sanitize_log_value(component_id),
+                sanitize_log_value(e),
+                exc_info=True,
             )
             abort(500, "Internal error creating component")
 
@@ -924,7 +954,12 @@ def create_app(test_config=None):
         except KeyError:
             abort(404, f"Component '{comp_id}' not found")
         except Exception as e:
-            logging.error(f"Failed to delete component {comp_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to delete component %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, "Internal error deleting component")
 
     @app.route("/api/components/<comp_id>/template", methods=["GET"])
@@ -933,7 +968,12 @@ def create_app(test_config=None):
             content = component_manager.get_component_template_content(comp_id)
             return content, 200
         except Exception as e:
-            logging.error(f"Failed to read template for {comp_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to read template for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, "Internal error reading component template")
 
     @app.route("/api/components/<comp_id>/template", methods=["PUT"])
@@ -943,7 +983,12 @@ def create_app(test_config=None):
             component_manager.update_component_template_content(comp_id, content)
             return jsonify({"status": "updated"}), 200
         except Exception as e:
-            logging.error(f"Failed to save template for {comp_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to save template for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, "Internal error saving component template")
 
     @app.route("/api/components/<comp_id>/configs", methods=["GET"])
@@ -952,7 +997,12 @@ def create_app(test_config=None):
             configs = component_manager.get_component_configs(comp_id)
             return jsonify({"configs": configs}), 200
         except Exception as e:
-            logging.error(f"Failed to read configs for {comp_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to read configs for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, "Internal error reading component configs")
 
     @app.route("/api/components/<comp_id>/configs/<path:filename>", methods=["PUT"])
@@ -967,7 +1017,10 @@ def create_app(test_config=None):
             abort(500, "Failed to save configuration template")
         except Exception as e:
             logging.error(
-                f"Failed to save config {filename} for {comp_id}: {e}",
+                "Failed to save config %s for %s: %s",
+                sanitize_log_value(filename),
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
                 exc_info=True,
             )
             abort(500, "Internal error saving component config")
@@ -981,7 +1034,10 @@ def create_app(test_config=None):
             abort(500, "Failed to delete configuration template")
         except Exception as e:
             logging.error(
-                f"Failed to delete config {filename} for {comp_id}: {e}",
+                "Failed to delete config %s for %s: %s",
+                sanitize_log_value(filename),
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
                 exc_info=True,
             )
             abort(500, "Internal error deleting component config")
@@ -1005,11 +1061,18 @@ def create_app(test_config=None):
                 200,
             )
         except ValueError as e:
-            logging.warning(f"Validation failed for {comp_id}: {e}")
+            logging.warning(
+                "Validation failed for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+            )
             return jsonify({"error": "Template validation failed"}), 400
         except Exception as e:
             logging.error(
-                f"Unexpected validation error for {comp_id}: {e}", exc_info=True
+                "Unexpected validation error for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
             )
             abort(500, "Unexpected validation error occurred")
 
@@ -1023,11 +1086,16 @@ def create_app(test_config=None):
             component_manager.validate_metadata_conflicts(comp_id, conflicts_list)
             return jsonify({"status": "valid"}), 200
         except ValueError as e:
-            logging.warning(f"Metadata conflicts validation failed: {e}")
+            logging.warning(
+                "Metadata conflicts validation failed: %s", sanitize_log_value(e)
+            )
             return jsonify({"error": "Metadata conflict validation failed"}), 400
         except Exception as e:
             logging.error(
-                f"Unexpected validation error for {comp_id}: {e}", exc_info=True
+                "Unexpected validation error for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
             )
             abort(500, "Unexpected validation error occurred")
 
@@ -1043,7 +1111,12 @@ def create_app(test_config=None):
         except KeyError:
             abort(404, f"Component '{comp_id}' not found")
         except Exception as e:
-            logging.error(f"Failed to update group for {comp_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to update group for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, "Internal error updating component group")
 
     @app.route("/api/components/order", methods=["PUT"])
@@ -1082,7 +1155,12 @@ def create_app(test_config=None):
         except ValueError:
             abort(404, "Group not found or rename failed")
         except Exception as e:
-            logging.error(f"Failed to rename group {group_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to rename group %s: %s",
+                sanitize_log_value(group_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, "Internal error renaming group")
 
     @app.route("/api/groups/<group_id>", methods=["DELETE"])
@@ -1093,7 +1171,12 @@ def create_app(test_config=None):
         except ValueError:
             abort(400, "Failed to delete group")
         except Exception as e:
-            logging.error(f"Failed to delete group {group_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to delete group %s: %s",
+                sanitize_log_value(group_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, "Internal error deleting group")
 
     @app.route("/api/groups", methods=["GET"])
@@ -1123,7 +1206,12 @@ def create_app(test_config=None):
             component_manager.update_package_metadata(pkg_id, data)
             return jsonify({"status": "updated"}), 200
         except Exception as e:
-            logging.error(f"Failed to update package {pkg_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to update package %s: %s",
+                sanitize_log_value(pkg_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(400, "Failed to update package metadata")
 
     @app.route("/api/packages/<pkg_id>", methods=["DELETE"])
@@ -1134,7 +1222,12 @@ def create_app(test_config=None):
         except ValueError:
             abort(400, "Failed to delete package")
         except Exception as e:
-            logging.error(f"Failed to delete package {pkg_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to delete package %s: %s",
+                sanitize_log_value(pkg_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, "Internal error deleting package")
 
     @app.route("/api/generate_auth_hash", methods=["POST"])
@@ -1710,7 +1803,9 @@ def create_app(test_config=None):
             return jsonify({"error": msg}), 400
         except Exception as e:
             logging.error(
-                f"Failed to save AI component {component_id}: {e}",
+                "Failed to save AI component %s: %s",
+                sanitize_log_value(component_id),
+                sanitize_log_value(e),
                 exc_info=True,
             )
             err_msg = "Failed to save component due to an internal error"

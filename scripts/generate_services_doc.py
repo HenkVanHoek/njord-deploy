@@ -51,10 +51,12 @@ def main():
     lines = [
         "# Supported Services",
         "",
-        "This document is automatically generated from the project metadata. "
-        "It lists the open-source software packages that can be deployed "
-        "using NjordDeploy, along with links to their official repositories "
-        "and homepages.",
+        (
+            "This document is automatically generated from the project metadata. "
+            "It lists the open-source software packages that can be deployed "
+            "using NjordDeploy, along with links to their official repositories "
+            "and homepages."
+        ),
         "",
     ]
 

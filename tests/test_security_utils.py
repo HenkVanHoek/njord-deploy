@@ -8,6 +8,7 @@ from utils.security_utils import (
     get_safe_redirect_target,
     is_safe_redirect_url,
     mask_passwords,
+    sanitize_log_value,
     validate_and_sanitize_url,
 )
 
@@ -280,3 +281,10 @@ class TestSecurityUtils(unittest.TestCase):
         with patch.dict(os.environ, {"PROXMOX_PASSWORD": "supersecretpassword"}):
             masked = mask_passwords("Pass: supersecretpassword")
             self.assertNotIn("supersecretpassword", masked)
+
+        # sanitize_log_value strips CR and LF to prevent log injection
+        self.assertEqual(
+            sanitize_log_value("comp-1\r\nFAKE LOG\nline2"),
+            "comp-1FAKE LOGline2",
+        )
+        self.assertEqual(sanitize_log_value(12345), "12345")
