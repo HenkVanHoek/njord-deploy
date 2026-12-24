@@ -278,11 +278,39 @@ def test_main_exception_flow(mock_alert, mock_mark, mock_test, mock_load):
         assert mock_alert.called
 
 
-def test_vps_edge_targets_point_to_hetzner() -> None:
-    """Both publisher and autopilot deploy static assets to Hetzner Master Edge."""
+def test_vps_edge_targets_point_to_hetzner_and_netcup() -> None:
+    """Both publisher and autopilot target Hetzner Master + Netcup Fallback."""
     from scripts import component_lifecycle_autopilot, publish_catalog_to_website
 
     assert component_lifecycle_autopilot.VPS_HOST == "78.47.162.133"
     assert component_lifecycle_autopilot.VPS_PATH == "/var/www/njorddeploy-site/"
+    expected_netcup_path = "/home/hvhoek/sites/njorddeploy-site/"
+    assert component_lifecycle_autopilot.NETCUP_HOST == "37.120.176.26"
+    assert component_lifecycle_autopilot.NETCUP_PATH == expected_netcup_path
     assert publish_catalog_to_website.VPS_HOST == "78.47.162.133"
     assert publish_catalog_to_website.VPS_PATH == "/var/www/njorddeploy-site/"
+    assert publish_catalog_to_website.NETCUP_HOST == "37.120.176.26"
+    assert publish_catalog_to_website.NETCUP_PATH == expected_netcup_path
+
+
+@patch("scripts.component_lifecycle_autopilot.deploy_static_site_to_vps")
+def test_deploy_static_site_delegates_to_single_source(mock_deploy) -> None:
+    """Autopilot delegates multi-edge sync to publish_catalog_to_website."""
+    from scripts.component_lifecycle_autopilot import deploy_static_site_to_live_vps
+
+    mock_deploy.return_value = True
+    assert deploy_static_site_to_live_vps() is True
+    mock_deploy.assert_called_once()
+
+
+@patch("scripts._autopilot_helpers.subprocess.run")
+def test_get_active_git_branch(mock_run, tmp_path) -> None:
+    """Active Git branch helper returns current branch or fallback."""
+    from scripts._autopilot_helpers import get_active_git_branch
+
+    mock_proc = MagicMock(returncode=0, stdout="feature/nixos-target\n")
+    mock_run.return_value = mock_proc
+    assert get_active_git_branch(tmp_path) == "feature/nixos-target"
+
+    mock_run.return_value = MagicMock(returncode=0, stdout="HEAD\n")
+    assert get_active_git_branch(tmp_path, fallback="main") == "main"
