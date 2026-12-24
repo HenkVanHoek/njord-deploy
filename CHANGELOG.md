@@ -6,6 +6,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-24
+
 ### Added
 - **Loes.ai Sovereign AI Suite (4 Turnkey GPU-less Stacks)**:
   - Added new **`anythingllm`** service component (`mintplexlabs/anythingllm`, port `3001`) with built-in local LanceDB vector database, native CPU embeddings (`Xenova/all-MiniLM-L6-v2`), zero `SYS_ADMIN` requirement (full unprivileged Proxmox LXC and Rootless Podman compatibility), and zero-config auto-wiring to `http://litellm:4000/v1`.
