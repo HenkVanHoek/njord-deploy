@@ -588,3 +588,21 @@ def test_driver_warns_on_nixos_channel_series_mismatch(tmp_path: Path):
         "WARNING: Target host runs NixOS 25.05" in m and "nixos-25.11" in m
         for m in logs
     )
+
+    ssh_probe_fail = _make_mock_ssh(
+        cmd_results={"cat /run/current-system/nixos-version": (1, "")}
+    )
+    logs_fail: list[str] = []
+    ok_fail = NixOSTargetDriver(
+        component_reader=reader,
+        schema_validator=NixSchemaValidator(db_path=db_path),
+        ssh_factory=lambda **kw: ssh_probe_fail,
+    ).deploy(
+        {"ip": "10.0.0.50"},
+        [{"id": "nixsvc:nginx"}],
+        {},
+        logs_fail.append,
+        test_only=True,
+    )
+    assert ok_fail is True
+    assert not any("WARNING: Target host runs NixOS" in m for m in logs_fail)

@@ -132,63 +132,6 @@
     </div>
 </div>
 
-<script>
-document.addEventListener("DOMContentLoaded", () => {
-    const form = document.getElementById("njord-register-form");
-    const alertBox = document.getElementById("register-alert");
-    const submitBtn = document.getElementById("reg-submit-btn");
-
-    // Toggle password visibility
-    document.querySelectorAll(".toggle-password-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-            const targetId = btn.getAttribute("data-target");
-            const input = document.getElementById(targetId);
-            if (input) {
-                const isPass = input.type === "password";
-                input.type = isPass ? "text" : "password";
-                btn.innerHTML = isPass ? '<i class="fa-solid fa-eye-slash"></i>' : '<i class="fa-solid fa-eye"></i>';
-            }
-        });
-    });
-
-    form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        alertBox.className = "alert d-none";
-        submitBtn.disabled = true;
-        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Creating Account...';
-
-        const payload = {
-            username: document.getElementById("reg-username").value.trim(),
-            email: document.getElementById("reg-email").value.trim(),
-            password: document.getElementById("reg-password").value
-        };
-
-        try {
-            const resp = await fetch("/api/register", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload)
-            });
-            const data = await resp.json();
-
-            if (resp.ok && data.status === "success") {
-                alertBox.className = "alert alert-success shadow-sm mb-4";
-                alertBox.innerHTML = '<i class="fa-solid fa-circle-check me-2"></i> Account created! Redirecting...';
-                setTimeout(() => { window.location.href = data.redirect || "/"; }, 800);
-            } else {
-                alertBox.className = "alert alert-danger shadow-sm mb-4";
-                alertBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation me-2"></i> ${data.error || "Registration failed."}`;
-                submitBtn.disabled = false;
-                submitBtn.innerHTML = '<i class="fa-solid fa-user-plus me-2"></i> Create Free Account';
-            }
-        } catch (err) {
-            alertBox.className = "alert alert-danger shadow-sm mb-4";
-            alertBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation me-2"></i> Network error: ${err.message}`;
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = '<i class="fa-solid fa-user-plus me-2"></i> Create Free Account';
-        }
-    });
-});
-</script>
+<script src="{{ url_for('static', filename='js/auth.js') }}?v=1.1"></script>
 </body>
 </html>

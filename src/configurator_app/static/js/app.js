@@ -169,7 +169,10 @@
 
     async function fetchAPI(url, options = {}) {
         try {
-            const response = await fetch(url, options);
+            const response = await fetch(url, {
+                credentials: 'same-origin',
+                ...options
+            });
             if (!response.ok) {
                 const errorData = await response.json().catch(() => ({}));
                 const message = errorData.details || errorData.error || `Request failed with status ${response.status}`;
@@ -2878,6 +2881,7 @@
             try {
                 const response = await fetch('/get-generated-files', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify({
                         output_path: outputPath,
@@ -3058,6 +3062,7 @@
                         try {
                             const response = await fetch('/get-container-logs', {
                                 method: 'POST',
+                                credentials: 'same-origin',
                                 headers: {'Content-Type': 'application/json'},
                                 body: JSON.stringify({
                                     ip: targetDevice.ip,
@@ -3709,7 +3714,7 @@
         const targetsError = document.getElementById('proxmox_targets_error');
 
         // Check Tailscale status dynamically on Step 1 setup
-        fetch('/tailscale-status')
+        fetch('/tailscale-status', { credentials: 'same-origin' })
             .then(res => res.json())
             .then(data => {
                 const badge = document.getElementById('tailscale-status-badge');
@@ -4623,6 +4628,7 @@
         try {
             const response = await fetch(`/api/deployment/${taskId}/evaluate`, {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ component_name: componentName, use_ai: true })
             });
@@ -4744,7 +4750,7 @@
 
         async function refreshEngineStatus() {
             try {
-                const res = await fetch('/api/engine-status');
+                const res = await fetch('/api/engine-status', { credentials: 'same-origin' });
                 if (!res.ok) return;
                 const data = await res.json();
                 const isPodman = data.engine === 'podman';
@@ -4775,6 +4781,7 @@
                 try {
                     const res = await fetch('/api/engine-switch', {
                         method: 'POST',
+                        credentials: 'same-origin',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ engine })
                     });
@@ -4802,7 +4809,7 @@
         // First-run automatic trigger
         async function checkFirstRun() {
             try {
-                const res = await fetch('/api/first-run-status');
+                const res = await fetch('/api/first-run-status', { credentials: 'same-origin' });
                 if (!res.ok) return;
                 const data = await res.json();
                 if (data.first_run && onboardModalEl) {
@@ -4889,6 +4896,7 @@
                 try {
                     const res = await fetch('/api/validate-repo', {
                         method: 'POST',
+                        credentials: 'same-origin',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ url, branch, token })
                     });
@@ -4942,6 +4950,7 @@
                 try {
                     await fetch('/api/settings', {
                         method: 'POST',
+                        credentials: 'same-origin',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
                             mode: 'form',
@@ -4956,6 +4965,7 @@
 
                     await fetch('/api/engine-switch', {
                         method: 'POST',
+                        credentials: 'same-origin',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ engine: chosenEngine })
                     });
@@ -5142,6 +5152,17 @@
             }, 600);
         }
     }
+
+    // Delegated CSP-safe actions (e.g. Handover Dossier print button)
+    document.addEventListener('click', (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+        const printBtn = target.closest('[data-action="print"]');
+        if (printBtn) {
+            event.preventDefault();
+            window.print();
+        }
+    });
 
     // Initialize Onboarding/Welcome Step 0 on page load
     renderStep1_Welcome();

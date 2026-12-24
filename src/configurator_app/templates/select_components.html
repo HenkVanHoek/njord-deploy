@@ -7,7 +7,7 @@
     <h1>Step 2: Select Components</h1>
     <p>Select the services you want to install on your Raspberry Pi at <strong>{{ pi_ip }}</strong>.</p>
 
-    <form action="/save-and-install" method="post" id="component-form">
+    <form id="component-form" data-ajax-action="/save-and-install">
         {% for group_name, component_list in grouped_components.items() %}
             <div class="component-group">
                 <h3>{{ group_name }}</h3>
@@ -40,36 +40,9 @@
         </div>
 
         <button type="submit" style="margin-top: 1em; width: 100%; padding: 1em;">Save and Proceed to Installation</button>
+        <div id="component-form-feedback" class="alert d-none mt-3" role="alert"></div>
     </form>
 </div>
 
-<script>
-    document.addEventListener('DOMContentLoaded', () => {
-        const form = document.getElementById('component-form');
-        const checkboxes = form.querySelectorAll('input[type="checkbox"][data-uniqueness-group]');
-
-        checkboxes.forEach(checkbox => {
-            checkbox.addEventListener('change', (event) => {
-                const target = /** @type {HTMLInputElement} */ (event.target);
-                if (!target.checked) {
-                    return; // Only enforce rules when checking a box
-                }
-
-                // Mitigation: getAttribute avoids PyCharm's dataset camelCase unresolved variable warning
-                const uniquenessGroup = target.getAttribute('data-uniqueness-group');
-                if (!uniquenessGroup) {
-                    return;
-                }
-
-                // Uncheck all other boxes in the same uniqueness group
-                checkboxes.forEach(otherCheckbox => {
-                    const otherInput = /** @type {HTMLInputElement} */ (otherCheckbox);
-                    if (otherInput !== target && otherInput.getAttribute('data-uniqueness-group') === uniquenessGroup) {
-                        otherInput.checked = false;
-                    }
-                });
-            });
-        });
-    });
-</script>
+<script src="{{ url_for('static', filename='js/legacy_wizard.js') }}?v=1.0"></script>
 {% endblock %}

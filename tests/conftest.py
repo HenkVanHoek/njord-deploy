@@ -5,8 +5,12 @@ import sys
 
 import pytest
 
-import src.configurator_app.app as configurator_app_module
-import src.editor_app.app as editor_app_module
+import src.configurator_app.settings_help_routes as settings_help_routes_module
+
+sys.modules["configurator_app.settings_help_routes"] = settings_help_routes_module
+
+import src.configurator_app.app as configurator_app_module  # noqa: E402
+import src.editor_app.app as editor_app_module  # noqa: E402
 
 # Alias un-prefixed imports to the src.-prefixed modules so coverage and mocks
 # are unified across all test files.

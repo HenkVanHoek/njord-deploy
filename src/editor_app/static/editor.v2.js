@@ -130,7 +130,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Utility Functions ---
 
     async function fetchJson(url, options = {}) {
-        const response = await fetch(url, options);
+        const response = await fetch(url, {
+            credentials: 'same-origin',
+            ...options
+        });
         if (!response.ok) {
             let errorMsg = `Request failed with status ${response.status}`;
             try {
@@ -145,7 +148,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function fetchText(url, options = {}) {
-        const response = await fetch(url, options);
+        const response = await fetch(url, {
+            credentials: 'same-origin',
+            ...options
+        });
         if (!response.ok) {
             throw new Error(`Request failed with status ${response.status}`);
         }
@@ -435,7 +441,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const handleDeleteComponent = async (componentId) => {
         if (confirm(`Are you sure you want to delete the component '${componentId}'?`)) {
             try {
-                await fetch(`/api/components/${componentId}`, { method: 'DELETE' });
+                await fetch(`/api/components/${componentId}`, {
+                    method: 'DELETE',
+                    credentials: 'same-origin'
+                });
                 showAlert(`Component '${componentId}' deleted successfully!`, 'success');
                 if (editorContent) editorContent.classList.add('d-none');
                 if (placeholder) placeholder.classList.remove('d-none');
@@ -1138,7 +1147,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const fetchAiProviders = async () => {
             try {
-                const response = await fetch('/api/ai/providers');
+                const response = await fetch('/api/ai/providers', {
+                    credentials: 'same-origin'
+                });
                 if (response.ok) {
                     const data = await response.json();
                     aiProvidersRegistry = data.providers || {};
@@ -1182,6 +1193,7 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 const response = await fetch('/api/ai/status', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ provider, base_url: baseUrl })
                 });
@@ -1498,6 +1510,7 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 const response = await fetch('/api/ai/generate', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         repo_url: repoUrl,
@@ -1611,13 +1624,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (suggestedIdBtn && suggestedIdLabel) {
                         suggestedIdLabel.textContent = generatedData.suggested_id;
                         suggestedIdBtn.classList.remove('d-none');
-                        suggestedIdBtn.onclick = () => {
-                            if (previewId) previewId.value = generatedData.suggested_id;
-                            generatedData.id = generatedData.suggested_id;
-                            suggestedIdBtn.classList.add('d-none');
-                            if (duplicateBadge) duplicateBadge.classList.add('d-none');
-                            showAlert(`Component ID updated to '${generatedData.suggested_id}'.`, 'info');
-                        };
+                        suggestedIdBtn.setAttribute('data-suggested-id', generatedData.suggested_id);
                     }
                 } else {
                     if (duplicateBadge) duplicateBadge.classList.add('d-none');
@@ -1740,6 +1747,20 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
+        const aiSuggestedIdBtn = document.getElementById('ai-use-suggested-id-btn');
+        if (aiSuggestedIdBtn) {
+            aiSuggestedIdBtn.addEventListener('click', () => {
+                const suggestedId = aiSuggestedIdBtn.getAttribute('data-suggested-id');
+                if (!suggestedId) return;
+                if (previewId) previewId.value = suggestedId;
+                if (generatedData) generatedData.id = suggestedId;
+                aiSuggestedIdBtn.classList.add('d-none');
+                const dupBadge = document.getElementById('ai-duplicate-badge');
+                if (dupBadge) dupBadge.classList.add('d-none');
+                showAlert(`Component ID updated to '${suggestedId}'.`, 'info');
+            });
+        }
+
         previewConfigSelector.addEventListener('change', () => {
             const selectedName = previewConfigSelector.value;
             const configs = (generatedData && generatedData.config_templates) || {};
@@ -1802,6 +1823,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const response = await fetch('/api/components/ai', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(generatedData)
                 });
@@ -2734,6 +2756,31 @@ document.addEventListener('DOMContentLoaded', () => {
         const diffMetaComparison = document.getElementById('diff-meta-comparison');
         const diffViewContainer = document.getElementById('diff-view-container');
         const diffSyncActionBtn = document.getElementById('diff-sync-action-btn');
+        let activeDiffCompId = null;
+
+        if (diffSyncActionBtn) {
+            diffSyncActionBtn.addEventListener('click', async () => {
+                if (!activeDiffCompId) return;
+                const compId = activeDiffCompId;
+                diffSyncActionBtn.disabled = true;
+                diffSyncActionBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Syncing...';
+                try {
+                    await fetchJson(`/api/sync/component/${compId}`, { method: 'POST' });
+                    showAlert(`Component ${compId} successfully synchronized!`, 'success');
+                    if (gitDiffModal) gitDiffModal.hide();
+                    await loadComponents();
+                    const currentId = document.getElementById('comp-id');
+                    if (currentId && currentId.value === compId) {
+                        await loadComponentDetails(compId, true);
+                    }
+                } catch (err) {
+                    showAlert(`Sync failed: ${err.message}`, 'danger');
+                } finally {
+                    diffSyncActionBtn.disabled = false;
+                    diffSyncActionBtn.innerHTML = '<i class="bi bi-cloud-arrow-down"></i> Sync This Component';
+                }
+            });
+        }
 
         const renderSyncList = (statusData) => {
             if (!gitSyncList) return;
@@ -2882,6 +2929,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const showDiffForComponent = async (compId) => {
             if (!diffViewContainer) return;
+            activeDiffCompId = compId;
             diffViewContainer.innerHTML = '<div class="text-center text-muted p-5"><span class="spinner-border spinner-border-sm me-1"></span>Loading diff...</div>';
             if (diffMetaComparison) diffMetaComparison.innerHTML = '';
             gitDiffModal.show();
@@ -2915,28 +2963,6 @@ document.addEventListener('DOMContentLoaded', () => {
                         diffViewContainer.resizeObserver = ro;
                     }
                 }, 200);
-
-                if (diffSyncActionBtn) {
-                    diffSyncActionBtn.onclick = async () => {
-                        diffSyncActionBtn.disabled = true;
-                        diffSyncActionBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Syncing...';
-                        try {
-                            await fetchJson(`/api/sync/component/${compId}`, { method: 'POST' });
-                            showAlert(`Component ${compId} successfully synchronized!`, 'success');
-                            gitDiffModal.hide();
-                            await loadComponents();
-                            const currentId = document.getElementById('comp-id');
-                            if (currentId && currentId.value === compId) {
-                                await loadComponentDetails(compId, true);
-                            }
-                        } catch (err) {
-                            showAlert(`Sync failed: ${err.message}`, 'danger');
-                        } finally {
-                            diffSyncActionBtn.disabled = false;
-                            diffSyncActionBtn.innerHTML = '<i class="bi bi-cloud-arrow-down"></i> Sync This Component';
-                        }
-                    };
-                }
             } catch (err) {
                 diffViewContainer.innerHTML = `<div class="alert alert-danger m-3">Error loading diff: ${err.message}</div>`;
             }
@@ -3110,7 +3136,10 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             try {
-                const response = await fetch(`/api/git/upload/${compId}`, { method: 'POST' });
+                const response = await fetch(`/api/git/upload/${compId}`, {
+                    method: 'POST',
+                    credentials: 'same-origin'
+                });
                 const resJson = await response.json();
                 if (response.ok) {
                     showAlert(resJson.message || `Component ${compId} successfully uploaded!`, 'success');
@@ -3145,7 +3174,10 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             try {
-                const response = await fetch('/api/git/upload_all', { method: 'POST' });
+                const response = await fetch('/api/git/upload_all', {
+                    method: 'POST',
+                    credentials: 'same-origin'
+                });
                 const resJson = await response.json();
                 if (response.ok) {
                     showAlert(resJson.message || "All components successfully uploaded!", 'success');

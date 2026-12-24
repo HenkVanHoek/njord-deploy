@@ -137,6 +137,7 @@
             try {
                 const response = await fetch("/api/backup/inspect", {
                     method: "POST",
+                    credentials: "same-origin",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(creds),
                 });
@@ -250,6 +251,7 @@
                 try {
                     const res = await fetch("/api/backup/create", {
                         method: "POST",
+                        credentials: "same-origin",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify(payload),
                     });
@@ -306,6 +308,7 @@
             try {
                 const res = await fetch("/api/backup/list", {
                     method: "POST",
+                    credentials: "same-origin",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(creds),
                 });
@@ -379,6 +382,7 @@
                 try {
                     const res = await fetch("/api/backup/restore", {
                         method: "POST",
+                        credentials: "same-origin",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({
                             ...creds,
@@ -459,6 +463,7 @@
                 try {
                     const res = await fetch("/api/backup/discover-compose", {
                         method: "POST",
+                        credentials: "same-origin",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify(creds),
                     });

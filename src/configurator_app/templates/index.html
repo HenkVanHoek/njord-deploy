@@ -138,20 +138,10 @@
             }
         }
     </style>
-    <script id="njord-i18n-data" type="application/json">
+    <script id="njord-i18n-data" type="application/json" data-locale="{{ current_locale }}">
         {{ i18n_catalog|tojson|safe }}
     </script>
-    <script>
-        window.NJORD_LOCALE = "{{ current_locale }}";
-        try {
-            window.NJORD_I18N = JSON.parse(document.getElementById('njord-i18n-data').textContent);
-        } catch (e) {
-            window.NJORD_I18N = {};
-        }
-        window._t = function(key, fallback) {
-            return (window.NJORD_I18N && window.NJORD_I18N[key]) || fallback || key;
-        };
-    </script>
+    <script src="{{ url_for('static', filename='js/i18n_init.js') }}?v=1.0"></script>
     <script src="{{ url_for('static', filename='js/accessibility.js') }}?v=1.2"></script>
 </head>
 <body class="bg-light">
@@ -750,7 +740,7 @@
             </div>
             <div class="modal-footer border-top bg-light no-print">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ _('btn_close') }}</button>
-                <button type="button" class="btn btn-primary" onclick="window.print()">
+                <button type="button" class="btn btn-primary" id="btn-print-dossier" data-action="print">
                     <i class="fa-solid fa-print me-1"></i> {{ _('dossier_btn_print') }}
                 </button>
             </div>

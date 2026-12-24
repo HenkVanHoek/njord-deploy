@@ -278,25 +278,7 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-standalone-preset.js"></script>
-<script>
-    window.onload = function() {
-        SwaggerUIBundle({
-            url: "/api/openapi.json",
-            dom_id: '#swagger-ui',
-            deepLinking: true,
-            presets: [
-                SwaggerUIBundle.presets.apis,
-                SwaggerUIStandalonePreset
-            ],
-            plugins: [
-                SwaggerUIBundle.plugins.DownloadUrl
-            ],
-            layout: "BaseLayout",
-            defaultModelsExpandDepth: -1,
-            docExpansion: "list"
-        });
-    };
-</script>
+<script src="{{ url_for('static', filename='js/swagger_init.js') }}?v=1.0"></script>
 {% if session.get('logged_in') and session.get('user') %}
 <!-- Chatwoot Live Support Widget (Authenticated Sessions Only) -->
 <script src="{{ url_for('static', filename='js/chatwoot.js') }}?v=1.1" defer></script>
