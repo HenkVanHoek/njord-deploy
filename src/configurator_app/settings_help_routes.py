@@ -211,9 +211,10 @@ def _save_form_env(env_path: Path, new_vars: Any) -> Any:
 
     # noinspection PyBroadException
     try:
-        current_content = (
-            env_path.read_text(encoding="utf-8") if env_path.exists() else ""
-        )
+        current_content = ""
+        if env_path.exists():
+            with open(env_path, "r", encoding="utf-8") as f:
+                current_content = f.read()
         updated_keys: set[str] = set()
         new_lines: list[str] = []
 

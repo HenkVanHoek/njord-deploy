@@ -174,16 +174,62 @@ def _handle_test_proxmox_connection() -> Any:
         )
 
 
-def _handle_save_proxmox_config(ctx: AppContext) -> Any:
-    """Persist Proxmox credentials to .env and update process environment."""
-    data = request.get_json() or {}
-    host = str(data.get("host", "")).strip()
-    user = str(data.get("user", "root@pam")).strip()
-    token_id = str(data.get("token_id", "")).strip()
-    token_secret = str(data.get("token_secret", "")).strip()
-    node = str(data.get("node", "pve")).strip()
+_PROXMOX_ENV_FIELDS: tuple[tuple[str, str, str, bool], ...] = (
+    ("host", "PROXMOX_HOST", "", True),
+    ("user", "PROXMOX_USER", "root@pam", True),
+    ("token_id", "PROXMOX_TOKEN_ID", "", True),
+    ("node", "PROXMOX_NODE", "pve", True),
+    ("token_secret", "PROXMOX_TOKEN_SECRET", "", False),
+)
 
-    if not host or not token_id:
+
+def _persist_env_updates(env_path: Any, updates: dict[str, str]) -> None:
+    """Persist configuration key-value updates into a 0600-protected .env file."""
+    current_content = ""
+    if env_path.exists():
+        with open(env_path, "r", encoding="utf-8") as fh:
+            current_content = fh.read()
+    updated_keys: set[str] = set()
+    new_lines: list[str] = []
+
+    for line in current_content.splitlines():
+        stripped = line.strip()
+        if stripped and not stripped.startswith("#") and "=" in stripped:
+            key, _ = stripped.split("=", 1)
+            key = key.strip()
+            if key in updates:
+                val_str = str(updates[key])
+                new_lines.append(f'{key}="{val_str}"')
+                updated_keys.add(key)
+                os.environ[key] = val_str
+                continue
+        new_lines.append(line)
+
+    for key, val in updates.items():
+        if key not in updated_keys:
+            val_str = str(val)
+            new_lines.append(f'{key}="{val_str}"')
+            os.environ[key] = val_str
+
+    new_content = "\n".join(new_lines) + "\n"
+    with open(env_path, "w", encoding="utf-8") as fh:
+        fh.write(new_content)
+    try:
+        os.chmod(env_path, 0o600)
+    except OSError:
+        pass
+
+
+def _handle_save_proxmox_config(ctx: AppContext) -> Any:
+    """Persist Proxmox configuration values to .env and update process env."""
+    data = request.get_json() or {}
+    env_updates: dict[str, str] = {}
+    for payload_key, env_key, default_val, always_write in _PROXMOX_ENV_FIELDS:
+        raw_val = str(data.get(payload_key, default_val)).strip()
+        if always_write or raw_val:
+            env_updates[env_key] = raw_val
+
+    if not env_updates.get("PROXMOX_HOST") or not env_updates.get("PROXMOX_TOKEN_ID"):
         return (
             jsonify(
                 {
@@ -194,53 +240,10 @@ def _handle_save_proxmox_config(ctx: AppContext) -> Any:
             400,
         )
 
-    env_updates = {
-        "PROXMOX_HOST": host,
-        "PROXMOX_USER": user,
-        "PROXMOX_TOKEN_ID": token_id,
-        "PROXMOX_NODE": node,
-    }
-    if token_secret:
-        env_updates["PROXMOX_TOKEN_SECRET"] = token_secret
-
     env_path = ctx.app_mod.Path(ctx.project_root) / ".env"
     # noinspection PyBroadException
     try:
-        current_content = (
-            env_path.read_text(encoding="utf-8") if env_path.exists() else ""
-        )
-        updated_keys: set[str] = set()
-        new_lines: list[str] = []
-
-        for line in current_content.splitlines():
-            stripped = line.strip()
-            if stripped and not stripped.startswith("#") and "=" in stripped:
-                key, _ = stripped.split("=", 1)
-                key = key.strip()
-                if key in env_updates:
-                    val_str = str(env_updates[key])
-                    new_lines.append(f'{key}="{val_str}"')
-                    updated_keys.add(key)
-                    os.environ[key] = val_str
-                    continue
-            new_lines.append(line)
-
-        for key, val in env_updates.items():
-            if key not in updated_keys:
-                val_str = str(val)
-                new_lines.append(f'{key}="{val_str}"')
-                os.environ[key] = val_str
-
-        new_content = "\n".join(new_lines) + "\n"
-        # lgtm [py/clear-text-storage-sensitive-data]
-        # codeql [py/clear-text-storage-sensitive-data]
-        with open(env_path, "w", encoding="utf-8") as f:
-            f.write(new_content)
-        try:
-            os.chmod(env_path, 0o600)
-        except OSError:
-            pass
-
+        _persist_env_updates(env_path, env_updates)
         return (
             jsonify(
                 {
