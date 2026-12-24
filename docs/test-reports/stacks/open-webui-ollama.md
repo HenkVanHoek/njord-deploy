@@ -56,7 +56,8 @@ restart_policy: unless-stopped
 
 #### Upstream Project & Configuration Docs:
 - 🌐 **Official Website / Repo:** [https://openwebui.com/](https://openwebui.com/)
-- 💡 **Post-Install Guide:** *Open Open WebUI web UI and complete the initial onboarding setup.*
+- 📖 **Configuration Manual:** [https://docs.openwebui.com/](https://docs.openwebui.com/)
+- 💡 **Post-Install Guide:** *Open Open WebUI on port 3000 and create the initial admin account. In the Loes.ai Sovereign AI Studio stack, LiteLLM (model: loes), Speaches voice transcription, and SearXNG private web search are automatically pre-wired.*
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
@@ -79,7 +80,8 @@ restart_policy: unless-stopped
 
 #### Upstream Project & Configuration Docs:
 - 🌐 **Official Website / Repo:** [https://github.com/BerriAI/litellm](https://github.com/BerriAI/litellm)
-- 💡 **Post-Install Guide:** *Open LiteLLM AI Gateway web UI and complete the initial onboarding setup.*
+- 📖 **Configuration Manual:** [https://docs.litellm.ai/](https://docs.litellm.ai/)
+- 💡 **Post-Install Guide:** *Open LiteLLM AI Gateway on port 4000 (API Key = LITELLM_MASTER_KEY) to manage keys, budgets, and EU Sovereign models (loes -> loes-large-eu-eurollm-22b-2512). Connect local IDE/coding clients (hyai, OpenCode, Cline, Roo Code, Continue, Aider) with: OPENAI_API_BASE=http://<target-ip>:4000/v1, OPENAI_API_KEY=<LITELLM_MASTER_KEY>, model=loes.*
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`

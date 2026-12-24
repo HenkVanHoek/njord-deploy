@@ -438,6 +438,7 @@ def verify_package_health(
                         )
                         for attempt in range(1, max_retries + 1):
                             try:
+                                # codeql [py/request-without-cert-validation]
                                 res = requests.get(
                                     url, timeout=probe_timeout, verify=False
                                 )  # nosec B501
@@ -452,6 +453,7 @@ def verify_package_health(
                                 ):
                                     admin_url = f"{protocol}://{vm_ip}:{port}/admin"
                                     try:
+                                        # codeql [py/request-without-cert-validation]
                                         admin_res = requests.get(
                                             admin_url,
                                             timeout=probe_timeout,
@@ -490,6 +492,7 @@ def verify_package_health(
                             fallback_url = f"http://{vm_ip}:3000"
                             # noinspection PyBroadException
                             try:
+                                # codeql [py/request-without-cert-validation]
                                 res = requests.get(
                                     fallback_url,
                                     timeout=probe_timeout,

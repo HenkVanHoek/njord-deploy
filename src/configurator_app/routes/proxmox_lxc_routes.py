@@ -12,6 +12,7 @@ from typing import Any
 from flask import Flask, jsonify, request
 
 from configurator_app.routes.context import AppContext
+from utils.security_utils import sanitize_log_value
 
 
 def sanitize_proxmox_hostname(raw_hostname: str) -> str:
@@ -113,8 +114,10 @@ def _download_default_lxc_template(client: Any, node: str, default_storage: str)
         if not target_tpl:
             return ""
         logging.info(
-            f"Downloading LXC template '{target_tpl}' to '{default_storage}' on "
-            f"node '{node}'..."
+            "Downloading LXC template '%s' to '%s' on node '%s'...",
+            sanitize_log_value(target_tpl),
+            sanitize_log_value(default_storage),
+            sanitize_log_value(node),
         )
         dl_res = client.post(
             f"nodes/{node}/aplinfo",

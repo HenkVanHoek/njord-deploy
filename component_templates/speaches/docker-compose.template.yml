@@ -1,6 +1,6 @@
 # status: "tested"
 # last_tested_version: "24.04"
-# platform_notes: "Tested on Proxmox LXC: docker (24.04, 2026-10-20), podman (24.04, 2026-10-20); Proxmox VM: docker (24.04, 2026-10-20), podman (24.04, 2026-10-20)."
+# platform_notes: "Tested on Proxmox LXC: docker (24.04, 2026-12-24), podman (24.04, 2026-12-24); Proxmox VM: docker (24.04, 2026-10-20), podman (24.04, 2026-10-20)."
 # breaking_changes: "None"
 services:
   speaches:

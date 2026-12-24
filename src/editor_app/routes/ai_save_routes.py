@@ -10,6 +10,8 @@ from flask import Flask, abort, jsonify, request
 from werkzeug.exceptions import HTTPException
 from werkzeug.utils import secure_filename
 
+from utils.security_utils import sanitize_log_value
+
 from .context import EditorAppContext
 
 SSTI_FORBIDDEN_PATTERNS = (
@@ -200,7 +202,10 @@ def register_ai_save_routes(flask_app: Flask, ctx: EditorAppContext) -> None:
             return jsonify({"error": msg}), 400
         except Exception as e:
             logging.error(
-                f"Failed to save AI component {component_id}: {e}", exc_info=True
+                "Failed to save AI component %s: %s",
+                sanitize_log_value(component_id),
+                sanitize_log_value(e),
+                exc_info=True,
             )
             return (
                 jsonify({"error": "Failed to save component due to an internal error"}),

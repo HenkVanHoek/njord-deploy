@@ -77,7 +77,26 @@ function buildDeepLinkBanner() {
             urlParams.get('pkg') ||
             urlParams.get('stack') ||
             urlParams.get('preset');
-        if (targetPkg === 'loes-ai-studio') {
+        const loesBanners = {
+            'loes-ai-studio': {
+                title: 'Loes.ai Sovereign AI Studio',
+                desc: 'Open WebUI, LiteLLM, Speaches spraakherkenning en SearXNG websearch worden direct klaargezet.'
+            },
+            'loes-team-chat': {
+                title: 'Loes.ai Team & MCP Workspace',
+                desc: 'LibreChat multi-user workspace en LiteLLM EU gateway worden direct klaargezet voor installatie.'
+            },
+            'loes-doc-rag': {
+                title: 'Loes.ai Document & Knowledge RAG',
+                desc: 'AnythingLLM privé document-chat (LanceDB + CPU embeddings) en LiteLLM worden direct klaargezet.'
+            },
+            'loes-agent-workflows': {
+                title: 'Loes.ai AI Agents & Workflows',
+                desc: 'n8n workflow automation en LiteLLM EU gateway worden direct klaargezet voor installatie.'
+            }
+        };
+        if (targetPkg && Object.prototype.hasOwnProperty.call(loesBanners, targetPkg)) {
+            const banner = loesBanners[targetPkg];
             return `
                 <div class="alert alert-primary border-primary d-flex align-items-center mb-4 text-start shadow-sm mx-auto" style="max-width: 500px;" role="alert">
                     <div class="p-2 bg-primary bg-opacity-10 rounded-circle me-3 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
@@ -85,8 +104,8 @@ function buildDeepLinkBanner() {
                     </div>
                     <div class="flex-grow-1">
                         <span class="badge bg-primary text-white mb-1"><i class="fa-solid fa-wand-magic-sparkles me-1"></i>1-Click Turnkey Stack</span>
-                        <h6 class="alert-heading mb-0 fw-bold">Loes.ai Sovereign AI Studio</h6>
-                        <p class="small text-muted mb-0">Open WebUI, LiteLLM en Speaches spraakherkenning worden direct klaargezet voor installatie.</p>
+                        <h6 class="alert-heading mb-0 fw-bold">${banner.title}</h6>
+                        <p class="small text-muted mb-0">${banner.desc}</p>
                     </div>
                 </div>`;
         }

@@ -264,7 +264,9 @@ class TestRunnerManager:
             if skip_passed:
                 cmd.append("--skip-passed")
 
-        logger.info(f"Launching test process ({target_type}): {' '.join(cmd)}")
+        safe_target = str(target_type).replace("\r", "").replace("\n", "")
+        safe_cmd = " ".join(cmd).replace("\r", "").replace("\n", "")
+        logger.info(f"Launching test process ({safe_target}): {safe_cmd}")
 
         def run_worker():
             # noinspection PyBroadException
@@ -1452,9 +1454,11 @@ def create_app() -> Flask:
             )
             return jsonify({"status": "success", **summary}), 200
         except ValueError as exc:
-            return jsonify({"error": str(exc)}), 400
+            logger.warning("Invalid NixOS catalog sync parameters: %s", exc)
+            return jsonify({"error": "Invalid NixOS catalog sync parameters."}), 400
         except Exception as exc:
-            return jsonify({"error": f"Catalog sync failed: {exc}"}), 500
+            logger.error("NixOS catalog sync failed: %s", exc, exc_info=True)
+            return jsonify({"error": "Catalog sync failed."}), 500
 
     @app.route("/api/packages", methods=["GET"])
     def get_packages() -> Response:

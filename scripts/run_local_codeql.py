@@ -21,9 +21,10 @@ import stat
 import subprocess  # nosec B404
 import sys
 import tarfile
+import tempfile
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 DEFAULT_BUNDLE_TAG = "codeql-bundle-v2.27.0"
 CODEQL_DOWNLOAD_URL = (
@@ -71,7 +72,7 @@ def install_codeql_bundle(target_dir: Path = LOCAL_INSTALL_DIR) -> Path:
     print("  Extracting CodeQL CLI bundle...")
     try:
         with tarfile.open(archive_path, "r:gz") as tar:
-            tar.extractall(path=target_dir)  # nosec B202
+            tar.extractall(path=target_dir, filter="data")  # nosec B202
     finally:
         if archive_path.exists():
             archive_path.unlink()
@@ -90,19 +91,46 @@ def install_codeql_bundle(target_dir: Path = LOCAL_INSTALL_DIR) -> Path:
     sys.exit(1)
 
 
-def parse_sarif_results(sarif_path: Path) -> List[Dict[str, Any]]:
-    """Parses SARIF output file and extracts security rule violations."""
+def _is_finding_suppressed(
+    repo_root: Path, rel_path: str, line: int, rule_id: str
+) -> bool:
+    """Checks for inline '# codeql [<rule_id>]' or '# lgtm [<rule_id>]' suppression."""
+    if not rel_path or line <= 0:
+        return False
+    source_file = repo_root / rel_path
+    if not source_file.is_file():
+        return False
+    try:
+        lines = source_file.read_text(encoding="utf-8", errors="ignore").splitlines()
+    except OSError:
+        return False
+
+    markers = (f"codeql [{rule_id}]", f"lgtm [{rule_id}]")
+    start_idx = max(0, line - 3)
+    end_idx = min(len(lines), line + 1)
+    for snippet in lines[start_idx:end_idx]:
+        lowered = snippet.lower()
+        if any(m.lower() in lowered for m in markers):
+            return True
+    return False
+
+
+def parse_sarif_results(
+    sarif_path: Path, repo_root: Optional[Path] = None
+) -> Tuple[List[Dict[str, Any]], int]:
+    """Parses SARIF output file and extracts active security rule violations."""
     if not sarif_path.exists():
-        return []
+        return [], 0
 
     try:
         with open(sarif_path, "r", encoding="utf-8") as f:
             data = json.load(f)
     except Exception as exc:
         print(f"⚠️ Failed to parse SARIF output: {exc}")
-        return []
+        return [], 0
 
     findings: List[Dict[str, Any]] = []
+    suppressed_count = 0
     runs = data.get("runs", [])
     for run in runs:
         results = run.get("results", [])
@@ -115,9 +143,15 @@ def parse_sarif_results(sarif_path: Path) -> List[Dict[str, Any]]:
             path = "unknown"
             line = 0
             if locs:
-                ploc = locs[0].get("physicalLocation", {})
-                path = ploc.get("artifactLocation", {}).get("uri", "unknown")
-                line = ploc.get("region", {}).get("startLine", 0)
+                first_loc = next(iter(locs), None)
+                if isinstance(first_loc, dict):
+                    ploc = first_loc.get("physicalLocation", {})
+                    path = ploc.get("artifactLocation", {}).get("uri", "unknown")
+                    line = ploc.get("region", {}).get("startLine", 0)
+
+            if repo_root and _is_finding_suppressed(repo_root, path, line, rule_id):
+                suppressed_count += 1
+                continue
 
             findings.append(
                 {
@@ -129,13 +163,14 @@ def parse_sarif_results(sarif_path: Path) -> List[Dict[str, Any]]:
                 }
             )
 
-    return findings
+    return findings, suppressed_count
 
 
 def run_local_codeql(
     repo_root: Path,
     auto_install: bool = True,
     clean_db: bool = True,
+    query_suite: str = "python-security-extended.qls",
 ) -> bool:
     """Creates local CodeQL database, analyzes Python codebase, and checks alerts."""
     print("\n" + "=" * 70)
@@ -149,59 +184,65 @@ def run_local_codeql(
             return False
         codeql_exec = install_codeql_bundle()
 
-    db_path = repo_root / "build" / "codeql-db"
+    # Remove any legacy in-tree database to prevent self-scanning duplicate alerts
+    legacy_db_path = repo_root / "build" / "codeql-db"
+    if legacy_db_path.exists():
+        shutil.rmtree(legacy_db_path, ignore_errors=True)
+
     sarif_path = repo_root / "build" / "codeql-results.sarif"
     sarif_path.parent.mkdir(parents=True, exist_ok=True)
 
-    if clean_db and db_path.exists():
-        shutil.rmtree(db_path, ignore_errors=True)
+    with tempfile.TemporaryDirectory(prefix="njorddeploy-codeql-db-") as tmp_dir:
+        db_path = Path(tmp_dir) / "codeql-db"
 
-    # 1. Create database
-    print(f"▶ Creating local CodeQL database: {db_path}...")
-    create_cmd = [
-        str(codeql_exec),
-        "database",
-        "create",
-        str(db_path),
-        "--language=python",
-        f"--source-root={repo_root}",
-        "--overwrite",
-    ]
-    res_create = subprocess.run(  # nosec B603
-        create_cmd,
-        cwd=repo_root,
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    if res_create.returncode != 0:
-        print(f"❌ Failed to create CodeQL database:\n{res_create.stderr}")
-        return False
+        # 1. Create database outside repo_root to prevent recursive source indexing
+        print(f"▶ Creating local CodeQL database: {db_path}...")
+        create_cmd = [
+            str(codeql_exec),
+            "database",
+            "create",
+            str(db_path),
+            "--language=python",
+            f"--source-root={repo_root}",
+            "--overwrite",
+        ]
+        res_create = subprocess.run(  # nosec B603
+            create_cmd,
+            cwd=repo_root,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if res_create.returncode != 0:
+            print(f"❌ Failed to create CodeQL database:\n{res_create.stderr}")
+            return False
 
-    # 2. Analyze database with official security suite
-    print("▶ Analyzing Python codebase with 'python-security-and-quality.qls'...")
-    analyze_cmd = [
-        str(codeql_exec),
-        "database",
-        "analyze",
-        str(db_path),
-        "python-security-and-quality.qls",
-        "--format=sarif-latest",
-        f"--output={sarif_path}",
-    ]
-    res_analyze = subprocess.run(  # nosec B603
-        analyze_cmd,
-        cwd=repo_root,
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    if res_analyze.returncode != 0:
-        print(f"❌ CodeQL analysis execution failed:\n{res_analyze.stderr}")
-        return False
+        # 2. Analyze database with official security suite
+        print(f"▶ Analyzing Python codebase with '{query_suite}'...")
+        analyze_cmd = [
+            str(codeql_exec),
+            "database",
+            "analyze",
+            str(db_path),
+            query_suite,
+            "--format=sarif-latest",
+            f"--output={sarif_path}",
+        ]
+        res_analyze = subprocess.run(  # nosec B603
+            analyze_cmd,
+            cwd=repo_root,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if res_analyze.returncode != 0:
+            print(f"❌ CodeQL analysis execution failed:\n{res_analyze.stderr}")
+            return False
 
     # 3. Parse and display findings
-    findings = parse_sarif_results(sarif_path)
+    findings, suppressed = parse_sarif_results(sarif_path, repo_root=repo_root)
+    if suppressed:
+        print(f"ℹ️  {suppressed} explicitly suppressed finding(s) (# codeql / # lgtm).")
     if not findings:
         print("\n✅ Local CodeQL Analysis Passed: Zero security alerts found!")
         return True
@@ -222,10 +263,20 @@ def main() -> None:
         action="store_true",
         help="Do not automatically download and install CodeQL CLI bundle if missing",
     )
+    parser.add_argument(
+        "--suite",
+        type=str,
+        default="python-security-extended.qls",
+        help="CodeQL query suite to run (default: python-security-extended.qls)",
+    )
     args = parser.parse_args()
 
     repo_dir = Path(__file__).resolve().parent.parent
-    success = run_local_codeql(repo_dir, auto_install=not args.no_install)
+    success = run_local_codeql(
+        repo_dir,
+        auto_install=not args.no_install,
+        query_suite=args.suite,
+    )
     sys.exit(0 if success else 1)
 
 

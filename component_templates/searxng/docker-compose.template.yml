@@ -1,6 +1,6 @@
 # status: "tested"
 # last_tested_version: "7.4.11"
-# platform_notes: "Tested on Proxmox LXC: docker (2026.9.13-d4ce87c23, 2026-09-14), podman (7.4.11, 2026-09-14); Proxmox VM: docker (2026.9.13-d4ce87c23, 2026-09-14), podman (7.4.11, 2026-09-14)."
+# platform_notes: "Tested on Proxmox LXC: docker (7.4.11, 2026-12-24), podman (7.4.11, 2026-12-24); Proxmox VM: docker (2026.9.13-d4ce87c23, 2026-09-14), podman (7.4.11, 2026-09-14)."
 # breaking_changes: none
 services:
   searxng:
@@ -9,7 +9,7 @@ services:
     ports:
       - "{{ SEARXNG_WEB_PORT }}:8080"
     environment:
-      - "SEARXNG_BASE_URL=http://{{ SEARXNG_WEB_PORT }}"
+      - "SEARXNG_BASE_URL=http://localhost:{{ SEARXNG_WEB_PORT | default('8888') }}/"
       - "SEARXNG_SECRET_KEY={{ SEARXNG_SECRET }}"
       - "SEARXNG_REDIS_URL=redis://njorddeploy-searxng-redis:6379/0"
     volumes:

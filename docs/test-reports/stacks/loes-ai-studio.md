@@ -1,16 +1,16 @@
 # 📦 Stack Verification Report: Loes.ai Sovereign AI Studio
 
-> **Stack ID:** `loes-ai-studio` | **Status:** ✅ PASSED | **Last Verified:** 2026-10-20 19:26:17
+> **Stack ID:** `loes-ai-studio` | **Status:** ✅ PASSED | **Last Verified:** 2026-12-24 20:49:19
 
 ## Overview & Purpose
 
-Turnkey GDPR-compliant sovereign AI studio connecting Open WebUI and Speaches local voice transcription directly to the Loes.ai (HostYourAI) European sovereign LLM cluster.
+Turnkey GDPR-compliant sovereign AI studio connecting Open WebUI, Speaches local voice transcription, and SearXNG private web search directly to the Loes.ai (HostYourAI) European sovereign LLM cluster via LiteLLM.
 
 ### Test Environment & Parameters
 - **Hypervisor / Platform:** Proxmox VE 8.x
-- **Execution Target:** `VM` (PODMAN)
+- **Execution Target:** `LXC` (PODMAN)
 - **Host Bridge / Network:** Isolated Subnet (`10.99.0.x`)
-- **Services in Stack:** 3 modular containers
+- **Services in Stack:** 4 modular containers
 
 ## Stack Services Matrix
 
@@ -19,6 +19,7 @@ Turnkey GDPR-compliant sovereign AI studio connecting Open WebUI and Speaches lo
 | **Open WebUI** (`open-webui`) | ✅ Ready | Running | OK | Clean (No errors) | [Inspect](#details-open-webui) |
 | **LiteLLM AI Gateway** (`litellm`) | ✅ Ready | Running | OK | Clean (No errors) | [Inspect](#details-litellm) |
 | **Speaches Speech-to-Text & Audio** (`speaches`) | ✅ Ready | Running | OK | Clean (No errors) | [Inspect](#details-speaches) |
+| **SearXNG** (`searxng`) | ✅ Ready | Running | OK | Clean (No errors) | [Inspect](#details-searxng) |
 
 ---
 
@@ -33,11 +34,12 @@ Expand each section below to inspect ports, auth protocol, and upstream project 
 
 #### Upstream Project & Configuration Docs:
 - 🌐 **Official Website / Repo:** [https://openwebui.com/](https://openwebui.com/)
-- 💡 **Post-Install Guide:** *Open Open WebUI web UI and complete the initial onboarding setup.*
+- 📖 **Configuration Manual:** [https://docs.openwebui.com/](https://docs.openwebui.com/)
+- 💡 **Post-Install Guide:** *Open Open WebUI on port 3000 and create the initial admin account. In the Loes.ai Sovereign AI Studio stack, LiteLLM (model: loes), Speaches voice transcription, and SearXNG private web search are automatically pre-wired.*
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.135:3000`
+- **Web UI Endpoint:** `http://10.99.0.138:3000`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/open-webui`)
 
@@ -56,11 +58,12 @@ restart_policy: unless-stopped
 
 #### Upstream Project & Configuration Docs:
 - 🌐 **Official Website / Repo:** [https://github.com/BerriAI/litellm](https://github.com/BerriAI/litellm)
-- 💡 **Post-Install Guide:** *Open LiteLLM AI Gateway web UI and complete the initial onboarding setup.*
+- 📖 **Configuration Manual:** [https://docs.litellm.ai/](https://docs.litellm.ai/)
+- 💡 **Post-Install Guide:** *Open LiteLLM AI Gateway on port 4000 (API Key = LITELLM_MASTER_KEY) to manage keys, budgets, and EU Sovereign models (loes -> loes-large-eu-eurollm-22b-2512). Connect local IDE/coding clients (hyai, OpenCode, Cline, Roo Code, Continue, Aider) with: OPENAI_API_BASE=http://<target-ip>:4000/v1, OPENAI_API_KEY=<LITELLM_MASTER_KEY>, model=loes.*
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.135:4000`
+- **Web UI Endpoint:** `http://10.99.0.138:4000`
 - **Onboarding / Auth Protocol:** `wizard`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/litellm`)
 
@@ -83,13 +86,35 @@ restart_policy: unless-stopped
 
 #### Deployment Runtime Parameters:
 - **Port Bindings:** `Host/Standard`
-- **Web UI Endpoint:** `http://10.99.0.135:8008`
+- **Web UI Endpoint:** `http://10.99.0.138:8008`
 - **Onboarding / Auth Protocol:** `none`
 - **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/speaches`)
 
 ```yaml
 # NjordDeploy verified configuration preview for speaches
 service: speaches
+status: healthy
+restart_policy: unless-stopped
+```
+</details>
+
+<details id="details-searxng">
+<summary>🔍 <b>Component Inspection: SearXNG (<code>searxng</code>)</b></summary>
+
+**Description:** Privacy-respecting metasearch engine.
+
+#### Upstream Project & Configuration Docs:
+- 💡 **Post-Install Guide:** *Open SearXNG web UI and complete the initial onboarding setup.*
+
+#### Deployment Runtime Parameters:
+- **Port Bindings:** `Host/Standard`
+- **Web UI Endpoint:** `http://10.99.0.138:8888`
+- **Onboarding / Auth Protocol:** `wizard`
+- **Volume Mapping:** Isolated Persistent Storage (`/opt/njorddeploy/searxng`)
+
+```yaml
+# NjordDeploy verified configuration preview for searxng
+service: searxng
 status: healthy
 restart_policy: unless-stopped
 ```

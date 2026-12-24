@@ -5,6 +5,8 @@ import logging
 
 from flask import Flask, abort, jsonify, request
 
+from utils.security_utils import sanitize_log_value
+
 from .context import EditorAppContext
 
 
@@ -36,7 +38,12 @@ def register_catalog_admin_routes(flask_app: Flask, ctx: EditorAppContext) -> No
         except ValueError:
             abort(404, "Group not found or rename failed")
         except Exception as e:
-            logging.error(f"Failed to rename group {group_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to rename group %s: %s",
+                sanitize_log_value(group_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, "Internal error renaming group")
 
     @flask_app.route("/api/groups/<group_id>", methods=["DELETE"])
@@ -47,7 +54,12 @@ def register_catalog_admin_routes(flask_app: Flask, ctx: EditorAppContext) -> No
         except ValueError:
             abort(400, "Failed to delete group")
         except Exception as e:
-            logging.error(f"Failed to delete group {group_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to delete group %s: %s",
+                sanitize_log_value(group_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, "Internal error deleting group")
 
     @flask_app.route("/api/groups", methods=["GET"])
@@ -74,7 +86,12 @@ def register_catalog_admin_routes(flask_app: Flask, ctx: EditorAppContext) -> No
             cm.update_package_metadata(pkg_id, data)
             return jsonify({"status": "updated"}), 200
         except Exception as e:
-            logging.error(f"Failed to update package {pkg_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to update package %s: %s",
+                sanitize_log_value(pkg_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(400, "Failed to update package metadata")
 
     @flask_app.route("/api/packages/<pkg_id>", methods=["DELETE"])
@@ -85,7 +102,12 @@ def register_catalog_admin_routes(flask_app: Flask, ctx: EditorAppContext) -> No
         except ValueError:
             abort(400, "Failed to delete package")
         except Exception as e:
-            logging.error(f"Failed to delete package {pkg_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to delete package %s: %s",
+                sanitize_log_value(pkg_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, "Internal error deleting package")
 
     @flask_app.route("/api/generate_auth_hash", methods=["POST"])

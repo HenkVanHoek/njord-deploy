@@ -251,3 +251,8 @@ def redact_credentials(
 
 
 mask_passwords = redact_credentials
+
+
+def sanitize_log_value(value: object) -> str:
+    """Strips CR/LF characters from untrusted values to prevent log injection."""
+    return str(value).replace("\r", "").replace("\n", "")

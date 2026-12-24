@@ -6,6 +6,8 @@ from pathlib import Path
 
 from flask import Flask, abort, jsonify, request
 
+from utils.security_utils import sanitize_log_value
+
 from .context import EditorAppContext
 
 TEXT_DIFF_SUFFIXES = (
@@ -138,7 +140,12 @@ def _handle_git_upload_component(ctx: EditorAppContext, comp_id: str):
             500,
         )
     except Exception as e:
-        logging.error(f"Failed to upload component {comp_id}: {e}", exc_info=True)
+        logging.error(
+            "Failed to upload component %s: %s",
+            sanitize_log_value(comp_id),
+            sanitize_log_value(e),
+            exc_info=True,
+        )
         return (
             jsonify({"error": "Failed to upload component due to an internal error"}),
             500,
@@ -219,7 +226,12 @@ def _handle_sync_diff(ctx: EditorAppContext, comp_id: str):
             200,
         )
     except Exception as e:
-        logging.error(f"Failed to get diff for component {comp_id}: {e}", exc_info=True)
+        logging.error(
+            "Failed to get diff for component %s: %s",
+            sanitize_log_value(comp_id),
+            sanitize_log_value(e),
+            exc_info=True,
+        )
         abort(500, f"Internal error getting diff for {comp_id}")
 
 
@@ -309,7 +321,12 @@ def _handle_sync_component(ctx: EditorAppContext, comp_id: str):
             500,
         )
     except Exception as e:
-        logging.error(f"Failed to sync component {comp_id}: {e}", exc_info=True)
+        logging.error(
+            "Failed to sync component %s: %s",
+            sanitize_log_value(comp_id),
+            sanitize_log_value(e),
+            exc_info=True,
+        )
         abort(500, f"Internal error syncing component {comp_id}")
 
 

@@ -11,7 +11,7 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 import yaml
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from jinja2 import Template
+from jinja2 import Environment, select_autoescape
 
 from drivers.nixos_catalog import (
     HARDWARE_DECLARATION_RE,
@@ -262,7 +262,10 @@ class NixConfigRenderer:
                 ):
                     # noinspection PyBroadException
                     try:
-                        rendered_v = Template(v).render(**context)
+                        jinja_env = Environment(
+                            autoescape=select_autoescape(["html", "xml"])
+                        )
+                        rendered_v = jinja_env.from_string(v).render(**context)
                         if rendered_v != v:
                             context[k] = rendered_v
                             changed = True
@@ -636,7 +639,8 @@ class NixConfigRenderer:
             secret_values_by_var[var_id] = str(context.get(var_id, ""))
             render_ctx[var_id] = f"{sentinel_prefix}{var_id}__"
 
-        rendered_yaml = Template(raw_tpl).render(**render_ctx)
+        jinja_env = Environment(autoescape=select_autoescape(["html", "xml"]))
+        rendered_yaml = jinja_env.from_string(raw_tpl).render(**render_ctx)
         rendered_yaml = self._expand_compose_env_vars(rendered_yaml, render_ctx)
         compose_data = yaml.safe_load(rendered_yaml)
         if not isinstance(compose_data, dict) or not isinstance(

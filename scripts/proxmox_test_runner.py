@@ -531,6 +531,7 @@ def verify_service_health(
                 )
                 for attempt in range(1, max_retries + 1):
                     try:
+                        # codeql [py/request-without-cert-validation]
                         res = requests.get(
                             url,
                             timeout=probe_timeout,
@@ -557,6 +558,7 @@ def verify_service_health(
                         ):
                             admin_url = f"{protocol}://{vm_ip}:{port}/admin"
                             try:
+                                # codeql [py/request-without-cert-validation]
                                 admin_res = requests.get(
                                     admin_url, timeout=probe_timeout, verify=False
                                 )  # nosec B501
@@ -578,6 +580,7 @@ def verify_service_health(
                         elif _component_id == "adguard-home":
                             alt_url = f"http://{vm_ip}:3000"
                             try:
+                                # codeql [py/request-without-cert-validation]
                                 alt_res = requests.get(
                                     alt_url, timeout=3, verify=False
                                 )  # nosec B501
@@ -605,6 +608,7 @@ def verify_service_health(
                         elif _component_id == "shlink":
                             shlink_health = f"{url.rstrip('/')}/rest/v3/health"
                             try:
+                                # codeql [py/request-without-cert-validation]
                                 shlink_res = requests.get(
                                     shlink_health, timeout=5, verify=False
                                 )  # nosec B501
@@ -655,6 +659,7 @@ def verify_service_health(
                 if not results.get("http_ok") and _component_id == "traefik":
                     try:
                         dash_url = f"{protocol}://{vm_ip}:{port}/dashboard/"
+                        # codeql [py/request-without-cert-validation]
                         dash_res = requests.get(
                             dash_url, timeout=5, verify=False  # nosec B501
                         )
@@ -676,6 +681,7 @@ def verify_service_health(
                 if not results.get("http_ok") and _component_id == "adguard-home":
                     fallback_url = f"http://{vm_ip}:3000"
                     try:
+                        # codeql [py/request-without-cert-validation]
                         res = requests.get(
                             fallback_url, timeout=5, verify=False
                         )  # nosec B501

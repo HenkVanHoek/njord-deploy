@@ -273,14 +273,14 @@
         "error_message": ""
     },
     {
-        "timestamp": "2026-10-20 19:02:07",
+        "timestamp": "2026-12-24 20:32:46",
         "package_id": "loes-ai-studio",
         "package_name": "Loes.ai Sovereign AI Studio",
         "status": "success",
         "mode": "lxc",
         "engine": "docker",
-        "vmid": 107,
-        "ip": "192.168.178.199",
+        "vmid": 109,
+        "ip": "192.168.178.136",
         "deployment": "success",
         "components": {
             "open-webui": {
@@ -290,7 +290,7 @@
                 "error_message": "",
                 "detected_version": null,
                 "screenshot_path": null,
-                "http_url": "http://192.168.178.199:3000",
+                "http_url": "http://192.168.178.136:3000",
                 "first_run_auth_type": "wizard",
                 "first_run_token": null
             },
@@ -301,7 +301,7 @@
                 "error_message": "",
                 "detected_version": null,
                 "screenshot_path": null,
-                "http_url": "http://192.168.178.199:4000",
+                "http_url": "http://192.168.178.136:4000",
                 "first_run_auth_type": "wizard",
                 "first_run_token": null
             },
@@ -312,23 +312,34 @@
                 "error_message": "",
                 "detected_version": null,
                 "screenshot_path": null,
-                "http_url": "http://192.168.178.199:8008",
+                "http_url": "http://192.168.178.136:8008",
                 "first_run_auth_type": "none",
+                "first_run_token": null
+            },
+            "searxng": {
+                "running": true,
+                "http_ok": true,
+                "logs_error": false,
+                "error_message": "",
+                "detected_version": null,
+                "screenshot_path": null,
+                "http_url": "http://192.168.178.136:8888",
+                "first_run_auth_type": "wizard",
                 "first_run_token": null
             }
         },
-        "report_file": "PROXMOX_PACKAGE_TESTS_loes-ai-studio_lxc_docker_20261020_190207.md",
+        "report_file": "PROXMOX_PACKAGE_TESTS_loes-ai-studio_lxc_docker_20261224_203246.md",
         "error_message": ""
     },
     {
-        "timestamp": "2026-10-20 19:14:15",
+        "timestamp": "2026-12-24 20:49:19",
         "package_id": "loes-ai-studio",
         "package_name": "Loes.ai Sovereign AI Studio",
         "status": "success",
         "mode": "lxc",
         "engine": "podman",
-        "vmid": 107,
-        "ip": "192.168.178.80",
+        "vmid": 109,
+        "ip": "192.168.178.138",
         "deployment": "success",
         "components": {
             "open-webui": {
@@ -338,7 +349,7 @@
                 "error_message": "",
                 "detected_version": null,
                 "screenshot_path": null,
-                "http_url": "http://192.168.178.80:3000",
+                "http_url": "http://192.168.178.138:3000",
                 "first_run_auth_type": "wizard",
                 "first_run_token": null
             },
@@ -349,7 +360,7 @@
                 "error_message": "",
                 "detected_version": null,
                 "screenshot_path": null,
-                "http_url": "http://192.168.178.80:4000",
+                "http_url": "http://192.168.178.138:4000",
                 "first_run_auth_type": "wizard",
                 "first_run_token": null
             },
@@ -360,12 +371,23 @@
                 "error_message": "",
                 "detected_version": null,
                 "screenshot_path": null,
-                "http_url": "http://192.168.178.80:8008",
+                "http_url": "http://192.168.178.138:8008",
                 "first_run_auth_type": "none",
+                "first_run_token": null
+            },
+            "searxng": {
+                "running": true,
+                "http_ok": true,
+                "logs_error": false,
+                "error_message": "",
+                "detected_version": null,
+                "screenshot_path": null,
+                "http_url": "http://192.168.178.138:8888",
+                "first_run_auth_type": "wizard",
                 "first_run_token": null
             }
         },
-        "report_file": "PROXMOX_PACKAGE_TESTS_loes-ai-studio_lxc_podman_20261020_191415.md",
+        "report_file": "PROXMOX_PACKAGE_TESTS_loes-ai-studio_lxc_podman_20261224_204919.md",
         "error_message": ""
     },
     {
@@ -462,6 +484,228 @@
             }
         },
         "report_file": "PROXMOX_PACKAGE_TESTS_loes-ai-studio_vm_podman_20261020_192617.md",
+        "error_message": ""
+    },
+    {
+        "timestamp": "2026-12-24 20:30:20",
+        "package_id": "loes-agent-workflows",
+        "package_name": "Loes.ai AI Agents & Workflows",
+        "status": "success",
+        "mode": "lxc",
+        "engine": "docker",
+        "vmid": 109,
+        "ip": "192.168.178.136",
+        "deployment": "success",
+        "components": {
+            "n8n": {
+                "running": true,
+                "http_ok": true,
+                "logs_error": false,
+                "error_message": "",
+                "detected_version": null,
+                "screenshot_path": null,
+                "http_url": "http://192.168.178.136:5678",
+                "first_run_auth_type": "wizard",
+                "first_run_token": null
+            },
+            "litellm": {
+                "running": true,
+                "http_ok": true,
+                "logs_error": false,
+                "error_message": "",
+                "detected_version": null,
+                "screenshot_path": null,
+                "http_url": "http://192.168.178.136:4000",
+                "first_run_auth_type": "wizard",
+                "first_run_token": null
+            }
+        },
+        "report_file": "PROXMOX_PACKAGE_TESTS_loes-agent-workflows_lxc_docker_20261224_203020.md",
+        "error_message": ""
+    },
+    {
+        "timestamp": "2026-12-24 20:36:09",
+        "package_id": "loes-doc-rag",
+        "package_name": "Loes.ai Document & Knowledge RAG",
+        "status": "success",
+        "mode": "lxc",
+        "engine": "docker",
+        "vmid": 109,
+        "ip": "192.168.178.136",
+        "deployment": "success",
+        "components": {
+            "anythingllm": {
+                "running": true,
+                "http_ok": true,
+                "logs_error": false,
+                "error_message": "",
+                "detected_version": null,
+                "screenshot_path": null,
+                "http_url": "http://192.168.178.136:3001",
+                "first_run_auth_type": "wizard",
+                "first_run_token": null
+            },
+            "litellm": {
+                "running": true,
+                "http_ok": true,
+                "logs_error": false,
+                "error_message": "",
+                "detected_version": null,
+                "screenshot_path": null,
+                "http_url": "http://192.168.178.136:4000",
+                "first_run_auth_type": "wizard",
+                "first_run_token": null
+            }
+        },
+        "report_file": "PROXMOX_PACKAGE_TESTS_loes-doc-rag_lxc_docker_20261224_203609.md",
+        "error_message": ""
+    },
+    {
+        "timestamp": "2026-12-24 20:38:55",
+        "package_id": "loes-team-chat",
+        "package_name": "Loes.ai Team & MCP Workspace",
+        "status": "success",
+        "mode": "lxc",
+        "engine": "docker",
+        "vmid": 109,
+        "ip": "192.168.178.136",
+        "deployment": "success",
+        "components": {
+            "librechat": {
+                "running": true,
+                "http_ok": true,
+                "logs_error": false,
+                "error_message": "",
+                "detected_version": null,
+                "screenshot_path": null,
+                "http_url": "http://192.168.178.136:3080",
+                "first_run_auth_type": "wizard",
+                "first_run_token": null
+            },
+            "litellm": {
+                "running": true,
+                "http_ok": true,
+                "logs_error": false,
+                "error_message": "",
+                "detected_version": null,
+                "screenshot_path": null,
+                "http_url": "http://192.168.178.136:4000",
+                "first_run_auth_type": "wizard",
+                "first_run_token": null
+            }
+        },
+        "report_file": "PROXMOX_PACKAGE_TESTS_loes-team-chat_lxc_docker_20261224_203855.md",
+        "error_message": ""
+    },
+    {
+        "timestamp": "2026-12-24 20:42:57",
+        "package_id": "loes-agent-workflows",
+        "package_name": "Loes.ai AI Agents & Workflows",
+        "status": "success",
+        "mode": "lxc",
+        "engine": "podman",
+        "vmid": 109,
+        "ip": "192.168.178.138",
+        "deployment": "success",
+        "components": {
+            "n8n": {
+                "running": true,
+                "http_ok": true,
+                "logs_error": false,
+                "error_message": "",
+                "detected_version": null,
+                "screenshot_path": null,
+                "http_url": "http://192.168.178.138:5678",
+                "first_run_auth_type": "wizard",
+                "first_run_token": null
+            },
+            "litellm": {
+                "running": true,
+                "http_ok": true,
+                "logs_error": false,
+                "error_message": "",
+                "detected_version": null,
+                "screenshot_path": null,
+                "http_url": "http://192.168.178.138:4000",
+                "first_run_auth_type": "wizard",
+                "first_run_token": null
+            }
+        },
+        "report_file": "PROXMOX_PACKAGE_TESTS_loes-agent-workflows_lxc_podman_20261224_204257.md",
+        "error_message": ""
+    },
+    {
+        "timestamp": "2026-12-24 20:59:09",
+        "package_id": "loes-doc-rag",
+        "package_name": "Loes.ai Document & Knowledge RAG",
+        "status": "success",
+        "mode": "lxc",
+        "engine": "podman",
+        "vmid": 109,
+        "ip": "192.168.178.138",
+        "deployment": "success",
+        "components": {
+            "anythingllm": {
+                "running": true,
+                "http_ok": true,
+                "logs_error": false,
+                "error_message": "",
+                "detected_version": null,
+                "screenshot_path": null,
+                "http_url": "http://192.168.178.138:3001",
+                "first_run_auth_type": "wizard",
+                "first_run_token": null
+            },
+            "litellm": {
+                "running": true,
+                "http_ok": true,
+                "logs_error": false,
+                "error_message": "",
+                "detected_version": null,
+                "screenshot_path": null,
+                "http_url": "http://192.168.178.138:4000",
+                "first_run_auth_type": "wizard",
+                "first_run_token": null
+            }
+        },
+        "report_file": "PROXMOX_PACKAGE_TESTS_loes-doc-rag_lxc_podman_20261224_205909.md",
+        "error_message": ""
+    },
+    {
+        "timestamp": "2026-12-24 21:05:37",
+        "package_id": "loes-team-chat",
+        "package_name": "Loes.ai Team & MCP Workspace",
+        "status": "success",
+        "mode": "lxc",
+        "engine": "podman",
+        "vmid": 109,
+        "ip": "192.168.178.138",
+        "deployment": "success",
+        "components": {
+            "librechat": {
+                "running": true,
+                "http_ok": true,
+                "logs_error": false,
+                "error_message": "",
+                "detected_version": null,
+                "screenshot_path": null,
+                "http_url": "http://192.168.178.138:3080",
+                "first_run_auth_type": "wizard",
+                "first_run_token": null
+            },
+            "litellm": {
+                "running": true,
+                "http_ok": true,
+                "logs_error": false,
+                "error_message": "",
+                "detected_version": null,
+                "screenshot_path": null,
+                "http_url": "http://192.168.178.138:4000",
+                "first_run_auth_type": "wizard",
+                "first_run_token": null
+            }
+        },
+        "report_file": "PROXMOX_PACKAGE_TESTS_loes-team-chat_lxc_podman_20261224_210537.md",
         "error_message": ""
     }
 ]

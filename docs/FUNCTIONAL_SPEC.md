@@ -651,7 +651,7 @@ repeatable, isolated environment.
 **Acceptance Criteria:**
 - **Given** a package test run is launched via the Proxmox GUI or `scripts/proxmox_package_test_runner.py`,
 - **When** the 4-way matrix is selected (`--engine both --mode both`),
-- **Then** each of the 11 Turnkey Packages is deployed to isolated, clean hypervisor instances,
+- **Then** each of the 14 Turnkey Packages is deployed to isolated, clean hypervisor instances,
 - **And** all constituent services pass HTTP health check probes, container run states, and log analysis without errors.
 
 #### Story: Autonomous Watchdog Supervision & Signal Alerts

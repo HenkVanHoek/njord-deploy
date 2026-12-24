@@ -9,6 +9,7 @@ from typing import Any
 from flask import Flask, jsonify, request
 
 from configurator_app.routes.context import AppContext
+from utils.security_utils import sanitize_log_value
 
 
 def _build_software_groups(ctx: AppContext) -> dict[str, Any]:
@@ -154,7 +155,10 @@ def _handle_validate_selection(ctx: AppContext) -> Any:
                     base_template_path, component_id
                 )
             except ValueError:
-                logging.warning(f"Validation failed for component ID: {component_id}")
+                logging.warning(
+                    "Validation failed for component ID: %s",
+                    sanitize_log_value(component_id),
+                )
                 return (
                     jsonify(
                         {
@@ -268,7 +272,11 @@ def _handle_system_analyze(ctx: AppContext) -> Any:
     )
     snapshot, err = scanner.get_system_snapshot(device.get("ip"))
     if err:
-        logging.error(f"Pre-deployment analysis failed for {device.get('ip')}: {err}")
+        logging.error(
+            "Pre-deployment analysis failed for %s: %s",
+            sanitize_log_value(device.get("ip")),
+            sanitize_log_value(err),
+        )
         return (
             jsonify(
                 {"error": f"Failed to retrieve system details for analysis: {err}"}

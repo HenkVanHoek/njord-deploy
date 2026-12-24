@@ -8,6 +8,7 @@ from pathlib import Path
 from flask import Flask, abort, jsonify, render_template, request, send_from_directory
 
 from utils.resource_utils import resource_path
+from utils.security_utils import sanitize_log_value
 
 from .context import EditorAppContext
 
@@ -55,11 +56,18 @@ def _register_component_crud_routes(flask_app: Flask, ctx: EditorAppContext) -> 
         except KeyError:
             abort(404, f"Component '{comp_id}' not found")
         except ValueError as e:
-            logging.warning(f"Invalid metadata for {comp_id}: {e}")
+            logging.warning(
+                "Invalid metadata for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+            )
             return jsonify({"error": "Invalid component metadata"}), 400
         except Exception as e:
             logging.error(
-                f"Failed to update metadata for {comp_id}: {e}", exc_info=True
+                "Failed to update metadata for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
             )
             abort(500, "Internal error updating component metadata")
 
@@ -80,7 +88,10 @@ def _register_component_crud_routes(flask_app: Flask, ctx: EditorAppContext) -> 
             abort(409, "Component already exists or invalid ID format")
         except Exception as e:
             logging.error(
-                f"Failed to create component {component_id}: {e}", exc_info=True
+                "Failed to create component %s: %s",
+                sanitize_log_value(component_id),
+                sanitize_log_value(e),
+                exc_info=True,
             )
             abort(500, "Internal error creating component")
 
@@ -92,7 +103,12 @@ def _register_component_crud_routes(flask_app: Flask, ctx: EditorAppContext) -> 
         except KeyError:
             abort(404, f"Component '{comp_id}' not found")
         except Exception as e:
-            logging.error(f"Failed to delete component {comp_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to delete component %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, "Internal error deleting component")
 
     @flask_app.route("/api/components/<comp_id>/mark-tested", methods=["POST"])
@@ -115,7 +131,10 @@ def _register_component_crud_routes(flask_app: Flask, ctx: EditorAppContext) -> 
             abort(404, f"Component '{comp_id}' not found")
         except Exception as e:
             logging.error(
-                f"Failed to mark component {comp_id} as tested: {e}", exc_info=True
+                "Failed to mark component %s as tested: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
             )
             abort(500, f"Internal error marking component {comp_id} as tested")
 
@@ -133,7 +152,12 @@ def _register_component_files_routes(flask_app: Flask, ctx: EditorAppContext) ->
             cm.update_component_variables(comp_id, payload)
             return jsonify({"status": "updated"}), 200
         except Exception as e:
-            logging.error(f"Failed to save variables for {comp_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to save variables for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, "Internal error saving component variables")
 
     @flask_app.route("/api/components/<comp_id>/template", methods=["GET"])
@@ -141,7 +165,12 @@ def _register_component_files_routes(flask_app: Flask, ctx: EditorAppContext) ->
         try:
             return cm.get_component_template_content(comp_id), 200
         except Exception as e:
-            logging.error(f"Failed to read template for {comp_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to read template for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, "Internal error reading component template")
 
     @flask_app.route("/api/components/<comp_id>/template", methods=["PUT"])
@@ -152,7 +181,12 @@ def _register_component_files_routes(flask_app: Flask, ctx: EditorAppContext) ->
             )
             return jsonify({"status": "updated"}), 200
         except Exception as e:
-            logging.error(f"Failed to save template for {comp_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to save template for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, "Internal error saving component template")
 
     @flask_app.route("/api/components/<comp_id>/configs", methods=["GET"])
@@ -160,7 +194,12 @@ def _register_component_files_routes(flask_app: Flask, ctx: EditorAppContext) ->
         try:
             return jsonify({"configs": cm.get_component_configs(comp_id)}), 200
         except Exception as e:
-            logging.error(f"Failed to read configs for {comp_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to read configs for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, "Internal error reading component configs")
 
     @flask_app.route(
@@ -175,7 +214,11 @@ def _register_component_files_routes(flask_app: Flask, ctx: EditorAppContext) ->
             abort(500, "Failed to save configuration template")
         except Exception as e:
             logging.error(
-                f"Failed to save config {filename} for {comp_id}: {e}", exc_info=True
+                "Failed to save config %s for %s: %s",
+                sanitize_log_value(filename),
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
             )
             abort(500, "Internal error saving component config")
 
@@ -189,7 +232,11 @@ def _register_component_files_routes(flask_app: Flask, ctx: EditorAppContext) ->
             abort(500, "Failed to delete configuration template")
         except Exception as e:
             logging.error(
-                f"Failed to delete config {filename} for {comp_id}: {e}", exc_info=True
+                "Failed to delete config %s for %s: %s",
+                sanitize_log_value(filename),
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
             )
             abort(500, "Internal error deleting component config")
 
@@ -212,11 +259,18 @@ def _register_component_meta_routes(flask_app: Flask, ctx: EditorAppContext) -> 
                 200,
             )
         except ValueError as e:
-            logging.warning(f"Validation failed for {comp_id}: {e}")
+            logging.warning(
+                "Validation failed for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+            )
             return jsonify({"error": "Template validation failed"}), 400
         except Exception as e:
             logging.error(
-                f"Unexpected validation error for {comp_id}: {e}", exc_info=True
+                "Unexpected validation error for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
             )
             abort(500, "Unexpected validation error occurred")
 
@@ -229,11 +283,16 @@ def _register_component_meta_routes(flask_app: Flask, ctx: EditorAppContext) -> 
             cm.validate_metadata_conflicts(comp_id, data.get("conflicts_with", []))
             return jsonify({"status": "valid"}), 200
         except ValueError as e:
-            logging.warning(f"Metadata conflicts validation failed: {e}")
+            logging.warning(
+                "Metadata conflicts validation failed: %s", sanitize_log_value(e)
+            )
             return jsonify({"error": "Metadata conflict validation failed"}), 400
         except Exception as e:
             logging.error(
-                f"Unexpected validation error for {comp_id}: {e}", exc_info=True
+                "Unexpected validation error for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
             )
             abort(500, "Unexpected validation error occurred")
 
@@ -249,7 +308,12 @@ def _register_component_meta_routes(flask_app: Flask, ctx: EditorAppContext) -> 
         except KeyError:
             abort(404, f"Component '{comp_id}' not found")
         except Exception as e:
-            logging.error(f"Failed to update group for {comp_id}: {e}", exc_info=True)
+            logging.error(
+                "Failed to update group for %s: %s",
+                sanitize_log_value(comp_id),
+                sanitize_log_value(e),
+                exc_info=True,
+            )
             abort(500, "Internal error updating component group")
 
     @flask_app.route("/api/components/order", methods=["PUT"])

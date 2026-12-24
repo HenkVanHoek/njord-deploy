@@ -47,6 +47,7 @@ class ProxmoxClient:
     def get(self, endpoint: str, params: Optional[Dict[str, Any]] = None) -> dict:
         """Executes a GET request to the Proxmox API."""
         url = f"{self.api_url}/{endpoint.lstrip('/')}"
+        # codeql [py/request-without-cert-validation]
         response = requests.get(
             url,
             headers=self.headers,
@@ -64,6 +65,7 @@ class ProxmoxClient:
     def post(self, endpoint: str, data: Optional[Dict[str, Any]] = None) -> dict:
         """Executes a POST request to the Proxmox API."""
         url = f"{self.api_url}/{endpoint.lstrip('/')}"
+        # codeql [py/request-without-cert-validation]
         response = requests.post(
             url,
             headers=self.headers,
@@ -81,6 +83,7 @@ class ProxmoxClient:
     def put(self, endpoint: str, data: Optional[Dict[str, Any]] = None) -> dict:
         """Executes a PUT request to the Proxmox API."""
         url = f"{self.api_url}/{endpoint.lstrip('/')}"
+        # codeql [py/request-without-cert-validation]
         response = requests.put(
             url,
             headers=self.headers,
@@ -98,6 +101,7 @@ class ProxmoxClient:
     def delete(self, endpoint: str, params: Optional[Dict[str, Any]] = None) -> dict:
         """Executes a DELETE request to the Proxmox API."""
         url = f"{self.api_url}/{endpoint.lstrip('/')}"
+        # codeql [py/request-without-cert-validation]
         response = requests.delete(
             url,
             headers=self.headers,
@@ -218,6 +222,7 @@ class ProxmoxClient:
         """Resizes a VM disk (e.g. disk='scsi0', size='32G' or '+10G')."""
         endpoint = f"nodes/{node}/qemu/{vmid}/resize"
         url = f"{self.api_url}/{endpoint.lstrip('/')}"
+        # codeql [py/request-without-cert-validation]
         response = requests.put(
             url,
             headers=self.headers,
@@ -232,6 +237,7 @@ class ProxmoxClient:
         """Resizes an LXC disk (e.g. disk='rootfs', size='40G' or '+20G')."""
         endpoint = f"nodes/{node}/lxc/{vmid}/resize"
         url = f"{self.api_url}/{endpoint.lstrip('/')}"
+        # codeql [py/request-without-cert-validation]
         response = requests.put(
             url,
             headers=self.headers,

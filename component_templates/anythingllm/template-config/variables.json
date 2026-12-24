@@ -1,0 +1,32 @@
+{
+    "variables": [
+        {
+            "default": "3001",
+            "description": "Port for the AnythingLLM web interface.",
+            "id": "ANYTHINGLLM_WEB_PORT",
+            "label": "AnythingLLM Web Port",
+            "type": "port"
+        },
+        {
+            "default": "njorddeploy-anythingllm-jwt-secret-change-me-2026",
+            "description": "Secret key (minimum 12 characters) for signing AnythingLLM session JWT tokens.",
+            "id": "ANYTHINGLLM_JWT_SECRET",
+            "label": "AnythingLLM JWT Secret",
+            "type": "password"
+        },
+        {
+            "default": "loes",
+            "description": "Default LLM model alias sent to LiteLLM (e.g. loes or loes-large-eu-eurollm-22b-2512).",
+            "id": "ANYTHINGLLM_DEFAULT_MODEL",
+            "label": "Default LLM Model",
+            "type": "text"
+        },
+        {
+            "default": "32768",
+            "description": "Context window token limit advertised to AnythingLLM for the configured LLM.",
+            "id": "ANYTHINGLLM_TOKEN_LIMIT",
+            "label": "Model Context Token Limit",
+            "type": "text"
+        }
+    ]
+}

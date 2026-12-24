@@ -6,7 +6,7 @@
 [![Container Engine](https://img.shields.io/badge/Engine-Docker%20%7C%20Rootless%20Podman-orange.svg)]()
 [![Privacy](https://img.shields.io/badge/GDPR-100%25%20Sovereign-green.svg)]()
 
-> Turnkey GDPR-compliant sovereign AI studio connecting Open WebUI and Speaches local voice transcription directly to the Loes.ai (HostYourAI) European sovereign LLM cluster.
+> Turnkey GDPR-compliant sovereign AI studio connecting Open WebUI, Speaches local voice transcription, and SearXNG private web search directly to the Loes.ai (HostYourAI) European sovereign LLM cluster via LiteLLM.
 
 ---
 
@@ -17,6 +17,7 @@
 | [`open-webui`](../../component_templates/open-webui/README.md) | AI & LLM Services | Open WebUI is an extensible, feature-rich, and user-friendly web interface for AI models and LLMs, supporting Ollama ... | [Open WebUI](https://openwebui.com/) |
 | [`litellm`](../../component_templates/litellm/README.md) | AI & LLM Services | LiteLLM is an AI gateway and LLM proxy that unifies access to 100+ Large Language Models (OpenAI, Gemini, Anthropic, ... | [LiteLLM AI Gateway](https://github.com/BerriAI/litellm) |
 | [`speaches`](../../component_templates/speaches/README.md) | AI & LLM Services | Speaches is an open-source, OpenAI-compatible Speech-to-Text (faster-whisper) and Text-to-Speech (Kokoro/Piper) serve... | [Speaches Speech-to-Text & Audio](https://github.com/speaches-ai/speaches) |
+| [`searxng`](../../component_templates/searxng/README.md) | Utilities | Privacy-respecting metasearch engine. | SearXNG |
 
 ---
 
@@ -28,6 +29,7 @@ flowchart TD
         open-webui["Open WebUI"]
         litellm["LiteLLM AI Gateway"]
         speaches["Speaches Speech-to-Text & Audio"]
+        searxng["SearXNG"]
     end
 ```
 

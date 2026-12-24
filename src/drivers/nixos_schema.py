@@ -167,10 +167,10 @@ class NixSchemaValidator:
                 idx += 1
                 continue
 
-            # Look for 'attr.path =' assignment outside lists
+            # Look for 'attr.path =' assignment outside lists (linear, no ReDoS)
             match = re.match(
-                r'\s*((?:[A-Za-z0-9_.-]+|"NAME")'
-                r'(?:\.(?:[A-Za-z0-9_.-]+|"NAME"))*)\s*=',
+                r'\s*((?:[A-Za-z0-9_-]+|"NAME")'
+                r'(?:\.(?:[A-Za-z0-9_-]+|"NAME"))*)\s*=',
                 body[idx:],
             )
             if match:

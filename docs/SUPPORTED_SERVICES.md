@@ -6,6 +6,7 @@ This document is automatically generated from the project metadata. It lists the
 
 | Service | Description | Project Homepage / Repository |
 |---|---|---|
+| AnythingLLM | AnythingLLM is a full-stack private document, PDF, and codebase RAG workspace featuring a built-in local vector database and native CPU embeddings, auto-wired to LiteLLM and Loes.ai sovereign European models. | [Link](https://anythingllm.com/) |
 | LibreChat | LibreChat is a self-hosted AI chat platform that unifies all major AI providers in a single, privacy-focused interface. It features AI Agents, Code Interpreter, custom actions, conversation search, and enterprise-ready multi-user authentication. The service runs as root (user: 0:0) to manage volume permissions. | N/A |
 | LiteLLM AI Gateway | LiteLLM is an AI gateway and LLM proxy that unifies access to 100+ Large Language Models (OpenAI, Gemini, Anthropic, Ollama, Azure, Bedrock, HostYourAI) behind a single OpenAI-compatible API format. | [Link](https://github.com/BerriAI/litellm) |
 | Ollama LLM Engine | Ollama is an open-source, lightweight, and extensible framework for running Large Language Models (LLMs) locally, such as Llama 3, Qwen, Mistral, and DeepSeek. | N/A |

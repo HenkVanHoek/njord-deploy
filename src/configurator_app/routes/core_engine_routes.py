@@ -148,7 +148,8 @@ def _handle_nixos_preview(ctx: AppContext) -> Any:
             200,
         )
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 400
+        logging.warning("NixOS preview generation failed: %s", exc)
+        return jsonify({"error": "Failed to generate NixOS preview."}), 400
 
 
 def _handle_nixos_catalog() -> Any:
@@ -251,10 +252,11 @@ def _handle_sync_nixos_catalog() -> Any:
         )
         return jsonify({"status": "success", **summary}), 200
     except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
+        logging.warning("Invalid NixOS catalog sync request: %s", exc)
+        return jsonify({"error": "Invalid NixOS catalog sync parameters."}), 400
     except Exception as exc:
-        logging.error(f"NixOS catalog sync failed: {exc}", exc_info=True)
-        return jsonify({"error": f"Catalog sync failed: {exc}"}), 500
+        logging.error("NixOS catalog sync failed: %s", exc, exc_info=True)
+        return jsonify({"error": "Catalog sync failed due to an internal error."}), 500
 
 
 def _handle_validate_repository() -> Any:

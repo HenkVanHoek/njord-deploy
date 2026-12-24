@@ -106,9 +106,17 @@ In addition to granular per-service selection, NjordDeploy provides curated **1-
 * **Agile Operations & Secure Chat:** Vikunja tasks + Focalboard Kanban + Gitea code/CI/CD + Conduit Matrix server + Memos.
 * **Observability & Privacy Analytics:** Beszel host metrics + Prometheus + Grafana dashboards + Plausible web analytics + Uptime Kuma monitoring.
 
-### 6.2 Curated Homelab Stacks
-* **Open WebUI & Ollama AI Studio:** Local offline LLM chatbot + OpenAI proxy gateway.
-* **Media Streaming Suite:** Jellyfin + Servarr suite (*arr stack) + qBittorrent.
+### 6.2 Loes.ai Sovereign AI Suite (EU GPU-less Turnkey Stacks)
+All four stacks route inference through a shared **LiteLLM** proxy (`loes` / `loes-large-eu-eurollm-22b-2512`) to the GDPR-compliant European **Loes.ai / HostYourAI** cloud, enabling full AI capabilities on lightweight ARM64/x86_64 hosts (Raspberry Pi, Proxmox LXC/VM, or VPS) without a local GPU:
+* **Loes.ai Sovereign AI Studio (`loes-ai-studio`):** Open WebUI + LiteLLM gateway + Speaches local CPU voice STT/TTS + SearXNG private web search.
+* **Loes.ai Team & MCP Workspace (`loes-team-chat`):** LibreChat multi-user workspace with MCP & artifacts support + pre-configured LiteLLM gateway.
+* **Loes.ai Document & Knowledge RAG (`loes-doc-rag`):** AnythingLLM private document chat with local LanceDB vector store & CPU embeddings + LiteLLM gateway.
+* **Loes.ai AI Agents & Workflows (`loes-agent-workflows`):** n8n visual automation & agent orchestration + LiteLLM OpenAI-compatible gateway.
+
+### 6.3 Curated Homelab Stacks
+* **Open WebUI & Ollama AI Studio:** Local offline Ollama LLM engine + Open WebUI + LiteLLM proxy gateway + Speaches voice STT/TTS.
+* **Immich Photo & Kiosk Suite:** Self-hosted photo & video management (`immich`) + slideshow/digital frame kiosk (`immich-kiosk`).
+* **Media Streaming & Servarr Suite:** Jellyfin + Servarr suite (*arr stack) + qBittorrent.
 * **Sovereign Smart Home Hub:** Home Assistant + ESPHome + Node-RED + Scrypted.
-* **DNS & Privacy Shield:** AdGuard Home + Unbound recursive DNS resolver.
+* **DNS & Ad-Blocking Privacy Shield:** AdGuard Home + Unbound recursive DNS resolver.
 * **Reverse Proxy & Remote Workspace:** Caddy HTTPS proxy + FileBrowser web manager.

@@ -12,6 +12,7 @@ from typing import Any
 from flask import Flask, jsonify, request, session
 
 from configurator_app.routes.context import AppContext
+from utils.security_utils import sanitize_log_value
 
 MAC_ADDRESS_RE = re.compile(r"^([0-9a-fA-F]{2}[:-]){5}([0-9a-fA-F]{2})$")
 
@@ -93,7 +94,11 @@ def _resolve_direct_mac(ctx: AppContext, target_mac: str, subnet: str | None) ->
             )
 
         resolved_ip = resolved_host["ip"]
-        logging.info(f"Resolved MAC {target_mac} to IP {resolved_ip}")
+        logging.info(
+            "Resolved MAC %s to IP %s",
+            sanitize_log_value(target_mac),
+            sanitize_log_value(resolved_ip),
+        )
         return jsonify(
             {
                 "hosts": [
@@ -232,7 +237,10 @@ def _handle_get_device_details(ctx: AppContext) -> Any:
         return jsonify(details)
     except Exception as exc:
         logging.error(
-            f"Error getting details for IP {ip_address}: {exc}", exc_info=True
+            "Error getting details for IP %s: %s",
+            sanitize_log_value(ip_address),
+            sanitize_log_value(exc),
+            exc_info=True,
         )
         return jsonify({"error": "An unexpected internal error occurred."}), 500
 

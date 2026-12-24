@@ -2,6 +2,7 @@
 """Deterministic CI guardrails enforcing CSP-safe, Lazy AJAX, Zero-Inline UI."""
 
 import re
+from html.parser import HTMLParser
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -18,11 +19,35 @@ BLOCKING_FORM_POST_RE = re.compile(
     r"<form\b[^>]*\bmethod\s*=\s*[\"']post[\"'][^>]*>",
     re.IGNORECASE,
 )
-SCRIPT_TAG_RE = re.compile(
-    r"<script\b([^>]*)>(.*?)</script>",
-    re.IGNORECASE | re.DOTALL,
-)
 DOT_ONCLICK_RE = re.compile(r"\.onclick\s*=")
+
+
+class _InlineScriptCollector(HTMLParser):
+    """Collects <script> tag attributes and inline bodies via stdlib HTMLParser."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._in_script = False
+        self._current_attrs: dict[str, str] = {}
+        self._current_chunks: list[str] = []
+        self.scripts: list[tuple[dict[str, str], str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() == "script":
+            self._in_script = True
+            self._current_attrs = {k.lower(): (v or "") for k, v in attrs}
+            self._current_chunks = []
+
+    def handle_data(self, data: str) -> None:
+        if self._in_script:
+            self._current_chunks.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() == "script" and self._in_script:
+            self.scripts.append((self._current_attrs, "".join(self._current_chunks)))
+            self._in_script = False
+            self._current_attrs = {}
+            self._current_chunks = []
 
 
 def _iter_html_templates() -> list[Path]:
@@ -75,15 +100,12 @@ def test_no_inline_executable_scripts_in_templates():
     }
     violations: list[str] = []
     for path in _iter_html_templates():
-        text = path.read_text(encoding="utf-8")
-        for match in SCRIPT_TAG_RE.finditer(text):
-            attrs = match.group(1)
-            body = match.group(2).strip()
-            has_src = re.search(r"\bsrc\s*=", attrs, re.IGNORECASE) is not None
-            type_match = re.search(
-                r"\btype\s*=\s*[\"']([^\"']+)[\"']", attrs, re.IGNORECASE
-            )
-            script_type = type_match.group(1).lower() if type_match else ""
+        parser = _InlineScriptCollector()
+        parser.feed(path.read_text(encoding="utf-8"))
+        for attrs, raw_body in parser.scripts:
+            body = raw_body.strip()
+            has_src = "src" in attrs
+            script_type = attrs.get("type", "").strip().lower()
             if has_src:
                 continue
             if script_type in allowed_data_types:

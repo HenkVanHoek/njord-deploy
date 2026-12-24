@@ -97,7 +97,11 @@ def _read_help_doc_content(rel_path: str) -> tuple[str, int, str | None]:
             return f.read(), 200, None
     except Exception as exc:
         logging.error("Failed to read help document %s: %s", rel_path, exc)
-        return f"Error reading file: {exc}", 500, "Failed to read documentation file."
+        return (
+            "Failed to read documentation file.",
+            500,
+            "Failed to read documentation file.",
+        )
 
 
 def _handle_help_page() -> Any:

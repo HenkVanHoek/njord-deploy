@@ -19,6 +19,25 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
   - Added conflict-safe Nix store hygiene (`lib.mkDefault` for `nix.gc.automatic`, `nix.gc.dates`, `nix.gc.options` `--delete-older-than 14d`, and `nix.settings.auto-optimise-store = true`) in `NixConfigRenderer` with `NIXOS_AUTO_GC` / `NIXOS_GC_RETENTION` / `NIXOS_GC_DATES` controls.
   - Added Proxmox VE NixOS VM (`915`) isolated test runner (`scripts/proxmox_nixos_test_runner.py`) with per-component isolation, `journalctl` failure diagnostics, DHCP lease release before VM destruction, and Markdown/PDF reporting.
   - Integrated NixOS target selection, Step 5 NixOS config preview (`POST /api/nixos/preview`), and catalog API (`GET /api/nixos/catalog`) into Configurator UI (`src/configurator_app/`) and Proxmox Test GUI (`scripts/proxmox_gui.py`), plus headless Chrome/Chromium PDF export fallback when `playwright` is absent.
+- **CMMI-5 Monolith Modularization (Waves 1–5)**:
+  - Split `src/configurator_app/app.py` into 12 modular route modules (`src/configurator_app/routes/`), `src/editor_app/app.py` into 8 modular route modules (`src/editor_app/routes/`), and modularized `app.js`, `backup_manager_ui.js`, and `editor.v2.js` into ES modules with strict CSP and zero inline handlers (`tests/test_frontend_guardrails.py`).
+
+## [1.1.0] - 2026-12-24
+
+### Added
+- **Loes.ai Sovereign AI Suite (4 Turnkey GPU-less Stacks)**:
+  - Added new **`anythingllm`** service component (`mintplexlabs/anythingllm`, port `3001`) with built-in local LanceDB vector database, native CPU embeddings (`Xenova/all-MiniLM-L6-v2`), zero `SYS_ADMIN` requirement (full unprivileged Proxmox LXC and Rootless Podman compatibility), and zero-config auto-wiring to `http://litellm:4000/v1`.
+  - Added 3 new curated turnkey packages: **`loes-team-chat`** (`librechat` + `litellm`), **`loes-doc-rag`** (`anythingllm` + `litellm`), and **`loes-agent-workflows`** (`n8n` + `litellm`).
+  - Expanded **`loes-ai-studio`** to a 4-container stack (`open-webui`, `litellm`, `speaches`, `searxng`) with automatic SearXNG JSON web-search auto-wiring (`ENABLE_RAG_WEB_SEARCH`, `ENABLE_WEB_SEARCH`, `SEARXNG_QUERY_URL`).
+  - Extended Configurator Step 1 deep-link banners (`src/configurator_app/static/js/wizard/step1_discovery.js`) to support `?package=loes-team-chat`, `?package=loes-doc-rag`, and `?package=loes-agent-workflows` alongside `?package=loes-ai-studio`.
+  - Added unit test suite `tests/test_loes_ai_stacks.py`.
+
+### Changed & Fixed
+- **LiteLLM EU Sovereign Model Routing**: Updated `component_templates/litellm/template-config/config.yaml` to map `loes` and `loes-large-eu-eurollm-22b-2512` to `openai/loes-large-eu-eurollm-22b-2512` via `HOSTYOURAI_API_BASE` while preserving `loes-ai/*` and `hostyourai/*` wildcard routes.
+- **LibreChat Auto-Wiring**: Added `component_templates/librechat/template-config/librechat.yaml` and conditional volume/environment wiring to `http://litellm:4000/v1` when deployed alongside LiteLLM.
+- **SearXNG JSON API & Base URL Fix**: Enabled `json` alongside `html` in `component_templates/searxng/template-config/settings.yml` and fixed missing host in `SEARXNG_BASE_URL` in `component_templates/searxng/docker-compose.template.yml`.
+- **Handover Dossiers**: Enriched `first_run_info.onboarding_guide` for `litellm`, `open-webui`, `librechat`, `n8n`, and `anythingllm` with direct LiteLLM `:4000/v1` client onboarding instructions.
+- **CodeQL Security Hardening**: Sanitized log inputs (`sanitize_log_value`), hardened Jinja2 autoescape (`select_autoescape(["html", "xml"])`), added `filter="data"` in `scripts/run_local_codeql.py`, and isolated the local CodeQL DB outside the source tree.
 
 ## [1.0.2] - 2026-10-24
 

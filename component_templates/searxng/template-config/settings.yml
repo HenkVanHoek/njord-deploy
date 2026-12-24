@@ -13,6 +13,9 @@ server:
 search:
   safe_search: 1
   autocomplete: "duckduckgo"
+  formats:
+    - html
+    - json
 
 redis:
   url: "redis://njorddeploy-searxng-redis:6379/0"

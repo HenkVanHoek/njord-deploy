@@ -59,6 +59,10 @@ def setup_proxmox_client() -> ProxmoxClient:
     )
 
 
+def _noop_log_callback(_line: str) -> None:
+    """No-op log callback for non-interactive cleanup SSH commands."""
+
+
 def wait_for_proxmox_task(
     client: ProxmoxClient, node: str, upid: str, timeout_seconds: int = 180
 ) -> None:
@@ -408,7 +412,7 @@ def run_linux_vm_test(
         finally:
             ssh_mgr.execute_command(
                 f"echo '{vm_pass}' | sudo -S systemctl stop njorddeploy-test",
-                lambda x: None,
+                _noop_log_callback,
                 check_exit_code=False,
             )
             ssh_mgr.close()
@@ -585,7 +589,7 @@ def run_linux_lxc_test(
         finally:
             ssh_mgr.execute_command(
                 "systemctl stop njorddeploy-test",
-                lambda x: None,
+                _noop_log_callback,
                 check_exit_code=False,
             )
             ssh_mgr.close()
@@ -927,14 +931,22 @@ def save_test_report(
             "---",
             "",
             "## 🔍 Verificatiecriteria",
-            "- **Installatie:** Binary en shortcuts correct geplaatst "
-            "(`install.sh` / `.exe` / `start.bat`).",
-            "- **Service Executie:** NjordDeploy Configurator gestart in "
-            "achtergrond (systemd / nohup / PowerShell).",
-            "- **Health Check:** HTTP status `200 OK` geverifieerd op "
-            "poort `5001` (of fallback `5000`).",
-            "- **Opruiming:** Tijdelijke Proxmox VM's en LXC containers "
-            "automatisch verwijderd.",
+            (
+                "- **Installatie:** Binary en shortcuts correct geplaatst "
+                "(`install.sh` / `.exe` / `start.bat`)."
+            ),
+            (
+                "- **Service Executie:** NjordDeploy Configurator gestart in "
+                "achtergrond (systemd / nohup / PowerShell)."
+            ),
+            (
+                "- **Health Check:** HTTP status `200 OK` geverifieerd op "
+                "poort `5001` (of fallback `5000`)."
+            ),
+            (
+                "- **Opruiming:** Tijdelijke Proxmox VM's en LXC containers "
+                "automatisch verwijderd."
+            ),
             "",
         ]
     )
