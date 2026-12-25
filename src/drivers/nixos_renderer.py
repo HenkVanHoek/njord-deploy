@@ -1,16 +1,12 @@
 # src/drivers/nixos_renderer.py
 """Two-stage NixOS configuration renderer (Native modules + OCI fallback)."""
 
-import base64
+from __future__ import annotations
+
 import logging
 import re
-import secrets as _secrets
-from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
-import yaml
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
 from jinja2 import Environment, select_autoescape
 
 from drivers.nixos_catalog import (
@@ -20,129 +16,64 @@ from drivers.nixos_catalog import (
     NixOSOption,
     NixOSServiceModule,
 )
+from drivers.nixos_renderer_models import (
+    _CATALOG_AUTO_SECRETS,
+    _CATALOG_DEFAULT_TCP_PORTS,
+    _CATALOG_EXTRA_LINES,
+    _CATALOG_INTERNAL_PORTS,
+    _CATALOG_SAFE_DEFAULTS,
+    _CATALOG_SERVICE_SECRET_GROUPS,
+    COMPOSE_ENV_VAR_PATTERN,
+    DEFAULT_DATA_ROOT,
+    GC_DATES_PATTERN,
+    GC_RETENTION_PATTERN,
+    NIX_IDENT_SEG_RE,
+    NIXPKG_ATTR_PATTERN,
+    NJORDNIX_CREDENTIAL_DIR,
+    NJORDNIX_SERVICE_CREDENTIAL_DIR,
+    SECRET_KEY_PATTERN,
+    NixRenderResult,
+    NixSecretFile,
+    _format_nix_int_list,
+    _format_nix_str_list,
+    _format_nixpkg_ref,
+    _nix_escape_str,
+    _sanitize_identifier,
+    build_gc_footer_lines,
+    format_nix_value,
+    generate_rsa_private_pem,
+    generate_secret_value,
+    parse_port_mapping,
+    secret_remote_path,
+)
+from drivers.nixos_renderer_oci import (
+    collect_host_volume_dirs,
+    expand_compose_env_vars,
+    filter_nixos_volumes,
+    parse_environment_entries,
+    render_oci_fallback,
+)
 from drivers.nixos_schema import NixSchemaValidationError, NixSchemaValidator
 
 logger = logging.getLogger(__name__)
 
-SECRET_KEY_PATTERN = re.compile(
-    r"(password|passwd|(?:^|_)pass$|secret|token|api_key|apikey|private_key)",
-    re.IGNORECASE,
-)
-COMPOSE_ENV_VAR_PATTERN = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?-)([^}]*))?\}")
-NIXPKG_ATTR_PATTERN = re.compile(r"^[A-Za-z0-9_+'-]+(?:\.[A-Za-z0-9_+'-]+)*$")
-NIX_IDENT_SEG_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_'-]*$")
-NJORDNIX_CREDENTIAL_DIR = "/etc/njordnix/secrets"
-NJORDNIX_SERVICE_CREDENTIAL_DIR = "/etc/njordnix/service-secrets"
-DEFAULT_DATA_ROOT = "/var/lib/njordnix"
-_CATALOG_DEFAULT_TCP_PORTS: Dict[str, List[int]] = {
-    "memos": [5230],
-    "onlyoffice": [80],
-}
-_CATALOG_INTERNAL_PORTS: Dict[str, List[int]] = {"onlyoffice": [8000]}
-_CATALOG_SAFE_DEFAULTS: Dict[str, Dict[str, Any]] = {
-    "memos": {"openFirewall": False},
-    "onlyoffice": {"enableExampleServer": True, "examplePort": 3002},
-    "rustdesk-server": {"signal.relayHosts": ["127.0.0.1"]},
-    "smartd": {"extraOptions": ["--quit=never"]},
-}
-_CATALOG_EXTRA_LINES: Dict[str, Tuple[Tuple[str, str], ...]] = {
-    "transmission": (
-        ("package", "  services.transmission.package = pkgs.transmission_4;"),
-    ),
-}
-_CATALOG_SERVICE_SECRET_GROUPS: Dict[str, str] = {
-    "firefly-iii": "firefly-iii",
-    "onlyoffice": "onlyoffice",
-}
-_CATALOG_AUTO_SECRETS: Dict[str, Tuple[str, ...]] = {
-    "gitlab": (
-        "initialRootPasswordFile",
-        "secrets.secretFile",
-        "secrets.dbFile",
-        "secrets.jwsFile",
-        "secrets.otpFile",
-        "secrets.activeRecordPrimaryKeyFile",
-        "secrets.activeRecordDeterministicKeyFile",
-        "secrets.activeRecordSaltFile",
-    ),
-    "miniflux": ("adminCredentialsFile",),
-    "umami": ("settings.APP_SECRET_FILE",),
-}
-
-
-@dataclass(frozen=True)
-class NixSecretFile:
-    """Represents a secret file deployed via SFTP under /etc/njordnix/secrets."""
-
-    component_id: str
-    key: str
-    remote_path: str
-    content: str
-    owner: str = "root"
-    group: str = "root"
-    mode: str = "0600"
-
-
-@dataclass
-class NixRenderResult:
-    """Result of rendering components into a managed NixOS configuration."""
-
-    nix_content: str
-    secret_files: List[NixSecretFile] = field(default_factory=list)
-    rendered_components: Dict[str, str] = field(default_factory=dict)
-    firewall_tcp_ports: List[int] = field(default_factory=list)
-    firewall_udp_ports: List[int] = field(default_factory=list)
-    volume_dirs: List[str] = field(default_factory=list)
-    oci_containers: Dict[str, List[str]] = field(default_factory=dict)
-    system_packages: List[str] = field(default_factory=list)
-    warnings: List[str] = field(default_factory=list)
-
-
-def _sanitize_identifier(raw: str) -> str:
-    """Sanitizes an identifier for safe Nix attribute names and secret paths."""
-    cleaned = re.sub(r"[^A-Za-z0-9_.-]+", "_", raw.strip())
-    return cleaned.strip("._") or "app"
-
-
-def _nix_escape_str(value: str) -> str:
-    """Escapes a Python string for safe embedding in a Nix double-quoted string."""
-    escaped = (
-        value.replace("\\", "\\\\")
-        .replace('"', '\\"')
-        .replace("${", "\\${")
-        .replace("\n", "\\n")
-        .replace("\r", "\\r")
-        .replace("\t", "\\t")
-    )
-    return f'"{escaped}"'
-
-
-def _format_nix_str_list(items: List[str], indent: int = 8) -> str:
-    """Formats a list of strings as a Nix list literal."""
-    if not items:
-        return "[ ]"
-    pad = " " * indent
-    inner_pad = " " * (indent + 2)
-    lines = ["["]
-    for item in items:
-        lines.append(f"{inner_pad}{_nix_escape_str(item)}")
-    lines.append(f"{pad}]")
-    return "\n".join(lines)
-
-
-def _format_nixpkg_ref(attr_path: str) -> str:
-    """Formats a validated Nixpkgs attribute path as a safe pkgs.<attr> expression."""
-    formatted_segments = [
-        seg if NIX_IDENT_SEG_RE.fullmatch(seg) else _nix_escape_str(seg)
-        for seg in attr_path.split(".")
-    ]
-    return "pkgs." + ".".join(formatted_segments)
-
-
-def _format_nix_int_list(items: List[int]) -> str:
-    """Formats a sorted unique list of integers as an inline Nix list."""
-    unique_sorted = sorted(set(items))
-    return "[ " + " ".join(str(num) for num in unique_sorted) + " ]"
+__all__ = [
+    "COMPOSE_ENV_VAR_PATTERN",
+    "DEFAULT_DATA_ROOT",
+    "NIXPKG_ATTR_PATTERN",
+    "NIX_IDENT_SEG_RE",
+    "NJORDNIX_CREDENTIAL_DIR",
+    "NJORDNIX_SERVICE_CREDENTIAL_DIR",
+    "SECRET_KEY_PATTERN",
+    "NixConfigRenderer",
+    "NixRenderResult",
+    "NixSecretFile",
+    "_format_nix_int_list",
+    "_format_nix_str_list",
+    "_format_nixpkg_ref",
+    "_nix_escape_str",
+    "_sanitize_identifier",
+]
 
 
 class NixConfigRenderer:
@@ -154,8 +85,8 @@ class NixConfigRenderer:
     ``virtualisation.oci-containers.containers.<name>`` with Podman as default.
     """
 
-    _GC_RETENTION_PATTERN = re.compile(r"^[0-9]+[dhms]$")
-    _GC_DATES_PATTERN = re.compile(r"^[A-Za-z0-9_.*:/,\-\s]+$")
+    _GC_RETENTION_PATTERN = GC_RETENTION_PATTERN
+    _GC_DATES_PATTERN = GC_DATES_PATTERN
 
     def __init__(
         self,
@@ -229,12 +160,11 @@ class NixConfigRenderer:
             if not isinstance(var, dict) or "id" not in var:
                 continue
             var_id = str(var["id"])
-            is_secret = (
+            if (
                 var.get("type") == "password"
                 or var.get("source") == "dotenv"
                 or bool(SECRET_KEY_PATTERN.search(var_id))
-            )
-            if is_secret:
+            ):
                 secret_var_ids.add(var_id)
             default_val = var.get("default", "")
             if var_id in global_vars:
@@ -250,7 +180,7 @@ class NixConfigRenderer:
             if key != "DOTENV":
                 context[key] = val
 
-        # Resolve nested Jinja2 defaults (e.g. {{ CONFIG_BASE_PATH }})
+        jinja_env = Environment(autoescape=select_autoescape(["html", "xml"]))
         for _ in range(3):
             changed = False
             for k, v in list(context.items()):
@@ -262,9 +192,6 @@ class NixConfigRenderer:
                 ):
                     # noinspection PyBroadException
                     try:
-                        jinja_env = Environment(
-                            autoescape=select_autoescape(["html", "xml"])
-                        )
                         rendered_v = jinja_env.from_string(v).render(**context)
                         if rendered_v != v:
                             context[k] = rendered_v
@@ -276,37 +203,22 @@ class NixConfigRenderer:
 
         return context, variables, secret_var_ids
 
-    @staticmethod
-    def _secret_remote_path(component_id: str, key: str, group: str = "root") -> str:
-        """Builds remote SFTP path under NjordNix secret directories."""
-        safe_comp = _sanitize_identifier(component_id)
-        safe_key = _sanitize_identifier(key)
-        if group != "root":
-            safe_group = _sanitize_identifier(group)
-            return (
-                f"{NJORDNIX_SERVICE_CREDENTIAL_DIR}/{safe_group}/{safe_comp}_{safe_key}"
-            )
-        return f"{NJORDNIX_CREDENTIAL_DIR}/{safe_comp}_{safe_key}"
+    _secret_remote_path = staticmethod(secret_remote_path)
+    _parse_port_mapping = staticmethod(parse_port_mapping)
+    _generate_rsa_private_pem = staticmethod(generate_rsa_private_pem)
+    _format_nix_value = staticmethod(format_nix_value)
+    _parse_environment_entries = staticmethod(parse_environment_entries)
+    _collect_host_volume_dirs = staticmethod(collect_host_volume_dirs)
+    _filter_nixos_volumes = staticmethod(filter_nixos_volumes)
+    _expand_compose_env_vars = staticmethod(expand_compose_env_vars)
+    _build_gc_footer_lines = staticmethod(build_gc_footer_lines)
 
-    @staticmethod
-    def _parse_port_mapping(port_entry: str) -> Tuple[Optional[int], str]:
-        """Extracts host port integer and protocol ('tcp'|'udp') from mapping."""
-        raw = str(port_entry).strip()
-        proto = "tcp"
-        if raw.lower().endswith("/udp"):
-            proto = "udp"
-            raw = raw[:-4]
-        elif raw.lower().endswith("/tcp"):
-            raw = raw[:-4]
-        parts = raw.split(":")
-        host_part = parts[-2] if len(parts) >= 2 else parts[0]
-        try:
-            port_num = int(host_part)
-            if 1 <= port_num <= 65535:
-                return port_num, proto
-        except ValueError:
-            return None, proto
-        return None, proto
+    @classmethod
+    def _generate_secret_value(
+        cls, opt_key: str, opt_meta: Optional[NixOSOption] = None
+    ) -> str:
+        """Generates a module-compatible secret value from NixOS option metadata."""
+        return generate_secret_value(opt_key, opt_meta)
 
     def _render_native_caddy(
         self,
@@ -324,7 +236,7 @@ class NixConfigRenderer:
         env_file_path: Optional[str] = None
         api_token = str(context.get("CADDY_API_TOKEN") or "").strip()
         if api_token:
-            env_file_path = self._secret_remote_path(component_id, "api_token")
+            env_file_path = secret_remote_path(component_id, "api_token")
             secrets.append(
                 NixSecretFile(
                     component_id=component_id,
@@ -375,68 +287,12 @@ class NixConfigRenderer:
         ]
         return lines, [], [port_int], []
 
-    @staticmethod
-    def _generate_rsa_private_pem() -> str:
-        """Generates a 2048-bit RSA private key in PEM PKCS#1 format."""
-        private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        pem_bytes = private_key.private_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PrivateFormat.TraditionalOpenSSL,
-            encryption_algorithm=serialization.NoEncryption(),
-        )
-        return pem_bytes.decode("ascii").rstrip("\n")
-
-    @classmethod
-    def _generate_secret_value(
-        cls, opt_key: str, opt_meta: Optional[NixOSOption] = None
-    ) -> str:
-        """Generates a module-compatible secret value from NixOS option metadata."""
-        lower_key = opt_key.lower()
-        desc = (opt_meta.description if opt_meta else "").lower()
-        if lower_key.endswith("jwsfile") or (
-            "rsa private key" in desc and "pem" in desc
-        ):
-            return cls._generate_rsa_private_pem()
-        if lower_key.endswith("admincredentialsfile"):
-            return (
-                "ADMIN_USERNAME=admin\n"
-                f"ADMIN_PASSWORD={_secrets.token_urlsafe(24)}\n"
-            )
-        if "base64:" in desc or lower_key.endswith(("app_key_file", "appkeyfile")):
-            return "base64:" + base64.b64encode(_secrets.token_bytes(32)).decode(
-                "ascii"
-            )
-        if lower_key.endswith(
-            (
-                "secretkeybasefile",
-                "secretfile",
-                "dbfile",
-                "otpfile",
-                "saltfile",
-                "primarykeyfile",
-                "deterministickeyfile",
-            )
-        ):
-            return _secrets.token_hex(32)
-        return _secrets.token_urlsafe(24)
-
-    @staticmethod
-    def _format_nix_value(value: Any) -> str:
-        """Serializes a Python scalar or list value into valid Nix syntax."""
-        if isinstance(value, bool):
-            return "true" if value else "false"
-        if isinstance(value, int):
-            return str(value)
-        if isinstance(value, list):
-            return "[ " + " ".join(_nix_escape_str(str(v)) for v in value) + " ]"
-        return _nix_escape_str(str(value))
-
-    def _render_catalog_module(
+    def _collect_catalog_overrides(
         self,
         module: NixOSServiceModule,
         global_vars: Dict[str, Any],
-    ) -> Tuple[List[str], List[NixSecretFile], List[int], List[int]]:
-        """Stage A2: renders a dynamic NixOS options.json service module."""
+    ) -> Dict[str, Any]:
+        """Collects user overrides, safe defaults, and auto-generated secrets."""
         svc_id = module.service_id
         overrides_map = global_vars.get("NIXOS_OPTIONS", {})
         svc_overrides: Dict[str, Any] = (
@@ -463,20 +319,27 @@ class NixConfigRenderer:
         for req_opt in module.get_required_options():
             if req_opt.short_name in svc_overrides:
                 continue
-            is_sec = req_opt.is_secret_file or bool(
+            if req_opt.is_secret_file or bool(
                 SECRET_OPTION_RE.search(req_opt.short_name)
-            )
-            if is_sec:
+            ):
                 svc_overrides[req_opt.short_name] = self._generate_secret_value(
                     req_opt.short_name, req_opt
                 )
-
         for auto_sec_key in _CATALOG_AUTO_SECRETS.get(svc_id, ()):
             if auto_sec_key in options_by_name and auto_sec_key not in svc_overrides:
                 svc_overrides[auto_sec_key] = self._generate_secret_value(
                     auto_sec_key, options_by_name[auto_sec_key]
                 )
+        return svc_overrides
 
+    def _render_catalog_module(
+        self,
+        module: NixOSServiceModule,
+        global_vars: Dict[str, Any],
+    ) -> Tuple[List[str], List[NixSecretFile], List[int], List[int]]:
+        """Stage A2: renders a dynamic NixOS options.json service module."""
+        svc_id = module.service_id
+        svc_overrides = self._collect_catalog_overrides(module, global_vars)
         secret_opt_names = {
             o.short_name
             for o in module.options
@@ -508,7 +371,7 @@ class NixConfigRenderer:
                     else _CATALOG_SERVICE_SECRET_GROUPS.get(svc_id, "root")
                 )
                 sec_mode = "0640" if sec_group != "root" else "0600"
-                sec_path = self._secret_remote_path(svc_id, clean_key, group=sec_group)
+                sec_path = secret_remote_path(svc_id, clean_key, group=sec_group)
                 if is_nonce and "secure_link_secret" not in raw_val:
                     content = f'set $secure_link_secret "{raw_val}";\n'
                 elif (
@@ -539,7 +402,7 @@ class NixConfigRenderer:
                     tcp_ports.append(opt_val)
                 lines.append(
                     f"  {module.option_prefix}.{clean_key} = "
-                    f"{self._format_nix_value(opt_val)};"
+                    f"{format_nix_value(opt_val)};"
                 )
 
         for guard_key, extra_line in _CATALOG_EXTRA_LINES.get(svc_id, ()):
@@ -547,71 +410,7 @@ class NixConfigRenderer:
                 k == guard_key or k.startswith(f"{guard_key}.") for k in svc_overrides
             ):
                 lines.append(extra_line)
-
         return lines, secrets, tcp_ports, []
-
-    @staticmethod
-    def _parse_environment_entries(raw_env: Any) -> Dict[str, str]:
-        """Normalizes compose environment list or dict into key->value mapping."""
-        env_map: Dict[str, str] = {}
-        if isinstance(raw_env, dict):
-            for key, val in raw_env.items():
-                env_map[str(key)] = "" if val is None else str(val)
-        elif isinstance(raw_env, list):
-            for entry in raw_env:
-                text = str(entry)
-                if "=" in text:
-                    key, val = text.split("=", 1)
-                    env_map[key.strip()] = val
-        return env_map
-
-    @staticmethod
-    def _collect_host_volume_dirs(volumes: List[str]) -> List[str]:
-        """Collects persistent host directory paths needing tmpfiles creation."""
-        dirs: List[str] = []
-        prefix = f"{DEFAULT_DATA_ROOT}/"
-        for vol in volumes:
-            host_part, *_ = str(vol).split(":", 1)
-            host_path = host_part.strip()
-            leaf_name = host_path.rsplit("/", 1)[-1]
-            if host_path.startswith(prefix) and "." not in leaf_name:
-                dirs.append(host_path)
-        return dirs
-
-    @staticmethod
-    def _filter_nixos_volumes(volumes: List[str]) -> Tuple[List[str], bool]:
-        """Drops host /etc/localtime mounts unsupported when timeZone is unset."""
-        filtered: List[str] = []
-        removed_localtime = False
-        for vol in volumes:
-            host_part, *_ = str(vol).split(":", 1)
-            if host_part.strip() == "/etc/localtime":
-                removed_localtime = True
-                continue
-            filtered.append(str(vol))
-        return filtered, removed_localtime
-
-    @staticmethod
-    def _expand_compose_env_vars(rendered_yaml: str, render_ctx: Dict[str, Any]) -> str:
-        """Expands Docker Compose ${VAR:-default} / ${VAR} placeholders."""
-
-        def _replace(match: re.Match[str]) -> str:
-            var_name = match.group(1)
-            op = match.group(2)
-            default_val = match.group(3) if match.group(3) is not None else ""
-            raw_val = render_ctx.get(var_name)
-            val_str = "" if raw_val is None else str(raw_val)
-            if op == ":-":
-                return val_str if val_str else default_val
-            if op == "-":
-                return (
-                    val_str
-                    if var_name in render_ctx and raw_val is not None
-                    else default_val
-                )
-            return val_str
-
-        return COMPOSE_ENV_VAR_PATTERN.sub(_replace, rendered_yaml)
 
     def _render_oci_fallback(
         self,
@@ -623,307 +422,61 @@ class NixConfigRenderer:
         List[str], List[NixSecretFile], List[int], List[int], List[str], List[str]
     ]:
         """Stage B fallback: translates compose template to oci-containers."""
-        tpl_path = self.reader.get_template_path(component_id)
-        if not tpl_path.exists():
-            raise FileNotFoundError(
-                f"No native mapping or compose template found for '{component_id}'."
-            )
-
-        raw_tpl = tpl_path.read_text(encoding="utf-8")
-        # Mark secret variables with deterministic sentinels so we detect which
-        # compose env keys carry secret values even if key names differ.
-        sentinel_prefix = "__NJORD_SECRET_REF__"
-        render_ctx = context.copy()
-        secret_values_by_var: Dict[str, str] = {}
-        for var_id in secret_var_ids:
-            secret_values_by_var[var_id] = str(context.get(var_id, ""))
-            render_ctx[var_id] = f"{sentinel_prefix}{var_id}__"
-
-        jinja_env = Environment(autoescape=select_autoescape(["html", "xml"]))
-        rendered_yaml = jinja_env.from_string(raw_tpl).render(**render_ctx)
-        rendered_yaml = self._expand_compose_env_vars(rendered_yaml, render_ctx)
-        compose_data = yaml.safe_load(rendered_yaml)
-        if not isinstance(compose_data, dict) or not isinstance(
-            compose_data.get("services"), dict
-        ):
-            raise ValueError(
-                f"Invalid compose template for '{component_id}': missing 'services'."
-            )
-
-        lines: List[str] = []
-        secrets: List[NixSecretFile] = []
-        tcp_ports: List[int] = []
-        udp_ports: List[int] = []
-        volume_dirs: List[str] = []
-        container_names: List[str] = []
-
-        parsed_services: List[
-            Tuple[str, str, List[str], List[str], Dict[str, str], List[str]]
-        ] = []
-        component_secret_vals: Set[str] = set()
-        sentinel_re = re.compile(re.escape(sentinel_prefix) + r"([A-Za-z0-9_]+)__")
-
-        for svc_name, svc_def in compose_data["services"].items():
-            if not isinstance(svc_def, dict):
-                continue
-            container_attr = _sanitize_identifier(str(svc_name))
-            container_names.append(container_attr)
-            image = str(svc_def.get("image") or f"{component_id}:latest")
-            ports = [str(p) for p in (svc_def.get("ports") or [])]
-            raw_volumes = [str(v) for v in (svc_def.get("volumes") or [])]
-            volumes, dropped_localtime = self._filter_nixos_volumes(raw_volumes)
-            volume_dirs.extend(self._collect_host_volume_dirs(volumes))
-            env_map = self._parse_environment_entries(svc_def.get("environment"))
-            if dropped_localtime and not env_map.get("TZ"):
-                env_map["TZ"] = "Etc/UTC"
-
-            for p_entry in ports:
-                p_num, proto = self._parse_port_mapping(p_entry)
-                if p_num is not None:
-                    if proto == "udp":
-                        udp_ports.append(p_num)
-                    else:
-                        tcp_ports.append(p_num)
-
-            public_env: Dict[str, str] = {}
-            env_files: List[str] = []
-            for env_key, env_val in env_map.items():
-                resolved_val = env_val
-                is_secret = bool(SECRET_KEY_PATTERN.search(env_key))
-                if sentinel_prefix in env_val:
-                    is_secret = True
-                    resolved_val = sentinel_re.sub(
-                        lambda m: secret_values_by_var.get(m.group(1), ""),
-                        env_val,
-                    )
-
-                if is_secret:
-                    if resolved_val:
-                        secret_path = self._secret_remote_path(component_id, env_key)
-                        secrets.append(
-                            NixSecretFile(
-                                component_id=component_id,
-                                key=env_key,
-                                remote_path=secret_path,
-                                content=f"{env_key}={resolved_val}\n",
-                            )
-                        )
-                        env_files.append(secret_path)
-                        component_secret_vals.add(resolved_val)
-                else:
-                    public_env[env_key] = resolved_val
-
-            parsed_services.append(
-                (container_attr, image, ports, volumes, public_env, env_files)
-            )
-
-        # Route any public env var (e.g. DATABASE_URL in another container) that
-        # embeds an extracted secret literal into environmentFiles.
-        long_secrets = [s for s in component_secret_vals if len(s) >= 4]
-        for (
-            container_attr,
-            image,
-            ports,
-            volumes,
-            public_env,
-            env_files,
-        ) in parsed_services:
-            if long_secrets:
-                for pub_key in list(public_env.keys()):
-                    pub_val = public_env[pub_key]
-                    if any(sec in pub_val for sec in long_secrets):
-                        secret_path = self._secret_remote_path(component_id, pub_key)
-                        secrets.append(
-                            NixSecretFile(
-                                component_id=component_id,
-                                key=pub_key,
-                                remote_path=secret_path,
-                                content=f"{pub_key}={pub_val}\n",
-                            )
-                        )
-                        env_files.append(secret_path)
-                        del public_env[pub_key]
-
-            lines.append(
-                f"  # OCI fallback container: {component_id} ({container_attr})"
-            )
-            lines.append(
-                f"  virtualisation.oci-containers.containers.{container_attr} = {{"
-            )
-            lines.append(f"    image = {_nix_escape_str(image)};")
-            lines.append("    autoStart = true;")
-            if ports:
-                lines.append(f"    ports = {_format_nix_str_list(ports, indent=4)};")
-            if volumes:
-                lines.append(
-                    f"    volumes = {_format_nix_str_list(volumes, indent=4)};"
-                )
-            if public_env:
-                lines.append("    environment = {")
-                for e_key, e_val in sorted(public_env.items()):
-                    lines.append(f"      {e_key} = {_nix_escape_str(e_val)};")
-                lines.append("    };")
-            if env_files:
-                lines.append(
-                    "    environmentFiles = "
-                    f"{_format_nix_str_list(env_files, indent=4)};"
-                )
-            lines.append("  };")
-
-        return lines, secrets, tcp_ports, udp_ports, volume_dirs, container_names
-
-    @staticmethod
-    def _build_gc_footer_lines(vars_dict: Dict[str, Any]) -> List[str]:
-        """Builds conflict-safe lib.mkDefault Nix GC, store, and unfree lines."""
-        lines: List[str] = []
-        raw_unfree = vars_dict.get("NIXOS_ALLOW_UNFREE", True)
-        allow_unfree = (
-            raw_unfree.strip().lower() not in ("0", "false", "no", "off")
-            if isinstance(raw_unfree, str)
-            else bool(raw_unfree)
+        return render_oci_fallback(
+            self.reader.get_template_path(component_id),
+            component_id,
+            context,
+            secret_var_ids,
         )
-        if allow_unfree:
-            lines.append("  nixpkgs.config.allowUnfree = lib.mkDefault true;")
 
-        raw_enabled = vars_dict.get("NIXOS_AUTO_GC", True)
-        enabled = (
-            raw_enabled.strip().lower() not in ("0", "false", "no", "off")
-            if isinstance(raw_enabled, str)
-            else bool(raw_enabled)
-        )
-        if not enabled:
-            return lines
-
-        raw_retention = str(vars_dict.get("NIXOS_GC_RETENTION") or "14d").strip()
-        retention = (
-            raw_retention
-            if NixConfigRenderer._GC_RETENTION_PATTERN.fullmatch(raw_retention)
-            else "14d"
-        )
-        raw_dates = str(vars_dict.get("NIXOS_GC_DATES") or "weekly").strip()
-        dates = (
-            raw_dates
-            if raw_dates and NixConfigRenderer._GC_DATES_PATTERN.fullmatch(raw_dates)
-            else "weekly"
-        )
-        lines.extend(
-            [
-                "  nix.gc.automatic = lib.mkDefault true;",
-                f"  nix.gc.dates = lib.mkDefault {_nix_escape_str(dates)};",
-                (
-                    "  nix.gc.options = lib.mkDefault "
-                    f"{_nix_escape_str(f'--delete-older-than {retention}')};"
-                ),
-                "  nix.settings.auto-optimise-store = lib.mkDefault true;",
-            ]
-        )
-        return lines
-
-    def render_components(
+    def _render_explicit_nixsvc(
         self,
-        component_ids: List[str],
-        global_vars: Optional[Dict[str, Any]] = None,
-    ) -> NixRenderResult:
-        """Renders all selected components into one managed NixOS module string."""
-        vars_dict = global_vars or {}
-        sections: List[str] = []
-        all_secrets: List[NixSecretFile] = []
-        rendered_modes: Dict[str, str] = {}
-        all_tcp_ports: List[int] = []
-        all_udp_ports: List[int] = []
-        all_volume_dirs: List[str] = []
-        oci_containers: Dict[str, List[str]] = {}
-        system_packages: List[str] = []
-        render_warnings: List[str] = []
-        reserved_internal_ports: Dict[int, str] = {}
-        uses_oci = False
-
-        for comp_id in component_ids:
-            if comp_id.startswith("nixpkg:"):
-                attr_path = comp_id[len("nixpkg:") :].strip()
-                if not NIXPKG_ATTR_PATTERN.fullmatch(attr_path):
-                    raise ValueError(f"Invalid Nixpkgs attribute path: '{attr_path}'")
-                system_packages.append(attr_path)
-                rendered_modes[comp_id] = "system-package"
-                continue
-
-            if comp_id.startswith("nixsvc:"):
-                svc_id = comp_id[len("nixsvc:") :].strip()
-                explicit_mod = self.catalog.get_service(svc_id)
-                if explicit_mod is None:
-                    raise FileNotFoundError(
-                        f"NixOS catalog module '{svc_id}' not found."
-                    )
-                lines, secrets, tcp, udp = self._render_catalog_module(
-                    explicit_mod, vars_dict
-                )
-                for iport in _CATALOG_INTERNAL_PORTS.get(svc_id, []):
-                    reserved_internal_ports[iport] = f"nixsvc:{svc_id}"
-                pkg_meta = self.catalog.get_package(svc_id)
-                if pkg_meta is not None and pkg_meta.unfree:
-                    render_warnings.append(
-                        f"NixOS module 'services.{svc_id}' uses unfree package "
-                        f"'{svc_id}' without a Hydra binary cache and may "
-                        "compile slowly from source; consider the Docker/Podman "
-                        "template alternative."
-                    )
-                if (
-                    svc_id not in _CATALOG_SAFE_DEFAULTS
-                    and svc_id not in _CATALOG_EXTRA_LINES
-                    and any(
-                        HARDWARE_DECLARATION_RE.search(decl)
-                        for decl in explicit_mod.declarations
-                    )
-                ):
-                    render_warnings.append(
-                        f"NixOS module 'services.{svc_id}' targets physical "
-                        "hardware/devices and may fail on a virtualized VM."
-                    )
-                rendered_modes[comp_id] = "native"
-                sections.extend(lines)
-                all_secrets.extend(secrets)
-                all_tcp_ports.extend(tcp)
-                all_udp_ports.extend(udp)
-                continue
-
-            context, variables, secret_var_ids = self._build_component_context(
-                comp_id, vars_dict
+        svc_id: str,
+        vars_dict: Dict[str, Any],
+        reserved_internal_ports: Dict[int, str],
+        render_warnings: List[str],
+    ) -> Tuple[List[str], List[NixSecretFile], List[int], List[int]]:
+        """Renders an explicit nixsvc:<id> catalog module and collects warnings."""
+        explicit_mod = self.catalog.get_service(svc_id)
+        if explicit_mod is None:
+            raise FileNotFoundError(f"NixOS catalog module '{svc_id}' not found.")
+        lines, secrets, tcp, udp = self._render_catalog_module(explicit_mod, vars_dict)
+        for iport in _CATALOG_INTERNAL_PORTS.get(svc_id, []):
+            reserved_internal_ports[iport] = f"nixsvc:{svc_id}"
+        pkg_meta = self.catalog.get_package(svc_id)
+        if pkg_meta is not None and pkg_meta.unfree:
+            render_warnings.append(
+                f"NixOS module 'services.{svc_id}' uses unfree package "
+                f"'{svc_id}' without a Hydra binary cache and may "
+                "compile slowly from source; consider the Docker/Podman "
+                "template alternative."
             )
-            catalog_mod = self.catalog.get_service(comp_id)
-            has_compose_tpl = self.reader.get_template_path(comp_id).exists()
-            if comp_id in self._native_handlers:
-                mode = "native"
-                lines, secrets, tcp, udp = self._native_handlers[comp_id](
-                    comp_id, context, variables
-                )
-            elif catalog_mod is not None and (
-                not has_compose_tpl or bool(vars_dict.get("PREFER_NIXOS_NATIVE"))
-            ):
-                mode = "native"
-                lines, secrets, tcp, udp = self._render_catalog_module(
-                    catalog_mod, vars_dict
-                )
-            else:
-                mode = "oci-containers"
-                uses_oci = True
-                (
-                    lines,
-                    secrets,
-                    tcp,
-                    udp,
-                    vol_dirs,
-                    container_names,
-                ) = self._render_oci_fallback(
-                    comp_id, context, variables, secret_var_ids
-                )
-                all_volume_dirs.extend(vol_dirs)
-                oci_containers[comp_id] = container_names
-            rendered_modes[comp_id] = mode
-            sections.extend(lines)
-            all_secrets.extend(secrets)
-            all_tcp_ports.extend(tcp)
-            all_udp_ports.extend(udp)
+        if (
+            svc_id not in _CATALOG_SAFE_DEFAULTS
+            and svc_id not in _CATALOG_EXTRA_LINES
+            and any(
+                HARDWARE_DECLARATION_RE.search(decl)
+                for decl in explicit_mod.declarations
+            )
+        ):
+            render_warnings.append(
+                f"NixOS module 'services.{svc_id}' targets physical "
+                "hardware/devices and may fail on a virtualized VM."
+            )
+        return lines, secrets, tcp, udp
 
+    def _assemble_nix_document(
+        self,
+        sections: List[str],
+        uses_oci: bool,
+        unique_system_packages: List[str],
+        unique_vol_dirs: List[str],
+        all_secrets: List[NixSecretFile],
+        all_tcp_ports: List[int],
+        all_udp_ports: List[int],
+        vars_dict: Dict[str, Any],
+    ) -> str:
+        """Assembles header, sections, tmpfiles, firewall, and GC footer into Nix."""
         header = [
             "# Managed by NjordDeploy - DO NOT EDIT MANUALLY.",
             "# Imported once by /etc/nixos/configuration.nix; never modifies it.",
@@ -947,14 +500,12 @@ class NixConfigRenderer:
                 header.append("  virtualisation.podman.dockerSocket.enable = true;")
 
         footer: List[str] = []
-        unique_system_packages = sorted(set(system_packages))
         if unique_system_packages:
-            pkg_lines = ["  environment.systemPackages = ["]
+            footer.append("  environment.systemPackages = [")
             for pkg_attr in unique_system_packages:
-                pkg_lines.append(f"    {_format_nixpkg_ref(pkg_attr)}")
-            pkg_lines.append("  ];")
-            footer.extend(pkg_lines)
-        unique_vol_dirs = sorted(set(all_volume_dirs))
+                footer.append(f"    {_format_nixpkg_ref(pkg_attr)}")
+            footer.append("  ];")
+
         tmpfile_rules: List[str] = [f"d {d} 0755 root root -" for d in unique_vol_dirs]
         if podman_docker_socket:
             tmpfile_rules.append("L+ /run/docker.sock - - - - /run/podman/podman.sock")
@@ -992,12 +543,15 @@ class NixConfigRenderer:
                 "  networking.firewall.allowedUDPPorts = "
                 f"{_format_nix_int_list(all_udp_ports)};"
             )
-        footer.extend(self._build_gc_footer_lines(vars_dict))
+        footer.extend(build_gc_footer_lines(vars_dict))
         footer.append("}")
+        return "\n".join(header + sections + footer) + "\n"
 
-        nix_content = "\n".join(header + sections + footer) + "\n"
-
-        # Verify zero plaintext secrets leaked into generated Nix config
+    @staticmethod
+    def _verify_zero_secret_leaks(
+        nix_content: str, all_secrets: List[NixSecretFile], component_ids: List[str]
+    ) -> None:
+        """Raises ValueError if any secret value leaked into generated Nix config."""
         masked_nix = nix_content
         for secret in all_secrets:
             masked_nix = masked_nix.replace(secret.remote_path, "")
@@ -1021,6 +575,94 @@ class NixConfigRenderer:
                     f"Secret value for '{secret.component_id}.{secret.key}' "
                     "leaked into generated Nix configuration."
                 )
+
+    def render_components(
+        self,
+        component_ids: List[str],
+        global_vars: Optional[Dict[str, Any]] = None,
+    ) -> NixRenderResult:
+        """Renders all selected components into one managed NixOS module string."""
+        vars_dict = global_vars or {}
+        sections: List[str] = []
+        all_secrets: List[NixSecretFile] = []
+        rendered_modes: Dict[str, str] = {}
+        all_tcp_ports: List[int] = []
+        all_udp_ports: List[int] = []
+        all_volume_dirs: List[str] = []
+        oci_containers: Dict[str, List[str]] = {}
+        system_packages: List[str] = []
+        render_warnings: List[str] = []
+        reserved_internal_ports: Dict[int, str] = {}
+        uses_oci = False
+
+        for comp_id in component_ids:
+            if comp_id.startswith("nixpkg:"):
+                attr_path = comp_id[len("nixpkg:") :].strip()
+                if not NIXPKG_ATTR_PATTERN.fullmatch(attr_path):
+                    raise ValueError(f"Invalid Nixpkgs attribute path: '{attr_path}'")
+                system_packages.append(attr_path)
+                rendered_modes[comp_id] = "system-package"
+                continue
+
+            if comp_id.startswith("nixsvc:"):
+                svc_id = comp_id[len("nixsvc:") :].strip()
+                lines, secrets, tcp, udp = self._render_explicit_nixsvc(
+                    svc_id, vars_dict, reserved_internal_ports, render_warnings
+                )
+                rendered_modes[comp_id] = "native"
+            else:
+                context, variables, secret_var_ids = self._build_component_context(
+                    comp_id, vars_dict
+                )
+                catalog_mod = self.catalog.get_service(comp_id)
+                has_compose_tpl = self.reader.get_template_path(comp_id).exists()
+                if comp_id in self._native_handlers:
+                    mode = "native"
+                    lines, secrets, tcp, udp = self._native_handlers[comp_id](
+                        comp_id, context, variables
+                    )
+                elif catalog_mod is not None and (
+                    not has_compose_tpl or bool(vars_dict.get("PREFER_NIXOS_NATIVE"))
+                ):
+                    mode = "native"
+                    lines, secrets, tcp, udp = self._render_catalog_module(
+                        catalog_mod, vars_dict
+                    )
+                else:
+                    mode = "oci-containers"
+                    uses_oci = True
+                    (
+                        lines,
+                        secrets,
+                        tcp,
+                        udp,
+                        vol_dirs,
+                        container_names,
+                    ) = self._render_oci_fallback(
+                        comp_id, context, variables, secret_var_ids
+                    )
+                    all_volume_dirs.extend(vol_dirs)
+                    oci_containers[comp_id] = container_names
+                rendered_modes[comp_id] = mode
+
+            sections.extend(lines)
+            all_secrets.extend(secrets)
+            all_tcp_ports.extend(tcp)
+            all_udp_ports.extend(udp)
+
+        unique_system_packages = sorted(set(system_packages))
+        unique_vol_dirs = sorted(set(all_volume_dirs))
+        nix_content = self._assemble_nix_document(
+            sections,
+            uses_oci,
+            unique_system_packages,
+            unique_vol_dirs,
+            all_secrets,
+            all_tcp_ports,
+            all_udp_ports,
+            vars_dict,
+        )
+        self._verify_zero_secret_leaks(nix_content, all_secrets, component_ids)
 
         is_valid, invalid_opts = self.validator.validate_nix_config(nix_content)
         if not is_valid:
