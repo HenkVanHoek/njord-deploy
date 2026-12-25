@@ -21,6 +21,14 @@ sys.path.insert(0, str(project_root / "src"))
 
 from managers.ssh_manager import SSHManager  # noqa: E402
 from scripts.common import send_signal_notification  # noqa: E402
+from scripts.proxmox_helpers.client_utils import wait_for_proxmox_task  # noqa: E402
+from scripts.proxmox_helpers.client_utils import (  # noqa: E402
+    setup_proxmox_client,
+    wait_for_ip,
+)
+from scripts.proxmox_helpers.client_utils import (  # noqa: E402
+    wait_for_lxc_ip_optional as wait_for_lxc_ip,
+)
 from utils.proxmox_client import ProxmoxClient  # noqa: E402 # type: ignore
 
 logging.basicConfig(
@@ -31,117 +39,8 @@ logging.basicConfig(
 logger = logging.getLogger("proxmox_release_test_runner")
 
 
-def setup_proxmox_client() -> ProxmoxClient:
-    """Initializes ProxmoxClient from environment variables."""
-    host = os.getenv("PROXMOX_HOST") or "https://192.168.178.51:8006"
-    user = os.getenv("PROXMOX_USER") or "root@pam"
-    token_id = os.getenv("PROXMOX_TOKEN_ID") or ""
-    token_secret = os.getenv("PROXMOX_TOKEN_SECRET") or ""
-
-    if not token_id or not token_secret:
-        logger.error("PROXMOX_TOKEN_ID or PROXMOX_TOKEN_SECRET not configured.")
-        print(
-            "ERROR: Proxmox API Token credentials must be set in your .env file.\n"
-            "Required keys:\n"
-            "  PROXMOX_HOST=https://192.168.178.51:8006\n"
-            "  PROXMOX_USER=root@pam\n"
-            "  PROXMOX_TOKEN_ID=<token-id>\n"
-            "  PROXMOX_TOKEN_SECRET=<token-secret>\n"
-        )
-        sys.exit(1)
-
-    return ProxmoxClient(
-        host=host,
-        user=user,
-        token_id=token_id,
-        token_secret=token_secret,
-        verify_ssl=False,
-    )
-
-
 def _noop_log_callback(_line: str) -> None:
     """No-op log callback for non-interactive cleanup SSH commands."""
-
-
-def wait_for_proxmox_task(
-    client: ProxmoxClient, node: str, upid: str, timeout_seconds: int = 180
-) -> None:
-    """Polls the Proxmox task status until it completes successfully."""
-    logger.info(f"Waiting for Proxmox task to complete: {upid}")
-    start_time = time.time()
-    while time.time() - start_time < timeout_seconds:
-        # noinspection PyBroadException
-        try:
-            endpoint = f"nodes/{node}/tasks/{upid}/status"
-            res = client.get(endpoint)
-            data = res.get("data", {})
-            status = data.get("status")
-            if status == "stopped":
-                exit_status = data.get("exitstatus")
-                if exit_status == "OK":
-                    logger.info("Proxmox task completed successfully.")
-                    return
-                elif isinstance(exit_status, str) and exit_status.startswith(
-                    "WARNINGS"
-                ):
-                    logger.warning(
-                        f"Proxmox task completed with non-fatal warnings: {exit_status}"
-                    )
-                    return
-                else:
-                    raise RuntimeError(
-                        f"Proxmox task failed with status: {exit_status}"
-                    )
-        except Exception as e:
-            if "failed with status" in str(e):
-                raise e
-            logger.debug(f"Failed to query task status: {e}")
-        time.sleep(2)
-    raise TimeoutError("Proxmox task timed out.")
-
-
-def wait_for_ip(
-    client: ProxmoxClient, node: str, vmid: int, timeout_seconds: int = 120
-) -> str | None:
-    """Polls the guest agent until it retrieves a valid IP address."""
-    logger.info(f"Waiting for VM {vmid} to boot and retrieve dynamic IP...")
-    start_time = time.time()
-    while time.time() - start_time < timeout_seconds:
-        ip = client.get_vm_ip(node, vmid)
-        if ip:
-            logger.info(f"VM {vmid} is online with IP: {ip}")
-            return ip
-        time.sleep(5)
-    logger.error(f"Timed out waiting for VM {vmid} IP address.")
-    return None
-
-
-def wait_for_lxc_ip(
-    client: ProxmoxClient, node: str, vmid: int, timeout_seconds: int = 60
-) -> str | None:
-    """Polls LXC network interfaces until a valid IPv4 address is assigned."""
-    logger.info(f"Waiting for LXC {vmid} to acquire IP address...")
-    start_time = time.time()
-    while time.time() - start_time < timeout_seconds:
-        # noinspection PyBroadException
-        try:
-            endpoint = f"nodes/{node}/lxc/{vmid}/interfaces"
-            res = client.get(endpoint)
-            interfaces = res.get("data", [])
-            for iface in interfaces:
-                if iface.get("name") in ("eth0", "enp0s1", "net0"):
-                    inet = iface.get("inet", "")
-                    if inet and "/" in inet:
-                        first_part, *_ = inet.split("/")
-                        ip = first_part
-                        if ip and not ip.startswith("127."):
-                            logger.info(f"LXC {vmid} is online with IP: {ip}")
-                            return ip
-        except Exception as e:
-            logger.debug(f"Probe attempt: {e}")
-        time.sleep(3)
-    logger.error(f"Timed out waiting for LXC {vmid} IP address.")
-    return None
 
 
 def download_github_release(tag: str, platform_name: str) -> Path:

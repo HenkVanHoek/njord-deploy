@@ -304,6 +304,49 @@ class NixOSTargetDriver(TargetDriver):
             log_callback,
         )
 
+    def _run_nixos_rebuild_phases(
+        self,
+        ssh: SSHManager,
+        render_result: NixRenderResult,
+        global_vars: Dict[str, Any],
+        log_callback: Callable[[str], None],
+        test_only: bool,
+    ) -> bool:
+        """Executes dry-build, nixos-rebuild test, health check, and switch."""
+        if not self._run_dry_build_precheck(ssh, global_vars, log_callback):
+            return False
+
+        log_callback("INFO: Running 'nixos-rebuild test' on target...")
+        test_code, _ = ssh.execute_command("nixos-rebuild test", log_callback)
+        if test_code != 0:
+            self._log_failed_systemd_units(ssh, log_callback)
+            log_callback(
+                f"ERROR: 'nixos-rebuild test' failed with exit code {test_code}. "
+                "Aborting before 'nixos-rebuild switch'."
+            )
+            return False
+
+        log_callback("INFO: 'nixos-rebuild test' succeeded (exit code 0).")
+        if not self._verify_activated_services(ssh, render_result, log_callback):
+            log_callback(
+                "ERROR: Activated NixOS services failed health check. "
+                "Aborting before 'nixos-rebuild switch'."
+            )
+            return False
+
+        if test_only or bool(global_vars.get("NIXOS_TEST_ONLY")):
+            log_callback("INFO: test_only enabled; skipping 'nixos-rebuild switch'.")
+            return True
+
+        log_callback("INFO: Running 'nixos-rebuild switch' on target...")
+        switch_code, _ = ssh.execute_command("nixos-rebuild switch", log_callback)
+        if switch_code != 0:
+            self._log_failed_systemd_units(ssh, log_callback)
+            log_callback(f"ERROR: 'nixos-rebuild switch' failed (exit {switch_code}).")
+            return False
+
+        return self._verify_activated_services(ssh, render_result, log_callback)
+
     def deploy(
         self,
         device: Dict[str, Any],
@@ -331,19 +374,13 @@ class NixOSTargetDriver(TargetDriver):
             log_callback(f"WARNING: {warning}")
 
         ip = str(device.get("ip") or "")
-        username = str(device.get("username") or "root")
-        password = str(device.get("password") or "")
-        port = int(device.get("port") or 22)
-        allow_auto_add = bool(device.get("allow_auto_add", False))
-        load_system_keys = bool(device.get("load_system_keys", True))
-
         ssh = self.ssh_factory(
             hostname=ip,
-            username=username,
-            password=password,
-            port=port,
-            allow_auto_add=allow_auto_add,
-            load_system_keys=load_system_keys,
+            username=str(device.get("username") or "root"),
+            password=str(device.get("password") or ""),
+            port=int(device.get("port") or 22),
+            allow_auto_add=bool(device.get("allow_auto_add", False)),
+            load_system_keys=bool(device.get("load_system_keys", True)),
         )
 
         connected, conn_msg = ssh.connect()
@@ -381,49 +418,15 @@ class NixOSTargetDriver(TargetDriver):
                 return False
 
             self._check_target_channel_alignment(ssh, log_callback)
-
-            if not self._run_dry_build_precheck(ssh, global_vars, log_callback):
+            if not self._run_nixos_rebuild_phases(
+                ssh, render_result, global_vars, log_callback, test_only
+            ):
                 return False
 
-            log_callback("INFO: Running 'nixos-rebuild test' on target...")
-            test_code, _ = ssh.execute_command("nixos-rebuild test", log_callback)
-            if test_code != 0:
-                self._log_failed_systemd_units(ssh, log_callback)
+            if not (test_only or bool(global_vars.get("NIXOS_TEST_ONLY"))):
                 log_callback(
-                    f"ERROR: 'nixos-rebuild test' failed with exit code {test_code}. "
-                    "Aborting before 'nixos-rebuild switch'."
+                    f"SUCCESS: NixOS node {ip} activated via {self.managed_nix_path}."
                 )
-                return False
-
-            log_callback("INFO: 'nixos-rebuild test' succeeded (exit code 0).")
-            if not self._verify_activated_services(ssh, render_result, log_callback):
-                log_callback(
-                    "ERROR: Activated NixOS services failed health check. "
-                    "Aborting before 'nixos-rebuild switch'."
-                )
-                return False
-
-            if test_only or bool(global_vars.get("NIXOS_TEST_ONLY")):
-                log_callback(
-                    "INFO: test_only enabled; skipping 'nixos-rebuild switch'."
-                )
-                return True
-
-            log_callback("INFO: Running 'nixos-rebuild switch' on target...")
-            switch_code, _ = ssh.execute_command("nixos-rebuild switch", log_callback)
-            if switch_code != 0:
-                self._log_failed_systemd_units(ssh, log_callback)
-                log_callback(
-                    f"ERROR: 'nixos-rebuild switch' failed (exit {switch_code})."
-                )
-                return False
-
-            if not self._verify_activated_services(ssh, render_result, log_callback):
-                return False
-
-            log_callback(
-                f"SUCCESS: NixOS node {ip} activated via {self.managed_nix_path}."
-            )
             return True
         finally:
             ssh.close()

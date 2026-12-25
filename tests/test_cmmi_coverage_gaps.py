@@ -129,16 +129,23 @@ def test_component_manager_render_config_templates_in_private_tpl(
         selected_components_data=[
             {
                 "id": "my_svc",
-                "config_templates": {"app.conf": "template-config/app.conf"},
+                "config_templates": {
+                    "app.conf": "template-config/app.conf",
+                    "missing.conf": "template-config/missing.conf",
+                },
             }
         ],
         global_vars={"port": 9000},
         output_path=out_dir,
     )
     assert (out_dir / "data" / "template-config" / "app.conf").exists()
+    assert not (out_dir / "data" / "template-config" / "missing.conf").exists()
     assert (
         "port = 9000" in (out_dir / "data" / "template-config" / "app.conf").read_text()
     )
+    labels = cm._get_traefik_labels("my_svc", "mysvc", "home.arpa", 8080)
+    assert any("traefik.enable=true" in lbl for lbl in labels)
+    assert any("Host(`mysvc.home.arpa`)" in lbl for lbl in labels)
 
 
 def test_deployment_manager_registry_ip_resolution(tmp_path: Path):
@@ -164,7 +171,8 @@ def test_deployment_manager_registry_ip_resolution(tmp_path: Path):
 
     # Case 1: Successful resolution to non-loopback IP
     with patch("socket.gethostbyname", return_value="192.168.1.10"):
-        with patch("threading.Thread"):
+        with patch("ansible_runner.run") as mock_run:
+            mock_run.return_value = MagicMock(status="successful", rc=0)
             dm.start_deployment(
                 task_id="t1",
                 tasks=tasks,
@@ -179,7 +187,8 @@ def test_deployment_manager_registry_ip_resolution(tmp_path: Path):
 
     # Case 2: Resolution raises exception
     with patch("socket.gethostbyname", side_effect=socket.gaierror("lookup failed")):
-        with patch("threading.Thread"):
+        with patch("ansible_runner.run") as mock_run:
+            mock_run.return_value = MagicMock(status="successful", rc=0)
             dm.start_deployment(
                 task_id="t2",
                 tasks=tasks,

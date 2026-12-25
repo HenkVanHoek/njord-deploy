@@ -10,19 +10,50 @@ import signal
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import requests  # type: ignore
 from dotenv import load_dotenv
 
-# Ensure we can import from the 'src' root directory
+# Ensure we can import from the project root and 'src' directory
 project_root = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(project_root))
 sys.path.insert(0, str(project_root / "src"))
 
 from managers.component_manager import ComponentManager  # noqa: E402
 from managers.deployment_manager import DeploymentManager  # noqa: E402
 from managers.setup_manager import SetupManager  # noqa: E402
 from managers.ssh_manager import SSHManager  # noqa: E402
+from scripts.proxmox_helpers.client_utils import (  # noqa: E402
+    check_host_memory_headroom as _check_host_memory_headroom,
+)
+from scripts.proxmox_helpers.client_utils import (  # noqa: E402
+    cleanup_stale_test_instances as _cleanup_stale_test_instances,
+)
+from scripts.proxmox_helpers.client_utils import (  # noqa: E402
+    destroy_lxc,
+    find_suitable_lxc_template,
+    resolve_dedicated_lxc_template,
+    resolve_dedicated_vm_template,
+)
+from scripts.proxmox_helpers.client_utils import (  # noqa: E402
+    setup_proxmox_client as _setup_proxmox_client,
+)
+from scripts.proxmox_helpers.client_utils import (  # noqa: E402
+    start_lxc,
+    stop_lxc,
+    wait_for_ip,
+    wait_for_lxc_ip,
+    wait_for_proxmox_task,
+)
+from scripts.proxmox_helpers.reporting import (  # noqa: E402, F401
+    build_package_signal_report_message,
+    format_markdown_table,
+    send_signal_message,
+)
+from scripts.proxmox_helpers.reporting import (  # noqa: E402, F401
+    write_package_markdown_report as write_markdown_report,
+)
 from utils.proxmox_client import ProxmoxClient  # noqa: E402 # type: ignore
 from utils.screenshot_utils import capture_service_screenshot  # noqa: E402
 from utils.security_utils import redact_credentials  # noqa: E402
@@ -57,47 +88,7 @@ TEST_PORT_OVERRIDES = {
 
 def setup_proxmox_client() -> ProxmoxClient:
     """Initializes ProxmoxClient from environment variables."""
-    load_dotenv(project_root / ".env", override=False)
-    host = os.getenv("PROXMOX_HOST") or "https://192.168.178.51:8006"
-    user = os.getenv("PROXMOX_USER") or "root@pam"
-    token_id = os.getenv("PROXMOX_TOKEN_ID") or ""
-    token_secret = os.getenv("PROXMOX_TOKEN_SECRET") or ""
-
-    if not token_id or not token_secret:
-        logger.error("PROXMOX_TOKEN_ID or PROXMOX_TOKEN_SECRET not configured.")
-        print(
-            "ERROR: Proxmox API Token credentials must be set in your .env file.\n"
-            "Required keys:\n"
-            "  PROXMOX_HOST=https://192.168.178.51:8006\n"
-            "  PROXMOX_USER=root@pam\n"
-            "  PROXMOX_TOKEN_ID=<token-id>\n"
-            "  PROXMOX_TOKEN_SECRET=<token-secret>\n"
-        )
-        sys.exit(1)
-
-    return ProxmoxClient(
-        host=host,
-        user=user,
-        token_id=token_id,
-        token_secret=token_secret,
-        verify_ssl=False,
-    )
-
-
-def wait_for_ip(
-    client: ProxmoxClient, node: str, vmid: int, timeout_seconds: int = 120
-) -> str | None:
-    """Polls the guest agent until it retrieves a valid IP address."""
-    logger.info(f"Waiting for VM {vmid} to boot and retrieve dynamic IP...")
-    start_time = time.time()
-    while time.time() - start_time < timeout_seconds:
-        ip = client.get_vm_ip(node, vmid)
-        if ip:
-            logger.info(f"VM {vmid} is online with IP: {ip}")
-            return ip
-        time.sleep(5)
-    logger.error(f"Timed out waiting for VM {vmid} IP address.")
-    return None
+    return _setup_proxmox_client(project_root / ".env")
 
 
 def verify_package_health(
@@ -690,269 +681,6 @@ def update_template_status(
         logger.error(f"Failed to update template status for {component_id}: {e}")
 
 
-def find_suitable_lxc_template(client: ProxmoxClient, node: str) -> str:
-    """Finds a Debian LXC template in active storage pools."""
-    storages = ["local"]
-    try:
-        storage_res = client.get(f"nodes/{node}/storage")
-        active_vztmpl_storages = []
-        for store in storage_res.get("data", []):
-            is_active = store.get("active")
-            content_types = store.get("content", "")
-            if is_active and "vztmpl" in content_types:
-                name = store.get("storage")
-                if name:
-                    active_vztmpl_storages.append(name)
-        if active_vztmpl_storages:
-            storages = sorted(active_vztmpl_storages, key=lambda x: x != "local")
-    except Exception as e:
-        logger.warning(f"Failed to list Proxmox storage pools: {e}")
-
-    templates = []
-    for s in storages:
-        try:
-            endpoint = f"nodes/{node}/storage/{s}/content"
-            res = client.get(endpoint, params={"content": "vztmpl"})
-            templates.extend(res.get("data", []))
-        except Exception as e:
-            logger.warning(f"Failed to query templates on storage '{s}': {e}")
-
-    if templates:
-        debian_templates = [
-            t for t in templates if "debian" in t.get("volid", "").lower()
-        ]
-        if debian_templates:
-            debian_templates.sort(key=lambda x: x.get("volid", ""), reverse=True)
-            newest_deb = next(iter(debian_templates), None)
-            if isinstance(newest_deb, dict):
-                volid = newest_deb.get("volid")
-                if isinstance(volid, str) and volid:
-                    return volid
-
-    default_storage = next(iter(storages), "local")
-    return f"{default_storage}:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst"
-
-
-def wait_for_lxc_ip(
-    client: ProxmoxClient, node: str, vmid: int, timeout_seconds: int = 120
-) -> str:
-    """Polls the Proxmox API until the container receives an IP address."""
-    logger.info(f"Waiting for container {vmid} to receive an IP address...")
-    start_time = time.time()
-    while time.time() - start_time < timeout_seconds:
-        try:
-            endpoint = f"nodes/{node}/lxc/{vmid}/interfaces"
-            res = client.get(endpoint)
-            interfaces = res.get("data", [])
-            for iface in interfaces:
-                name = iface.get("name")
-                inet = iface.get("inet")
-                if name == "eth0" and inet:
-                    parts = inet.split("/")
-                    ip_addr, *_ = parts
-                    if ip_addr and not ip_addr.startswith("127."):
-                        return ip_addr
-        except Exception as e:
-            logger.debug(f"Failed to get interfaces: {e}")
-        time.sleep(4)
-    raise TimeoutError("Container failed to acquire an IP address in time.")
-
-
-def resolve_dedicated_vm_template(
-    proxmox_client: ProxmoxClient, node: str, engine: str, template_id: int
-) -> Tuple[int, bool]:
-    """Returns (effective_template_id, is_dedicated).
-
-    Auto-selects dedicated VM template (911 for Docker, 913 for Podman).
-    """
-    target_id = 911 if engine.lower() == "docker" else 913
-    if template_id == target_id:
-        return target_id, True
-
-    if template_id in (902, 911, 912, 913, 914):
-        # noinspection PyBroadException
-        try:
-            qemu_vms = proxmox_client.get(f"nodes/{node}/qemu").get("data", [])
-            for vm in qemu_vms:
-                if vm.get("vmid") == target_id:
-                    logger.info(
-                        f"🚀 Auto-selected dedicated {engine.upper()} VM "
-                        f"template ID {target_id} on '{node}'."
-                    )
-                    return target_id, True
-        except Exception as e:
-            logger.debug(f"Failed to check dedicated VM template: {e}")
-    return template_id, False
-
-
-def resolve_dedicated_lxc_template(
-    proxmox_client: ProxmoxClient, node: str, engine: str
-) -> Optional[int]:
-    """Returns dedicated LXC template ID (912 for Docker, 914 for Podman)
-    if it exists on the node.
-    """
-    target_id = 912 if engine.lower() == "docker" else 914
-    # noinspection PyBroadException
-    try:
-        lxc_containers = proxmox_client.get(f"nodes/{node}/lxc").get("data", [])
-        for ct in lxc_containers:
-            if ct.get("vmid") == target_id:
-                logger.info(
-                    f"🚀 Auto-selected dedicated {engine.upper()} LXC "
-                    f"template ID {target_id} on '{node}'."
-                )
-                return target_id
-    except Exception as e:
-        logger.debug(f"Failed to check dedicated LXC template: {e}")
-    return None
-
-
-def start_lxc(client: ProxmoxClient, node: str, vmid: int) -> dict:
-    return client.post(f"nodes/{node}/lxc/{vmid}/status/start")
-
-
-def stop_lxc(client: ProxmoxClient, node: str, vmid: int) -> dict:
-    return client.post(f"nodes/{node}/lxc/{vmid}/status/stop")
-
-
-def destroy_lxc(client: ProxmoxClient, node: str, vmid: int) -> dict:
-    return client.delete(f"nodes/{node}/lxc/{vmid}", params={"purge": 1, "force": 1})
-
-
-def wait_for_proxmox_task(
-    client: ProxmoxClient, node: str, upid: str, timeout_seconds: int = 180
-) -> None:
-    """Polls the Proxmox task status until it completes successfully."""
-    logger.info(f"Waiting for Proxmox task to complete: {upid}")
-    start_time = time.time()
-    while time.time() - start_time < timeout_seconds:
-        try:
-            endpoint = f"nodes/{node}/tasks/{upid}/status"
-            res = client.get(endpoint)
-            data = res.get("data", {})
-            status = data.get("status")
-            if status == "stopped":
-                exit_status = data.get("exitstatus")
-                if exit_status == "OK":
-                    logger.info("Proxmox task completed successfully.")
-                    return
-                elif isinstance(exit_status, str) and exit_status.startswith(
-                    "WARNINGS"
-                ):
-                    logger.warning(
-                        f"Proxmox task completed with non-fatal warnings: {exit_status}"
-                    )
-                    return
-                else:
-                    raise RuntimeError(
-                        f"Proxmox task failed with status: {exit_status}"
-                    )
-        except Exception as e:
-            if "failed with status" in str(e):
-                raise e
-            logger.debug(f"Failed to query task status: {e}")
-        time.sleep(2)
-    raise TimeoutError("Proxmox task timed out.")
-
-
-def build_package_signal_report_message(
-    results_summary: List[Dict[str, Any]],
-    passed_count: int,
-    failed_count: int,
-) -> str:
-    """Builds a structured, human-readable notification message for package tests."""
-    overall_status = "✅ ALL SUCCESSFUL" if failed_count == 0 else "❌ FAILED"
-
-    tested_packages: List[str] = []
-    for r in results_summary:
-        pid = r.get("package_id")
-        if pid and pid not in tested_packages:
-            tested_packages.append(pid)
-
-    if len(tested_packages) == 1:
-        first_pkg, *_ = tested_packages
-        header = f"🚢 NjordDeploy Proxmox Package Test Report: {first_pkg}"
-        pkg_line = f"Package: {first_pkg}\n"
-    elif 1 < len(tested_packages) <= 8:
-        header = (
-            f"🚢 NjordDeploy Proxmox Package Test Report "
-            f"({len(tested_packages)} packages)"
-        )
-        pkg_line = f"Packages: {', '.join(tested_packages)}\n"
-    elif len(tested_packages) > 8:
-        header = (
-            f"🚢 NjordDeploy Proxmox Package Test Report "
-            f"({len(tested_packages)} packages)"
-        )
-        subset_pkgs = tested_packages[:6]
-        pkg_line = (
-            f"Packages: {len(tested_packages)} items "
-            f"({', '.join(subset_pkgs)}, ...)\n"
-        )
-    else:
-        header = "🚢 NjordDeploy Proxmox Package Test Report"
-        pkg_line = ""
-
-    signal_msg = (
-        f"{header}\n"
-        f"{pkg_line}"
-        f"Status: {overall_status}\n"
-        f"Total packages tested: {len(results_summary)}\n"
-        f"Passed: {passed_count}\n"
-        f"Failed: {failed_count}"
-    )
-
-    if passed_count > 0 and len(tested_packages) > 1 and passed_count <= 8:
-        passed_list = [
-            f"{r['package_id']} ({r.get('mode', 'LXC')})"
-            for r in results_summary
-            if r.get("status") == "success"
-        ]
-        signal_msg += f"\nPassed: {', '.join(passed_list)}"
-
-    if failed_count > 0:
-        failed_list = [
-            f"{r['package_id']} ({r.get('mode')})"
-            for r in results_summary
-            if r.get("status") != "success"
-        ]
-        signal_msg += f"\nFailed: {', '.join(failed_list)}"
-
-    return signal_msg
-
-
-def send_signal_message(message: str) -> None:
-    """Sends a Signal message using the configured Signal API in the environment."""
-    signal_api = os.getenv("SIGNAL_API")
-    signal_sender = os.getenv("SIGNAL_SENDER")
-    signal_recipient = os.getenv("SIGNAL_RECIPIENT")
-
-    if not (signal_api and signal_sender and signal_recipient):
-        logger.debug(
-            "Signal notification skipped: "
-            "SIGNAL_API, SIGNAL_SENDER, or SIGNAL_RECIPIENT not set."
-        )
-        return
-
-    logger.info("Sending Signal notification...")
-    try:
-        payload = {
-            "message": message,
-            "number": signal_sender,
-            "recipients": [signal_recipient],
-        }
-        res = requests.post(signal_api, json=payload, timeout=15)
-        if res.status_code in (200, 201):
-            logger.info("Signal notification sent successfully.")
-        else:
-            logger.error(
-                f"Failed to send Signal message. "
-                f"Status: {res.status_code}, Response: {res.text}"
-            )
-    except Exception as e:
-        logger.error(f"Error sending Signal message: {e}")
-
-
 def _save_incremental_package_result(test_record: Dict[str, Any]) -> None:
     """Appends or updates a single package test result directly in
     tests/proxmox_package_results.json and updates PROXMOX_PACKAGE_TESTS.md.
@@ -1128,109 +856,15 @@ def check_concurrent_runners() -> None:
 def check_host_memory_headroom(
     client: ProxmoxClient, node: str, min_free_mb: int = 4096
 ) -> bool:
-    """Verifies that the Proxmox host has at least `min_free_mb` MB free RAM available.
-
-    Returns True if memory headroom is safe, False if dangerously low.
-    """
-    # noinspection PyBroadException
-    try:
-        status_res = client.get(f"nodes/{node}/status")
-        data = status_res.get("data", {})
-        mem = data.get("memory", {})
-        free_bytes = mem.get("free", 0)
-        total_bytes = mem.get("total", 0)
-        used_bytes = mem.get("used", 0)
-        available_bytes = total_bytes - used_bytes
-        free_mb = available_bytes // (1024 * 1024)
-        logger.info(
-            f"Proxmox host '{node}' memory check: {free_mb} MB available "
-            f"(free: {free_bytes // (1024*1024)} MB, "
-            f"used: {used_bytes // (1024*1024)} MB "
-            f"/ {total_bytes // (1024*1024)} MB)"
-        )
-        if free_mb < min_free_mb:
-            logger.error(
-                f"❌ DANGER: Proxmox host '{node}' has only {free_mb} MB available RAM "
-                f"(safety threshold: {min_free_mb} MB). "
-                "Aborting test launch to prevent OOM crash of host and operational VMs!"
-            )
-            return False
-        return True
-    except Exception as ex:
-        logger.warning(f"Could not check host memory status: {ex}")
-        return True
+    """Verifies that the Proxmox host has at least `min_free_mb` MB free RAM."""
+    return _check_host_memory_headroom(client, node, min_free_mb=min_free_mb)
 
 
 def cleanup_stale_test_instances(client: ProxmoxClient, node: str) -> None:
-    """Finds and destroys any leftover test VMs or LXC containers from previous runs."""
-    stale_prefixes = ("pish-test-", "pish-diag-", "njord-test-")
-    # Clean up stale QEMU VMs
-    # noinspection PyBroadException
-    try:
-        vms = client.get(f"nodes/{node}/qemu").get("data", [])
-        for vm in vms:
-            vm_name = vm.get("name", "")
-            vmid = vm.get("vmid")
-            if any(vm_name.startswith(pfx) for pfx in stale_prefixes) and vmid:
-                logger.warning(
-                    f"Found stale test VM '{vm_name}' (VMID: {vmid}). Cleaning up..."
-                )
-                # noinspection PyBroadException
-                try:
-                    client.stop_vm(node, vmid)
-                    time.sleep(2)
-                except Exception:  # nosec B110
-                    pass
-                # noinspection PyBroadException
-                try:
-                    client.destroy_vm(node, vmid)
-                    logger.info(f"Stale test VM {vmid} destroyed.")
-                except Exception as ex:
-                    logger.warning(f"Could not destroy stale test VM {vmid}: {ex}")
-    except Exception as ex:
-        logger.warning(f"Error checking for stale test VMs: {ex}")
-
-    # Clean up stale LXC containers
-    # noinspection PyBroadException
-    try:
-        lxcs = client.get(f"nodes/{node}/lxc").get("data", [])
-        test_ips = ("10.99.0.199", "192.168.178.199")
-        for lxc in lxcs:
-            lxc_name = lxc.get("name", "")
-            vmid = lxc.get("vmid")
-            if not vmid or lxc.get("template"):
-                continue
-
-            is_stale = any(lxc_name.startswith(pfx) for pfx in stale_prefixes)
-            if not is_stale and lxc_name.startswith("CT"):
-                # Check if this CT has one of the dedicated test IPs
-                # noinspection PyBroadException
-                try:
-                    cfg = client.get(f"nodes/{node}/lxc/{vmid}/config").get("data", {})
-                    net0 = cfg.get("net0", "")
-                    if any(f"ip={tip}" in net0 for tip in test_ips):
-                        is_stale = True
-                except Exception:  # nosec B110
-                    pass
-
-            if is_stale:
-                logger.warning(
-                    f"Found stale test LXC '{lxc_name}' (VMID: {vmid}). Cleaning up..."
-                )
-                # noinspection PyBroadException
-                try:
-                    stop_lxc(client, node, vmid)
-                    time.sleep(2)
-                except Exception:  # nosec B110
-                    pass
-                # noinspection PyBroadException
-                try:
-                    destroy_lxc(client, node, vmid)
-                    logger.info(f"Stale test LXC {vmid} destroyed.")
-                except Exception as ex:
-                    logger.warning(f"Could not destroy stale test LXC {vmid}: {ex}")
-    except Exception as ex:
-        logger.warning(f"Error checking for stale test LXCs: {ex}")
+    """Finds and destroys leftover test VMs or LXC containers from previous runs."""
+    _cleanup_stale_test_instances(
+        client, node, stale_prefixes=("pish-test-", "pish-diag-", "njord-test-")
+    )
 
 
 def calculate_package_resources(
@@ -2362,225 +1996,6 @@ def run_proxmox_package_tests(cli_args) -> int:
     send_signal_message(signal_msg)
 
     return failed_count
-
-
-def format_markdown_table(headers: List[str], rows: List[List[str]]) -> List[str]:
-    """Formats markdown table with aligned columns to satisfy IDE linters."""
-    cols = len(headers)
-    widths = [len(h) for h in headers]
-    for r in rows:
-        for idx in range(cols):
-            cell_val = str(r[idx]) if idx < len(r) else ""
-            if len(cell_val) > widths[idx]:
-                widths[idx] = len(cell_val)
-    hdr_cells = [h.ljust(widths[i]) for i, h in enumerate(headers)]
-    header_str = "| " + " | ".join(hdr_cells) + " |"
-    sep_str = "|:" + "-|:".join("-" * widths[i] for i in range(cols)) + "-|"
-    lines = [header_str, sep_str]
-    for r in rows:
-        row_cells = [
-            (str(r[i]) if i < len(r) else "").ljust(widths[i]) for i in range(cols)
-        ]
-        row_str = "| " + " | ".join(row_cells) + " |"
-        lines.append(row_str)
-    return lines
-
-
-def write_markdown_report(
-    report_path: Path,
-    results: List[Dict[str, Any]],
-    failed_count: int,
-):
-    """Writes a clean, formatted Markdown report of the package test outcomes."""
-    total_count = len(results)
-    timestamp = time.strftime("%Y-%m-%d %H:%M:%S")
-
-    title = "Proxmox Automated Package Testing Report"
-
-    md_lines = [
-        f"# {title}",
-        "",
-        f"**Run Timestamp:** {timestamp}",
-        (
-            f"**Total Packages Tested:** {total_count} | "
-            f"**Passed:** {total_count - failed_count} | "
-            f"**Failed:** {failed_count}"
-        ),
-        "",
-        "## Packages Summary Table",
-        "",
-    ]
-
-    pkg_headers = [
-        "Package ID",
-        "Package Name",
-        "Target",
-        "Engine",
-        "VM ID",
-        "IP Address",
-        "Deployment",
-        "Status",
-    ]
-    pkg_rows: List[List[str]] = []
-    for record in results:
-        mode_val = (record.get("mode") or "lxc").upper()
-        engine_val = (record.get("engine") or "docker").upper()
-        status_emoji = "✅ PASS" if record["status"] == "success" else "❌ FAIL"
-        pkg_rows.append(
-            [
-                f"`{record['package_id']}`",
-                str(record["package_name"]),
-                mode_val,
-                engine_val,
-                str(record["vmid"]),
-                record["ip"] or "N/A",
-                str(record["deployment"]),
-                f"**{status_emoji}**",
-            ]
-        )
-    md_lines.extend(format_markdown_table(pkg_headers, pkg_rows))
-
-    md_lines.append("")
-    md_lines.append("## Detailed Components Verification Status")
-    md_lines.append("")
-
-    for record in results:
-        mode_val = (record.get("mode") or "lxc").upper()
-        engine_val = (record.get("engine") or "docker").upper()
-        md_lines.append(
-            f"### Package: `{record['package_id']}` ({record['package_name']})"
-        )
-        md_lines.append(f"- **Target:** {mode_val} | **Engine:** {engine_val}")
-        md_lines.append(f"- **VMID:** {record['vmid']}")
-        md_lines.append(f"- **IP:** {record['ip'] or 'N/A'}")
-        md_lines.append(f"- **Deployment:** {record['deployment']}")
-        md_lines.append(
-            f"- **Overall Status:** "
-            f"{'✅ PASS' if record['status'] == 'success' else '❌ FAIL'}"
-        )
-
-        components_data = record.get("components", {})
-        if components_data:
-            md_lines.append("")
-            md_lines.append("#### Component Health Status:")
-            md_lines.append("")
-            comp_headers = [
-                "Component ID",
-                "Container Running",
-                "HTTP UI Port",
-                "Log Error (Traceback/Fatal)",
-                "Version",
-                "Status",
-            ]
-            comp_rows: List[List[str]] = []
-            for comp_id, comp_record in components_data.items():
-                running = "Running" if comp_record.get("running") else "Stopped"
-                http_val = (
-                    "N/A"
-                    if comp_record.get("http_ok") is None
-                    else ("OK" if comp_record.get("http_ok") else "FAIL")
-                )
-                log_err = "Yes ❌" if comp_record.get("logs_error") else "None"
-                ver = comp_record.get("detected_version") or "unknown"
-                comp_status = (
-                    "✅ OK"
-                    if comp_record.get("running")
-                    and (
-                        comp_record.get("http_ok") is None or comp_record.get("http_ok")
-                    )
-                    else "❌ FAILED"
-                )
-                comp_rows.append(
-                    [
-                        f"`{comp_id}`",
-                        running,
-                        http_val,
-                        log_err,
-                        ver,
-                        comp_status,
-                    ]
-                )
-            md_lines.extend(format_markdown_table(comp_headers, comp_rows))
-
-            pkg_shots = [
-                (cid, crec)
-                for cid, crec in components_data.items()
-                if crec.get("screenshot_path")
-            ]
-            if pkg_shots:
-                md_lines.append("")
-                md_lines.append("#### Web UI Screenshots:")
-                md_lines.append("")
-                for cid, crec in pkg_shots:
-                    surl = crec.get("http_url") or "N/A"
-                    md_lines.append(f"##### Component: `{cid}`")
-                    md_lines.append(f"- **Endpoint:** [{surl}]({surl})")
-                    md_lines.append("")
-                    md_lines.append(f"![{cid} Web UI]({crec['screenshot_path']})")
-                    md_lines.append("")
-
-            # First-Run Setup & Credentials Section for Package Components
-            first_run_entries = [
-                (cid, crec)
-                for cid, crec in components_data.items()
-                if crec.get("first_run_token") or crec.get("first_run_auth_type")
-            ]
-            if first_run_entries:
-                md_lines.append("")
-                md_lines.append(
-                    "#### 🔑 First-Run Credentials & Onboarding Verification:"
-                )
-                md_lines.append("")
-                fr_headers = [
-                    "Component ID",
-                    "Auth Type",
-                    "Extracted Setup Key / Token",
-                    "Status",
-                ]
-                fr_rows: List[List[str]] = []
-                for cid, crec in first_run_entries:
-                    atype = crec.get("first_run_auth_type") or "none"
-                    token = crec.get("first_run_token")
-                    display_text: str = ""
-                    if token:
-                        display_text = f"`{token}`"
-                        f_status = "✅ EXTRACTED"
-                    elif atype == "wizard":
-                        display_text = "*Onboarding Wizard*"
-                        f_status = "ℹ️ WIZARD"
-                    elif atype == "preconfigured":
-                        display_text = "*Preconfigured in variables*"
-                        f_status = "ℹ️ PRECONFIGURED"
-                    elif atype == "log_token":
-                        display_text = "*Missing in container logs*"
-                        f_status = "⚠️ TOKEN MISSING"
-                    else:
-                        display_text = "—"
-                        f_status = "ℹ️ NONE"
-                    fr_rows.append(
-                        [
-                            f"`{cid}`",
-                            f"`{atype}`",
-                            display_text,
-                            f_status,
-                        ]
-                    )
-                md_lines.extend(format_markdown_table(fr_headers, fr_rows))
-                md_lines.append("")
-
-        if record.get("error_message"):
-            md_lines.append("")
-            md_lines.append("**Error / Failures Message:**")
-            md_lines.append("```")
-            md_lines.append(record["error_message"])
-            md_lines.append("```")
-
-        md_lines.append("")
-        md_lines.append("---")
-        md_lines.append("")
-
-    with open(report_path, "w", encoding="utf-8") as f:
-        f.write("\n".join(md_lines).rstrip() + "\n")
 
 
 if __name__ == "__main__":
