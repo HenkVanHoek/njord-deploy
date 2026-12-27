@@ -476,3 +476,26 @@ Standardized machine-readable health monitoring contract for Docker, systemd, Ku
 | `mode`             | `string`  | Operational mode: `"service"` (24/7 daemon) or `"standalone"` (desktop).  |
 | `services_catalog` | `integer` | Count of verified available components in `components_metadata.json` (100). |
 | `timestamp`        | `string`  | ISO 8601 UTC timestamp of the health check.                               |
+
+---
+
+## Machine-Readable JSON Schema & Agent Tool Envelopes
+
+### Component JSON Schema (`config/schemas/component.schema.json`)
+
+The formal JSON Schema (Draft 2020-12) for component drafts, `config/components_metadata.json` entries, and `template-config/variables.json` definitions lives at `config/schemas/component.schema.json`. The centralized validation pipeline in `src/utils/component_validator.py` enforces this schema alongside template headers, SSTI/path-traversal checks, Sovereignty Gate rules, and Docker + Rootless Podman Jinja2/YAML dry-run rendering.
+
+### Uniform CLI & MCP Agent Response Envelope
+
+All local MCP tools (`src/mcp_server/`) and agent-mode CLI commands (`--dry-run --json`, `--validate-component --json`) emit a deterministic JSON envelope:
+
+```json
+{
+  "ok": true,
+  "data": {},
+  "warnings": [],
+  "error": null
+}
+```
+
+On failure, `ok` is `false` and `error` contains `{"code": "<ERROR_CODE>", "message": "...", "details": {}}` using canonical codes (`E_INVALID_INPUT`, `E_CREDENTIAL_IN_INPUT`, `E_NOT_FOUND`, `E_ALREADY_EXISTS`, `E_VALIDATION_FAILED`, `E_SOVEREIGNTY_BLOCKED`, `E_MATRIX_UNSUPPORTED`, `E_PLAN_REQUIRED`, `E_PLAN_MISMATCH`, `E_WRITE_DISABLED`, `E_SSH_CONNECT`, `E_DEPLOY_FAILED`).

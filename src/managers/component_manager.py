@@ -6,8 +6,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-import yaml
-
 from managers.component_reader import ComponentReader
 from managers.component_renderer import (
     build_traefik_labels,
@@ -303,43 +301,12 @@ class ComponentManager:
         _variables: List[Dict[str, Any]],
     ) -> None:
         """Validates a component's template and variables."""
-        import re
+        from utils.component_validator import validate_compose_structure
 
-        try:
-            cleaned_yaml = re.sub(r"\{#.*?#\}", "", template_content, flags=re.DOTALL)
-            cleaned_yaml = re.sub(r"\{%.*?%\}", "# jinja block", cleaned_yaml)
-            cleaned_yaml = re.sub(r"\{\{.*?\}\}", "JINJA_VAR", cleaned_yaml)
-
-            data = yaml.safe_load(cleaned_yaml)
-
-        except yaml.YAMLError as e:
-            raise ValueError(
-                f"YAML Parsing Failed: The template content is not valid YAML. "
-                f"Error: {e}"
-            )
-        services = data.get("services", {}) if isinstance(data, dict) else {}
-        for service_name, service_data in services.items():
-            if not isinstance(service_data, dict):
-                continue
-
-            # Check if pull_policy is nested inside the build block
-            build_data = service_data.get("build")
-            if isinstance(build_data, dict) and "pull_policy" in build_data:
-                raise ValueError(
-                    f"Validation Error: In service '{service_name}', 'pull_policy' "
-                    "is nested inside the 'build' block. It must be placed at the "
-                    "service level instead."
-                )
-
-            container_name = service_data.get("container_name")
-            if isinstance(container_name, str) and container_name:
-                mandatory_prefix = "njorddeploy-"
-                if not container_name.lower().startswith(mandatory_prefix):
-                    raise ValueError(
-                        f"Naming Violation: The container_name '{container_name}' "
-                        f"for service '{service_name}' must begin with the "
-                        f"mandatory prefix '{mandatory_prefix}'."
-                    )
+        errors, _warnings, _parsed = validate_compose_structure(template_content)
+        if errors:
+            first_error, *_ = errors
+            raise ValueError(first_error)
 
     def validate_metadata_conflicts(
         self, component_id: str, conflicts_with_list: List[str]

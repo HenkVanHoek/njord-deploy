@@ -13,6 +13,7 @@ NjordDeploy removes the complexity of self-hosting by automating hardware discov
 - **Target Hardware**: Raspberry Pi 4/5, Orange Pi, Rock Pi, x86_64 mini-PCs, Intel NUCs, and Proxmox VE hypervisors (LXC containers & QEMU VMs).
 - **Target OS Support**: Debian 11/12/13 (Bookworm/Trixie), Ubuntu 22.04/24.04/26.04 LTS, Raspberry Pi OS (64-bit).
 - **AI Component Studio**: Offline Git-to-Compose generation using local Ollama models (Llama 3, Mistral, Qwen), sovereign Loes.ai / HostYourAI, Google Gemini, or OpenAI.
+- **Local MCP Server (`run_mcp.py`)**: Zero-dependency, fail-closed JSON-RPC 2.0 `stdio` MCP server exposing 7 typed tools for safe dry-run deployment planning, SSH-key target inspection, and validated component creation (`config/schemas/component.schema.json`).
 - **Disaster Recovery**: Transactional point-in-time state backups for persistent volumes and databases with container-safe freezing, SHA-256 integrity checks, and 1-click restore.
 - **Licensing**: Business Source License 1.1 (BSL-1.1). 100% free forever for homelabs and up to 2 connected server nodes. Automatically transitions to Apache 2.0 two years after release.
 

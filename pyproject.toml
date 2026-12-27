@@ -109,6 +109,7 @@ module = [
     "scripts.*",
     "proxmox_gui",
     "cli.*",
+    "mcp_server.*",
     "brotli",
 ]
 ignore_missing_imports = true

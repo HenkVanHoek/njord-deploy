@@ -763,3 +763,43 @@ python3 run_configurator.py --restore njorddeploy_backup_20260818_134348.tar.gz 
 ```bash
 python3 run_configurator.py --scan-stacks --ip 192.168.1.31 --user root
 ```
+
+### Dry-Run Deployment Planning & Machine-Readable JSON
+```bash
+python3 run_configurator.py --deploy --ip 192.168.1.31 --user root --components grafana --engine podman --dry-run --json
+```
+
+### Component Template & Schema Validation
+```bash
+python3 run_configurator.py --validate-component grafana --json
+```
+
+---
+
+## 10. Local AI-Agent MCP Server (`stdio`, Fail-Closed)
+
+NjordDeploy provides a zero-dependency, local-only Model Context Protocol (MCP) server over JSON-RPC 2.0 `stdio` (`run_mcp.py` / `src/mcp_server/`). It runs strictly on the operator's local or self-hosted installation with zero load or exposure on remote SaaS servers.
+
+### Launch Modes
+```bash
+# Default: read-only, dry-run planning, and component validation only (fail-closed)
+python3 run_mcp.py
+
+# Opt-in to allow two-phase confirmed deployments (requires plan_id + plan_sha256 + confirm_target_host)
+python3 run_mcp.py --allow-deploy
+
+# Opt-in to allow validated local component draft writes
+python3 run_mcp.py --allow-component-write
+```
+
+### Available MCP Tools (7)
+
+| Tool | Mode | Description |
+|---|---|---|
+| `njord_list_components` | Read | Search/filter local catalog components by query, group, engine (`docker`/`podman`), or mode (`lxc`/`vm`). |
+| `njord_get_component` | Read | Retrieve full component metadata, template headers, and variables (password defaults masked). |
+| `njord_inspect_target` | Read | Read-only SSH inspection of managed target stacks and volumes using SSH keys only. |
+| `njord_plan_deployment` | Dry-Run | Pre-flight matrix, conflict, port-collision, and render check returning a one-shot `plan_id` and `plan_sha256`. |
+| `njord_execute_deployment` | Write (Gated) | Executes a confirmed plan when `--allow-deploy` is enabled; secrets load only from local `env_file` and outputs are redacted. |
+| `njord_validate_component` | Sandbox | Validates metadata, `variables.json`, 4-line headers, SSTI/naming rules, Sovereignty Gate, and Docker + Podman rendering. |
+| `njord_create_component_draft` | Write (Gated) | Persists a validated component draft locally when `--allow-component-write` is enabled (refuses overwrite by default). |

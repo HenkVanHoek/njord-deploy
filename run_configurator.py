@@ -53,6 +53,7 @@ if __name__ == "__main__":
         "--list-backups",
         "--scan-stacks",
         "--example-config",
+        "--validate-component",
         "--cli",
         "--help",
         "-h",

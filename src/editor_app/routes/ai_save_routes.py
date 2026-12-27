@@ -10,34 +10,11 @@ from flask import Flask, abort, jsonify, request
 from werkzeug.exceptions import HTTPException
 from werkzeug.utils import secure_filename
 
+from utils.component_validator import SSTI_FORBIDDEN_PATTERNS
+from utils.component_validator import strip_jinja_delimiters as _strip_jinja_delimiters
 from utils.security_utils import sanitize_log_value
 
 from .context import EditorAppContext
-
-SSTI_FORBIDDEN_PATTERNS = (
-    "__class__",
-    "__mro__",
-    "__subclasses__",
-    "__globals__",
-    "__builtins__",
-    "__import__",
-    "eval(",
-    "exec(",
-    "os.popen",
-    "subprocess",
-)
-
-
-def _strip_jinja_delimiters(text: str, open_tok: str, close_tok: str, repl: str) -> str:
-    """Strip Jinja delimiter spans deterministically without backtracking regex."""
-    result = text
-    while open_tok in result:
-        start_idx = result.find(open_tok)
-        end_idx = result.find(close_tok, start_idx + len(open_tok))
-        if end_idx == -1:
-            break
-        result = result[:start_idx] + repl + result[end_idx + len(close_tok) :]
-    return result
 
 
 def _infer_docker_service_name(docker_compose: Any) -> str | None:

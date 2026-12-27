@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://njorddeploy.com/schemas/component.schema.json",
+  "title": "NjordDeploy Component Draft & Metadata Schema",
+  "description": "Machine-readable contract for NjordDeploy component metadata, template variables, and component creation drafts.",
+  "type": "object",
+  "required": ["component_id", "metadata", "docker_compose", "variables"],
+  "additionalProperties": false,
+  "properties": {
+    "component_id": {
+      "$ref": "#/$defs/component_id"
+    },
+    "metadata": {
+      "$ref": "#/$defs/component_metadata"
+    },
+    "docker_compose": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Jinja2-enabled Docker Compose template (docker-compose.template.yml) starting with the 4 required metadata header comment lines."
+    },
+    "variables": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/variable"
+      }
+    },
+    "config_templates": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Optional mapping of auxiliary template filename to file content stored under template-config/."
+    }
+  },
+  "$defs": {
+    "component_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "variable": {
+      "type": "object",
+      "required": ["id", "type", "description"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "choice",
+            "password",
+            "path",
+            "port",
+            "port_exclude_traefik",
+            "select",
+            "string",
+            "text"
+          ]
+        },
+        "default": {
+          "type": ["string", "integer", "boolean"]
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "required": {
+          "type": "string",
+          "enum": ["", "always", "clean-install"]
+        },
+        "source": {
+          "type": "string",
+          "enum": ["dotenv"]
+        },
+        "depends_on": {
+          "type": "object",
+          "required": ["variable", "value"],
+          "properties": {
+            "variable": { "type": "string" },
+            "value": { "type": ["string", "boolean", "integer"] }
+          }
+        }
+      }
+    },
+    "supported_matrix": {
+      "type": "object",
+      "properties": {
+        "modes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["lxc", "vm"]
+          }
+        },
+        "engines": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["docker", "podman"]
+          }
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "first_run_info": {
+      "type": "object",
+      "required": ["auth_type"],
+      "properties": {
+        "auth_type": {
+          "type": "string",
+          "enum": ["log_token", "preconfigured", "credentials", "wizard", "none"]
+        },
+        "log_token_regex": { "type": ["string", "null"] },
+        "token_label": { "type": ["string", "null"] },
+        "default_username": { "type": ["string", "null"] },
+        "onboarding_guide": { "type": ["string", "null"] },
+        "doc_url": { "type": ["string", "null"] }
+      }
+    },
+    "other_file_config": {
+      "type": "object",
+      "required": ["template", "destination"],
+      "properties": {
+        "template": { "type": "string", "minLength": 1 },
+        "destination": { "type": "string", "minLength": 1 }
+      }
+    },
+    "component_metadata": {
+      "type": "object",
+      "required": ["name", "group", "description", "has_configuration"],
+      "properties": {
+        "id": { "$ref": "#/$defs/component_id" },
+        "name": { "type": "string", "minLength": 1 },
+        "group": { "type": "string", "minLength": 1 },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "image_name": { "type": "string" },
+        "component_version": { "type": "string" },
+        "default_version": { "type": "string" },
+        "has_configuration": { "type": "boolean" },
+        "has_ui": { "type": "boolean" },
+        "ui_port_variable": { "type": ["string", "null"] },
+        "ui_port": { "type": ["integer", "null"] },
+        "ui_path": { "type": ["string", "null"] },
+        "protocol": {
+          "type": ["string", "null"],
+          "enum": ["http", "https", "tcp", "udp", "", null]
+        },
+        "docker_service_name": { "type": "string" },
+        "ports": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "depends_on": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "conflicts_with": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "has_traefik_support": { "type": "boolean" },
+        "traefik_internal_port": { "type": ["integer", "string", "null"] },
+        "traefik_host_variable": { "type": "string" },
+        "requires_root": { "type": "boolean" },
+        "podman_mode": {
+          "type": "string",
+          "enum": ["rootless", "rootful"]
+        },
+        "supported_matrix": { "$ref": "#/$defs/supported_matrix" },
+        "other_files": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/other_file_config" }
+        },
+        "config_templates": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "package_id": { "type": ["string", "null"] },
+        "project_url": { "type": "string" },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "resource_profile": { "type": "object" },
+        "first_run_info": { "$ref": "#/$defs/first_run_info" },
+        "post_install_restart_option": { "type": ["boolean", "string"] },
+        "hardware_required": { "type": "boolean" },
+        "is_agent": { "type": "boolean" },
+        "last_tested": { "type": "string" },
+        "last_tested_version": { "type": "string" },
+        "last_updated": { "type": "string" },
+        "test_status": { "type": "string" },
+        "ai_instructions": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

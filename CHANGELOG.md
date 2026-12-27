@@ -6,6 +6,13 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+### Added
+- **Local AI-Agent `stdio` MCP Server (`run_mcp.py`, Fail-Closed)**:
+  - Added zero-dependency JSON-RPC 2.0 `stdio` MCP server (`src/mcp_server/`, `run_mcp.py`) exposing 7 typed tools (`njord_list_components`, `njord_get_component`, `njord_inspect_target`, `njord_plan_deployment`, `njord_execute_deployment`, `njord_validate_component`, `njord_create_component_draft`) strictly for local/self-hosted use.
+  - Added fail-closed security policy (`src/mcp_server/policy.py`): mutating tools disabled by default (`--allow-deploy`, `--allow-component-write`), two-phase `plan_id` + `plan_sha256` + `confirm_target_host` handoff, rejection of plaintext credentials in MCP arguments (`E_CREDENTIAL_IN_INPUT`), local `.env` loading outside LLM context, and recursive `redact_credentials()` output sanitization.
+  - Added machine-readable JSON Schema (`config/schemas/component.schema.json`) and centralized SST component validator (`src/utils/component_validator.py`, `src/utils/component_schema_checks.py`) shared with `ComponentManager` and `editor_app`.
+  - Extended headless CLI (`run_configurator.py` / `src/cli/`) with `--dry-run`, `--json`, and `--validate-component`, and modularized `src/cli/runner.py` into `src/cli/parser.py`, `src/cli/ops_commands.py`, and `src/cli/agent_commands.py` (100% line & branch coverage across all modules).
+
 ## [1.2.0] - 2026-12-25
 
 ### Added
